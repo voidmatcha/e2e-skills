@@ -145,7 +145,8 @@ class ViewTests(unittest.TestCase):
 
     def control_report(self):
         file = str(self.fixture)
-        gaps = [("actions", "import-unpinned", None), ("accessibleNames", "import-unpinned", 543),
+        gaps = [("actions", "import-unpinned", None), ("catchHandlers", "import-unpinned", None),
+                ("accessibleNames", "import-unpinned", 543),
                 ("conditionalAssertions", "provenance-unsupported", 1801),
                 ("conditionalAssertions", "import-unpinned", 1920),
                 ("conditionalAssertions", "import-unpinned", 2115)]
@@ -315,12 +316,13 @@ class ViewTests(unittest.TestCase):
     def test_additive_incomplete_summary_must_account_for_frozen_diagnostics(self):
         report = self.control_report()
         file = str(self.fixture)
-        report["incompleteSummary"] = {"total": 5, "groups": [
+        report["incompleteSummary"] = {"total": 6, "groups": [
             {"detector": detector, "code": code, "count": count,
              "topFiles": [{"file": file, "count": count}],
              "hint": "This code was not checked.", "specificHint": True}
             for detector, code, count in (
                 ("actions", "import-unpinned", 1),
+                ("catchHandlers", "import-unpinned", 1),
                 ("accessibleNames", "import-unpinned", 1),
                 ("conditionalAssertions", "import-unpinned", 2),
                 ("conditionalAssertions", "provenance-unsupported", 1),
@@ -331,7 +333,7 @@ class ViewTests(unittest.TestCase):
         verify(report)
         for change in ("total", "count", "file", "hint", "specific", "missing"):
             changed = copy.deepcopy(report)
-            if change == "total": changed["incompleteSummary"]["total"] = 4
+            if change == "total": changed["incompleteSummary"]["total"] = 5
             elif change == "count": changed["incompleteSummary"]["groups"][0]["count"] = 2
             elif change == "file": changed["incompleteSummary"]["groups"][0]["topFiles"][0]["file"] = "/other"
             elif change == "hint": changed["incompleteSummary"]["groups"][0]["hint"] = "Safe."

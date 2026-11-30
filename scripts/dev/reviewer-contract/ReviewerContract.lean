@@ -181,15 +181,20 @@ structure Judgment where
   /-- #23 only: a negative or empty-state assertion passes because a render guard hid the seeded
       items. -/
   guardHidesSeed : Bool
+  /-- #15 only: a discarded `expect.poll()`/`toPass()` that can outlive its test, which
+      Playwright then resolves as passed. -/
+  retryOutlivesTest : Bool := false
 
 /-- The P0 definition in reporting.md: both halves are required. -/
 def meetsP0Definition (j : Judgment) : Bool := j.passesWhenBroken && j.verified == 0
 
 /-- The documented instance rules: `#1` is P0 when no promised outcome is verified and P1 when
-    one is (pattern-reference.md #1 Severity); `#23` is P0 for the guard-hidden variant and P2
-    otherwise (pattern-reference.md #23 Severity). -/
+    one is (pattern-reference.md #1 Severity); `#15` is P0 for a floating retry assertion that
+    outlives its test and otherwise keeps the general rule (pattern-reference.md #15 Rule); `#23`
+    is P0 for the guard-hidden variant and P2 otherwise (pattern-reference.md #23 Severity). -/
 def instanceSeverity : Pattern → Judgment → Option Severity
   | .p1 => fun j => some (if j.verified = 0 then .P0 else .P1)
+  | .p15 => fun j => if j.retryOutlivesTest && j.verified == 0 then some .P0 else none
   | .p23 => fun j => some (if j.guardHidesSeed then .P0 else .P2)
   | _ => fun _ => none
 
@@ -224,6 +229,17 @@ theorem no_undocumented_downgrade (p : Pattern) (j : Judgment) (h : instanceSeve
 theorem name_assertion (j : Judgment) :
     severity .p1 j = (if j.verified = 0 then .P0 else .P1) := by
   simp [severity, instanceSeverity]
+
+/-- A floating retry assertion that outlives its test, with nothing else verifying the outcome, is
+    P0; any other `#15` keeps its catalog severity unless it meets the P0 definition outright. -/
+theorem floating_retry (j : Judgment) (h : j.retryOutlivesTest = true) (hv : j.verified = 0) :
+    severity .p15 j = .P0 := by
+  simp [severity, instanceSeverity, h, hv]
+
+/-- A floating retry assertion in a test that verifies the outcome elsewhere is not promoted. -/
+theorem floating_retry_verified (j : Judgment) (hv : j.verified ≠ 0) :
+    severity .p15 j = catalogSeverity .p15 := by
+  simp [severity, instanceSeverity, meetsP0Definition, hv]
 
 /-- Only the guard variant moves `#23` off P2. -/
 theorem fixture_guard (j : Judgment) :

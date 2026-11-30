@@ -67,6 +67,9 @@ export function cypressCallbacks(bytes, filename, { scope } = {}) {
     if (depth > 32) return new Set(['unknown']);
     if (ts.isThrowStatement(node)) return new Set(['throw']);
     if (ts.isReturnStatement(node)) return new Set(['return']);
+    // `this.skip()` / `test.skip()` ends the test as skipped: not a rethrow.
+    if (ts.isExpressionStatement(node) && ts.isCallExpression(unwrap(node.expression)) &&
+        ['skip', 'fixme'].includes(unwrap(unwrap(node.expression).expression)?.name?.text)) return new Set(['return']);
     if (ts.isIfStatement(node)) return new Set([
       ...exits(node.thenStatement, depth + 1),
       ...(node.elseStatement ? exits(node.elseStatement, depth + 1) : ['normal']),
@@ -119,11 +122,42 @@ export function cypressCallbacks(bytes, filename, { scope } = {}) {
       return !effect;
     });
   }
+  // A string literal, or a never-written const bound to one.
+  function eventName(node) {
+    node = unwrap(node);
+    const literal = literalString(node);
+    if (literal !== null || !ts.isIdentifier(node)) return literal;
+    const symbol = checker.getSymbolAtLocation(node);
+    const declaration = symbol?.declarations?.length === 1 ? symbol.declarations[0] : null;
+    if (!declaration || !ts.isVariableDeclaration(declaration) || !declaration.initializer ||
+        !(declaration.parent.flags & ts.NodeFlags.Const) || isWritten(source, checker, symbol, { properties: true })) return null;
+    return literalString(unwrap(declaration.initializer));
+  }
+  // A registration in a Cypress file inside a named helper function, or in
+  // the callback of an unbound describe/context/it/test global (including
+  // their .only/.skip forms): it runs when that helper or block runs.
+  function helperContext(node) {
+    if (/(?:^|[\\/])cypress\.config\.(?:[cm]?[jt]s)$/.test(filename) || !scope.framework(filename).frameworks.includes('cypress')) return false;
+    let fn = node.parent;
+    while (fn && !ts.isFunctionLike(fn)) fn = fn.parent;
+    if (!fn) return false;
+    if (ts.isFunctionDeclaration(fn) && fn.name) return true;
+    if ((ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) && ts.isVariableDeclaration(fn.parent) && fn.parent.initializer === fn) return true;
+    const call = fn.parent;
+    if (!ts.isCallExpression(call) || call.arguments.at(-1) !== fn) return false;
+    let root = unwrap(call.expression), access;
+    while ((access = member(root)) && ['only', 'skip'].includes(access.name)) root = unwrap(access.object);
+    return ts.isIdentifier(root) && ['describe', 'context', 'it', 'test', 'specify'].includes(root.text) && !checker.getSymbolAtLocation(root);
+  }
   function failHandler(node, callee, access) {
     const receiver = unwrap(access.object);
-    if (access.name !== 'on' || !ts.isIdentifier(receiver) || receiver.text !== 'Cypress' ||
-        !node.arguments.length || literalString(node.arguments[0]) !== 'fail') return false;
-    if (!global(receiver, 'cypress-runtime') || !failContext(node)) return true;
+    // `Cypress.on`/`Cypress.once` and the test-scoped `cy.on`/`cy.once`.
+    if (!['on', 'once'].includes(access.name) || !ts.isIdentifier(receiver) || !['Cypress', 'cy'].includes(receiver.text) ||
+        !node.arguments.length || eventName(node.arguments[0]) !== 'fail') return false;
+    if (!global(receiver, 'cypress-runtime')) return true;
+    // A registration inside a helper function of a Cypress file runs when a
+    // test calls it; only the Node-side config is outside browser scope.
+    if (!failContext(node) && !helperContext(node)) return true;
     const callback = node.arguments[1];
     if (node.questionDotToken || callee.questionDotToken || !ts.isPropertyAccessExpression(callee) ||
         node.arguments.length !== 2 || !callback ||

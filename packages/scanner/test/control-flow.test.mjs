@@ -67,9 +67,10 @@ test('other Cypress events are excluded while dynamic events remain diagnostic',
   assert.match(dynamic.diagnostics[0].message, /event name is not statically known/);
 });
 
-test('optional calls and method references are outside the direct call slice', () => {
+test('optional calls register the handler; method references are outside the direct call slice', () => {
   const result = run("cy?.on('uncaught:exception',()=>false);\ncy.on?.('uncaught:exception',()=>false);\nconst on=cy.on;\nconst skip=it.skip;\n");
-  assert.deepEqual(result.findings, []);
+  // An optional call still registers the blanket handler when `on` exists.
+  assert.deepEqual(result.findings.map(f => [f.patternId, f.line]), [['#3b', 1], ['#3b', 2]]);
 });
 
 test('Playwright aliases/reexports use shared scope and unresolved roots remain diagnostic', () => {

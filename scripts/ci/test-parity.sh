@@ -1054,6 +1054,7 @@ mutate "$file" "CONFIRMED / FALSE-POSITIVE / NEEDS-CONTEXT" "CONFIRMED / FALSE-P
 mutate "$file" "Keep unresolved cases explicitly NEEDS-CONTEXT" "Keep unresolved cases explicitly uncertain"
 mutate "$file" "source justifies NEEDS-CONTEXT only when" "source justifies doubt only when"
 mutate "$file" "FALSE-POSITIVE, NEEDS-CONTEXT or SKIPPED-DORMANT" "FALSE-POSITIVE or SKIPPED-DORMANT"
+mutate "$file" "you can read, answer NEEDS-CONTEXT:" "you can read, answer uncertain:"
 assert_fails "Inline verdict IV3 — inline verification drops a verdict term" "inline verification missing verdict term NEEDS-CONTEXT"
 restore "$file"
 

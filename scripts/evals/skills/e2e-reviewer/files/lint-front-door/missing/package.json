@@ -1,0 +1,9 @@
+{
+  "name": "orders-e2e",
+  "private": true,
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "eslint": "10.15.0",
+    "typescript": "6.0.3"
+  }
+}

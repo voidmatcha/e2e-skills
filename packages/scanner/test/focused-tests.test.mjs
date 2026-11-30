@@ -73,9 +73,12 @@ test('immutable focused aliases preserve source binding and exact bind receiver'
   assert.deepEqual(focusedTests(Buffer.from(cypress), 'example.cy.ts').findings.map(item => item.line), [2, 4, 6]);
 });
 
-test('mutable, reassigned, destructuring-written and shadowed aliases are excluded', () => {
-  const source = header + "let mutable = scenario.only;\nmutable('no',()=>{});\nconst focus = scenario.only;\nfocus = other;\nfocus('no',()=>{});\nconst { only } = scenario;\n({ only } = other);\nonly('no',()=>{});\nconst real = scenario.only;\nfunction f(real) { real('no',()=>{}); }\nreal('yes',()=>{});";
-  assert.deepEqual(run(source).findings.map(item => item.line), [12]);
+test('reassigned, destructuring-written and shadowed aliases are excluded; a never-written let alias is not', () => {
+  const source = header + "let mutable = scenario.only;\nmutable('yes',()=>{});\nconst focus = scenario.only;\nfocus = other;\nfocus('no',()=>{});\nconst { only } = scenario;\n({ only } = other);\nonly('no',()=>{});\nconst real = scenario.only;\nfunction f(real) { real('no',()=>{}); }\nreal('yes',()=>{});";
+  // `let` with no write after its initializer holds test.only exactly like a const.
+  assert.deepEqual(run(source).findings.map(item => item.line), [3, 12]);
+  const reassigned = header + "let later = scenario.only;\nlater = other;\nlater('no',()=>{});";
+  assert.deepEqual(run(reassigned).findings, []);
   assert.equal(focusedTests(Buffer.from("const it = custom;\nconst focus = it.only;\nfocus('local',()=>{});"), 'example.cy.ts').findings.length, 0);
 });
 
@@ -128,5 +131,36 @@ test('bounded CLI completes harmless helper destructuring and keeps unresolved f
     assert.equal(report.execution.complete, !diagnostic);
     assert.deepEqual(report.findings.filter(item => item.patternId === '#7').map(item => item.line), focusLines);
     assert.equal(report.execution.incomplete.some(reason => /focusedTests/.test(reason)), diagnostic);
+  }
+});
+
+// `const t = it; t.only(...)` was silently not a test in 3.8.0 (found by the
+// inc382 soundness review): a never-written const alias is checked like its value.
+function cypressScan(t, source) {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'focused-alias-')));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(root, 'cypress', 'e2e'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'cypress', 'e2e', 'a.cy.js'), source);
+  const run = spawnSync(process.execPath, [new URL('../src/cli.mjs', import.meta.url).pathname, '--scan', root, '--fail-on', 'p0'], { encoding: 'utf8' });
+  return { status: run.status, report: JSON.parse(run.stdout) };
+}
+
+test('a never-written const alias of a Cypress test global with .only is a confirmed #7', t => {
+  for (const source of ["const t = it;\nt.only('a', () => { cy.visit('/'); });\n",
+    "const d = describe;\nd.only('a', () => { it('x', () => { cy.visit('/'); }); });\n",
+    "const c = context;\nc.only('a', () => { it('x', () => { cy.visit('/'); }); });\n",
+    "const s = specify;\ns.only('a', () => { cy.visit('/'); });\n"]) {
+    const { status, report } = cypressScan(t, source);
+    assert.equal(status, 1, source);
+    assert.deepEqual(report.findings.filter(item => item.patternId === '#7').map(item => [item.disposition, item.line]), [['confirmed', 2]], source);
+  }
+});
+
+test('an object with an .only method, and a reassigned alias, are not a confirmed #7', t => {
+  for (const source of ["const t = { only: (name, fn) => fn };\nt.only('a', () => { cy.visit('/'); });\nit('b', () => { cy.visit('/'); });\n",
+    "const t = { only: (name, fn) => fn };\nconst u = t;\nu.only('a', () => { cy.visit('/'); });\n",
+    "let t = it;\nt = { only: () => {} };\nt.only('a', () => { cy.visit('/'); });\n"]) {
+    const { report } = cypressScan(t, source);
+    assert.ok(!report.findings.some(item => item.patternId === '#7' && item.disposition === 'confirmed'), source);
   }
 });

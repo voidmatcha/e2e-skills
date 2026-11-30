@@ -12,11 +12,24 @@ export function catchHandlers(bytes, filename, { scope, waitTimeouts } = {}) {
   if (diagnostics.length) return { findings, diagnostics };
   if (!scope) return { findings, diagnostics: [{ message: 'pinned scope is required for catch candidate file membership' }] };
   let relevant = false;
+  // `promise[key](handler)` with `const key = 'catch'` (a never-written
+  // const bound to the literal) is the same rejection handler.
+  function constCatchKey(node) {
+    node = unwrap(node);
+    if (!ts.isElementAccessExpression(node) || !node.argumentExpression || !ts.isIdentifier(unwrap(node.argumentExpression))) return false;
+    const symbol = receivers.checker.getSymbolAtLocation(unwrap(node.argumentExpression));
+    const declaration = symbol?.declarations?.length === 1 ? symbol.declarations[0] : null;
+    if (!declaration || !ts.isVariableDeclaration(declaration) || !declaration.initializer || !ts.isIdentifier(declaration.name) ||
+        !(declaration.parent.flags & ts.NodeFlags.Const) || isWritten(source, receivers.checker, symbol, { properties: true })) return false;
+    const value = unwrap(declaration.initializer);
+    return (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value)) && value.text === 'catch';
+  }
   walk(source, node => {
     if (ts.isTryStatement(node)) relevant = true;
     if (!ts.isCallExpression(node)) return;
     const access = member(unwrap(node.expression));
-    if (access?.name === 'catch' || access?.name === 'allSettled' &&
+    if (constCatchKey(node.expression)) relevant = true;
+    if (access?.name === 'catch' || access?.name === 'then' && node.arguments.length === 2 || access?.name === 'allSettled' &&
         ts.isIdentifier(unwrap(access.object)) && unwrap(access.object).text === 'Promise') relevant = true;
   });
   if (!relevant) return { findings, diagnostics };
@@ -195,13 +208,36 @@ export function catchHandlers(bytes, filename, { scope, waitTimeouts } = {}) {
       ts.isTemplateExpression(node) && node.templateSpans.every(span =>
         ts.isIdentifier(unwrap(span.expression)) || ts.isLiteralExpression(unwrap(span.expression)));
   }
+  // The unbound global `console`, or `<w>.console` where `w` is the unbound
+  // global window/globalThis or the window a Cypress `cy.window().then(win
+  // => ...)` callback receives: a logger that never rethrows.
+  function consoleObject(node) {
+    node = unwrap(node);
+    if (ts.isIdentifier(node)) return node.text === 'console' && !receivers.checker.getSymbolAtLocation(node);
+    if (!ts.isPropertyAccessExpression(node) || node.questionDotToken || node.name.text !== 'console') return false;
+    const host = unwrap(node.expression);
+    if (!ts.isIdentifier(host)) return false;
+    const symbol = receivers.checker.getSymbolAtLocation(host);
+    if (!symbol) return ['window', 'globalThis'].includes(host.text);
+    const declaration = symbol.declarations?.length === 1 ? symbol.declarations[0] : null;
+    if (!declaration || !ts.isParameter(declaration) || isWritten(source, receivers.checker, symbol)) return false;
+    const fn = declaration.parent;
+    if (fn.parameters[0] !== declaration || !(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) || !ts.isCallExpression(fn.parent) ||
+        fn.parent.arguments[0] !== fn) return false;
+    const then = member(unwrap(fn.parent.expression));
+    const yielded = then?.name === 'then' && unwrap(then.object);
+    const windowCall = yielded && ts.isCallExpression(yielded) && !yielded.arguments.length && member(unwrap(yielded.expression));
+    const cy = windowCall?.name === 'window' && unwrap(windowCall.object);
+    if (!cy || !ts.isIdentifier(cy) || cy.text !== 'cy') return false;
+    const proof = scope.cypressGlobal(filename, cy);
+    return proof.complete && proof.kind === 'cypress-runtime';
+  }
   function loggingOnly(block) {
     return block.statements.every(statement => {
       if (!ts.isExpressionStatement(statement)) return false;
       const call = unwrap(statement.expression), access = ts.isCallExpression(call) && dot(call.expression);
       if (!access || call.questionDotToken || !['log', 'warn', 'error', 'info', 'debug'].includes(access.name.text) ||
-          !ts.isIdentifier(access.expression) || access.expression.text !== 'console' ||
-          receivers.checker.getSymbolAtLocation(access.expression)) return false;
+          !consoleObject(access.expression)) return false;
       // Calling recovery code from a log argument is not logging-only.
       return call.arguments.every(logArgument);
     });
@@ -792,6 +828,24 @@ export function catchHandlers(bytes, filename, { scope, waitTimeouts } = {}) {
       start, end: node.end });
     return true;
   }
+  // `await Promise.allSettled([<assertions>])` whose result is dropped: each
+  // rejected assertion is collected and never rethrown.
+  function settledAssertions(node) {
+    const callee = dot(node.expression);
+    if (!callee || node.questionDotToken || node.arguments.length !== 1 || !ambientPromise(callee.expression) || modifiedPromise()) return false;
+    let expression = node;
+    while (expression.parent && unwrap(expression.parent) === expression) expression = expression.parent;
+    if (!ts.isAwaitExpression(expression.parent)) return false;
+    expression = expression.parent;
+    while (expression.parent && unwrap(expression.parent) === expression) expression = expression.parent;
+    const items = unwrap(node.arguments[0]);
+    // The discarded aggregate in a proven test body, as in the direct lane,
+    // over any proven hard expect matcher (not only Locator visibility/text).
+    if (!ts.isExpressionStatement(expression.parent) || !directTestStatement(expression.parent) || !ts.isArrayLiteralExpression(items) ||
+        !items.elements.length || !items.elements.every(item => !ts.isSpreadElement(item) && assertionCall(item))) return false;
+    record3(node, 'all-settled');
+    return true;
+  }
   // A proven afterEach/afterAll callback, or a proven test callback whose
   // final statement is a try with this catch in its finally block.
   function registeredHook(callback) {
@@ -804,6 +858,38 @@ export function catchHandlers(bytes, filename, { scope, waitTimeouts } = {}) {
   // Swallowing a cleanup failure after the test's assertions have run cannot
   // hide a failed outcome: nothing later in the callback reads an expect, and
   // the swallowed chain is not itself an assertion.
+  // A same-file or imported helper whose body runs a hard Playwright expect
+  // matcher (its `expect` resolves to the official one in its own file).
+  function assertingHelperCall(node) {
+    node = unwrap(node);
+    if (ts.isAwaitExpression(node)) node = unwrap(node.expression);
+    if (!ts.isCallExpression(node) || node.questionDotToken || !ts.isIdentifier(unwrap(node.expression))) return false;
+    const callee = unwrap(node.expression);
+    const symbol = receivers.checker.getSymbolAtLocation(callee);
+    const declaration = symbol?.declarations?.length === 1 ? symbol.declarations[0] : null;
+    let target = null;
+    if (declaration && ts.isImportSpecifier(declaration) && !declaration.isTypeOnly) {
+      const statement = declaration.parent?.parent?.parent;
+      if (statement && ts.isImportDeclaration(statement) && !statement.importClause?.isTypeOnly && typeof scope.importedFunction === 'function')
+        target = scope.importedFunction(filename, statement.moduleSpecifier.text, (declaration.propertyName || declaration.name).text);
+    } else {
+      const fn = namedFunction(callee);
+      if (fn && fn !== callee) target = { file: filename, fn };
+    }
+    if (!target?.fn?.body) return false;
+    let found = false;
+    walk(target.fn.body, item => {
+      if (found || !ts.isCallExpression(item)) return;
+      const matcher = member(unwrap(item.expression));
+      if (!matcher || !/^to[A-Z]/.test(matcher.name ?? '')) return;
+      let base = unwrap(matcher.object), modifier;
+      while ((modifier = member(base)) && ['not', 'resolves', 'rejects'].includes(modifier.name)) base = unwrap(modifier.object);
+      if (!ts.isCallExpression(base) || !ts.isIdentifier(unwrap(base.expression))) return;
+      const value = scope.expression(target.file, unwrap(base.expression));
+      if (value.complete && value.kind === 'playwright-expect') found = true;
+    });
+    return found;
+  }
   function trailingCleanup(call) {
     const mentionsExpect = node => { let found = false; walk(node, item => {
       if (ts.isIdentifier(item) && item.text === 'expect') found = true; }); return found; };
@@ -819,7 +905,23 @@ export function catchHandlers(bytes, filename, { scope, waitTimeouts } = {}) {
     // No assertion may follow the swallowed operation in this callback.
     let later = false;
     walk(fn.body, item => { if (item.pos >= call.end && ts.isIdentifier(item) && item.text === 'expect') later = true; });
-    return !later;
+    if (later) return false;
+    // A swallowed helper that asserts is not cleanup when it is the callback's
+    // only check: nothing else in the test or hook calls expect. After other
+    // assertions it is best-effort teardown (the try's failure propagates).
+    let swallowed = unwrap(member(unwrap(call.expression))?.object ?? call.expression);
+    while (ts.isCallExpression(swallowed) && member(unwrap(swallowed.expression)) &&
+      ['then', 'finally'].includes(member(unwrap(swallowed.expression)).name)) swallowed = unwrap(member(unwrap(swallowed.expression)).object);
+    if (assertingHelperCall(swallowed)) {
+      let other = false;
+      walk(fn.body, item => {
+        if (other || item.pos >= call.pos && item.end <= call.end) return;
+        if (ts.isIdentifier(item) && item.text === 'expect') other = true;
+        else if (ts.isCallExpression(item) && item !== swallowed && assertingHelperCall(item)) other = true;
+      });
+      if (!other) return false;
+    }
+    return true;
   }
   // `await <locator>.waitFor(...).catch(...)` followed in the same block by an
   // awaited hard web-first assertion on the same locator expression re-checks
@@ -1252,13 +1354,31 @@ export function catchHandlers(bytes, filename, { scope, waitTimeouts } = {}) {
     })(block);
     return abrupt;
   }
+  // A binding imported or required from Node's file-system modules; a name
+  // spelled `rm` or `fs` alone proves nothing about what it does.
+  const FS_MODULES = new Set(['fs', 'node:fs', 'fs/promises', 'node:fs/promises', 'fs-extra']);
+  function fsBinding(identifier) {
+    const symbol = receivers.checker.getSymbolAtLocation(identifier);
+    // An unbound name keeps the legacy spelling-based cleanup exemption.
+    if (!symbol) return true;
+    const declaration = symbol.declarations?.length === 1 ? symbol.declarations[0] : null;
+    if (!declaration) return false;
+    let statement = declaration;
+    while (statement && !ts.isImportDeclaration(statement) && !ts.isVariableDeclaration(statement)) statement = statement.parent;
+    if (statement && ts.isImportDeclaration(statement)) return FS_MODULES.has(statement.moduleSpecifier.text);
+    const initial = statement?.initializer && unwrap(statement.initializer);
+    const required = initial && ts.isCallExpression(initial) && ts.isIdentifier(unwrap(initial.expression)) &&
+      unwrap(initial.expression).text === 'require' && initial.arguments.length === 1 && ts.isStringLiteralLike(unwrap(initial.arguments[0]));
+    return Boolean(required && FS_MODULES.has(unwrap(initial.arguments[0]).text));
+  }
   function hasCleanup(call) {
     let found = false;
     walk(call, node => {
       if (!ts.isCallExpression(node)) return;
       const expression = unwrap(node.expression), access = member(expression);
-      if ((ts.isIdentifier(expression) && ['rm','unlink'].includes(expression.text)) ||
-        (access && ts.isIdentifier(unwrap(access.object)) && unwrap(access.object).text === 'fs' && ['rm','unlink'].includes(access.name))) found = true;
+      if ((ts.isIdentifier(expression) && ['rm','unlink'].includes(expression.text) && fsBinding(expression)) ||
+        (access && ts.isIdentifier(unwrap(access.object)) && unwrap(access.object).text === 'fs' && ['rm','unlink'].includes(access.name) &&
+          fsBinding(unwrap(access.object)))) found = true;
     });
     return found;
   }
@@ -1285,7 +1405,23 @@ export function catchHandlers(bytes, filename, { scope, waitTimeouts } = {}) {
   // Only prove simple lexical all-path throws. A return before the final throw
   // can resolve the catch; a nested callback throw says nothing about this one.
   // Promise.reject needs additional global/mutation proof and stays a gap.
+  // `test.skip(...)`, `test.fixme(...)`, `test.info().skip()`, `testInfo.skip()`
+  // or `this.skip()`: the runner ends the test as skipped, so a catch that
+  // reaches one has swallowed the failure even if a throw follows.
+  function skipCall(statement) {
+    const call = ts.isExpressionStatement(statement) && unwrap(statement.expression);
+    if (!call || !ts.isCallExpression(call)) return false;
+    const access = member(unwrap(call.expression));
+    if (!access || !['skip', 'fixme'].includes(access.name)) return false;
+    const receiver = unwrap(access.object);
+    if (receiver.kind === ts.SyntaxKind.ThisKeyword) return true;
+    if (ts.isIdentifier(receiver) && /testinfo/i.test(receiver.text)) return true;
+    if (ts.isCallExpression(receiver) && member(unwrap(receiver.expression))?.name === 'info') return true;
+    const value = scope.expression(filename, receiver);
+    return value.complete && value.kind === 'playwright-test';
+  }
   function outcomes(statement) {
+    if (skipCall(statement)) return new Set(['return']);
     if (ts.isThrowStatement(statement)) return new Set(['throw']);
     if (ts.isReturnStatement(statement)) return new Set([
       statement.expression && returnedRejection(statement.expression) ? 'unknown' : 'return',
@@ -1306,7 +1442,328 @@ export function catchHandlers(bytes, filename, { scope, waitTimeouts } = {}) {
         ts.isEmptyStatement(statement) || ts.isFunctionDeclaration(statement)) return new Set(['next']);
     return new Set(['unknown']);
   }
+  // ---- swallowed assertions and callbacks (try/catch, rejection handlers) ----
+  const ASYNC_MATCHERS = new Set(['toBeVisible', 'toBeHidden', 'toHaveText', 'toContainText', 'toHaveCount', 'toBeEnabled',
+    'toBeDisabled', 'toBeChecked', 'toBeEditable', 'toBeEmpty', 'toHaveValue', 'toHaveValues', 'toHaveAttribute', 'toHaveClass',
+    'toHaveCSS', 'toHaveId', 'toHaveJSProperty', 'toBeAttached', 'toBeFocused', 'toBeInViewport', 'toHaveURL', 'toHaveTitle',
+    'toHaveScreenshot', 'toHaveAccessibleName', 'toHaveAccessibleDescription', 'toHaveRole', 'toMatchAriaSnapshot', 'toContainClass', 'toPass']);
+  let cypressFile;
+  function chaiGlobal(node) {
+    node = unwrap(node);
+    if (!ts.isIdentifier(node) || !['expect', 'assert'].includes(node.text) || receivers.checker.getSymbolAtLocation(node)) return false;
+    if (cypressFile === undefined) cypressFile = framework.frameworks.includes('cypress');
+    return cypressFile;
+  }
+  // An assertion call: a Playwright `expect(...)` matcher (also soft/poll and
+  // modifiers), or an ambient Chai `expect(...)`/`assert(...)` in a Cypress
+  // file. A cy command is queued, never thrown synchronously, so it is not one.
+  function assertionCall(node) {
+    node = unwrap(node);
+    if (ts.isAwaitExpression(node)) node = unwrap(node.expression);
+    if (!ts.isCallExpression(node)) return false;
+    const callee = unwrap(node.expression);
+    if (chaiGlobal(callee)) return true;
+    const access = member(callee);
+    if (access && chaiGlobal(access.object)) return unwrap(access.object).text === 'assert';
+    if (!access || !/^to[A-Z]/.test(access.name ?? '')) return false;
+    let base = unwrap(access.object), modifier, rejecting = false;
+    while ((modifier = member(base)) && ['not', 'resolves', 'rejects'].includes(modifier.name)) {
+      if (modifier.name !== 'not') rejecting = true;
+      base = unwrap(modifier.object);
+    }
+    if (!ts.isCallExpression(base)) return false;
+    let root = unwrap(base.expression);
+    const wrapper = member(root);
+    // A soft assertion records its failure without throwing: nothing to swallow.
+    if (wrapper?.name === 'soft') return false;
+    if (wrapper?.name === 'poll') { root = unwrap(wrapper.object); rejecting = true; }
+    const value = receivers.expression(root);
+    if (!value.complete || value.kind !== 'expect') return false;
+    // An unawaited web-first matcher rejects later, outside any try block:
+    // 'pending' (still an assertion for .then/.catch/allSettled handlers).
+    if (rejecting || ASYNC_MATCHERS.has(access.name)) {
+      const outer = skipParens(node).parent;
+      if (!outer || !ts.isAwaitExpression(outer)) return 'pending';
+    }
+    return true;
+  }
+  // The enclosing function's own plain parameter, called as a function.
+  function parameterCall(node, fn) {
+    node = unwrap(node);
+    if (ts.isAwaitExpression(node)) node = unwrap(node.expression);
+    if (!ts.isCallExpression(node) || !ts.isIdentifier(unwrap(node.expression))) return false;
+    const symbol = receivers.checker.getSymbolAtLocation(unwrap(node.expression));
+    const declaration = symbol?.declarations?.length === 1 ? symbol.declarations[0] : null;
+    return Boolean(declaration && ts.isParameter(declaration) && declaration.parent === fn && ts.isIdentifier(declaration.name) &&
+      !declaration.dotDotDotToken && !isWritten(source, receivers.checker, symbol));
+  }
+  // What a try block runs that a swallowing catch would hide: 'assertion',
+  // 'callback' (a helper invoking its function parameter), or null.
+  function guardedWork(block) {
+    const fn = ts.getContainingFunction(block);
+    let found = null;
+    const indices = new Set();
+    (function visit(node) {
+      if (found === 'assertion') return;
+      if (node !== block && ts.isFunctionLike(node)) return;
+      if (ts.isCallExpression(node)) {
+        if (assertionCall(node) === true) { found = 'assertion'; return; }
+        if (fn && parameterCall(node, fn)) {
+          found = 'callback';
+          const declaration = receivers.checker.getSymbolAtLocation(unwrap(node.expression))?.declarations?.[0];
+          if (declaration) indices.add(fn.parameters.indexOf(declaration));
+        }
+      }
+      ts.forEachChild(node, visit);
+    })(block);
+    if (found === 'callback' && !callbackAsserts(fn, indices)) return null;
+    return found;
+  }
+  // Syntactic: a function body that calls `expect(...)`, `expect.soft/poll`,
+  // `assert...` or a `.should(...)`; used for callers in other files too.
+  function assertsSyntactically(body) {
+    let found = false;
+    walk(body, node => {
+      if (found || !ts.isCallExpression(node)) return;
+      let callee = unwrap(node.expression);
+      const access = member(callee);
+      if (access && ['should', 'and'].includes(access.name)) { found = true; return; }
+      while (ts.isPropertyAccessExpression(callee) || ts.isCallExpression(callee)) callee = unwrap(callee.expression);
+      if (ts.isIdentifier(callee) && ['expect', 'assert'].includes(callee.text)) found = true;
+    });
+    return found;
+  }
+  // The wrapper swallows a failure only if some caller hands it an asserting
+  // callback: a same-file call, or a call in a pinned module that imports it.
+  function callbackAsserts(fn, indices) {
+    if (!fn || !indices.size) return false;
+    let name = null, owner = null;
+    if (ts.isFunctionDeclaration(fn) && fn.name) name = fn.name;
+    else if ((ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) && ts.isVariableDeclaration(fn.parent) && ts.isIdentifier(fn.parent.name)) name = fn.parent.name;
+    else if ((ts.isMethodDeclaration(fn) || (ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) && ts.isPropertyAssignment(fn.parent)) &&
+        ts.isObjectLiteralExpression((ts.isMethodDeclaration(fn) ? fn : fn.parent).parent)) {
+      const property = ts.isMethodDeclaration(fn) ? fn : fn.parent, object = property.parent;
+      if (ts.isVariableDeclaration(object.parent) && ts.isIdentifier(object.parent.name) && property.name && ts.isIdentifier(property.name)) {
+        owner = receivers.checker.getSymbolAtLocation(object.parent.name); name = property.name;
+      }
+    }
+    if (!name) return false;
+    const target = owner ? null : receivers.checker.getSymbolAtLocation(name);
+    const asserting = (argument, sameFile) => {
+      const value = argument && unwrap(argument);
+      if (!value) return false;
+      if (ts.isArrowFunction(value) || ts.isFunctionExpression(value)) return assertsSyntactically(value.body);
+      if (!sameFile || !ts.isIdentifier(value)) return false;
+      const declaration = receivers.checker.getSymbolAtLocation(value)?.declarations?.[0];
+      const body = declaration && (ts.isFunctionDeclaration(declaration) ? declaration.body :
+        ts.isVariableDeclaration(declaration) && declaration.initializer && ts.isFunctionLike(unwrap(declaration.initializer)) ? unwrap(declaration.initializer).body : null);
+      return Boolean(body && assertsSyntactically(body));
+    };
+    let found = false;
+    walk(source, node => {
+      if (found || !ts.isCallExpression(node)) return;
+      const callee = unwrap(node.expression), access = member(callee);
+      const match = owner ? access?.name === name.text && ts.isIdentifier(unwrap(access.object)) && receivers.checker.getSymbolAtLocation(unwrap(access.object)) === owner
+        : ts.isIdentifier(callee) && receivers.checker.getSymbolAtLocation(callee) === target;
+      if (match && [...indices].some(index => asserting(node.arguments[index], true))) found = true;
+    });
+    if (found || owner) return found;
+    // Importers: calls of the binding each import names, matched by text.
+    const importers = typeof scope.importersOf === 'function' ? scope.importersOf(filename) : null;
+    for (const importer of importers ?? []) {
+      const locals = new Set();
+      for (const reference of importer.references) {
+        const bindings = ts.isImportDeclaration(reference) && reference.importClause?.namedBindings;
+        if (bindings && ts.isNamedImports(bindings)) for (const item of bindings.elements)
+          if ((item.propertyName || item.name).text === name.text) locals.add(item.name.text);
+        // `const { name } = require('./helpers')`.
+        const holder = ts.isCallExpression(reference) && reference.parent;
+        if (holder && ts.isVariableDeclaration(holder) && ts.isObjectBindingPattern(holder.name)) for (const item of holder.name.elements)
+          if (ts.isIdentifier(item.name) && ((item.propertyName && ts.isIdentifier(item.propertyName) ? item.propertyName : item.name).text === name.text)) locals.add(item.name.text);
+      }
+      if (!locals.size) continue;
+      walk(importer.model.source, node => {
+        if (found || !ts.isCallExpression(node) || !ts.isIdentifier(unwrap(node.expression)) || !locals.has(unwrap(node.expression).text)) return;
+        if ([...indices].some(index => asserting(node.arguments[index], false))) found = true;
+      });
+      if (found) break;
+    }
+    return found;
+  }
+  // Inside (at any depth) a callback registered on a proven Playwright test
+  // object, or on an unbound Cypress test/hook global.
+  function testContext(node) {
+    for (let fn = node.parent; fn; fn = fn.parent) {
+      if (!(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) || !ts.isCallExpression(fn.parent) || fn.parent.arguments.at(-1) !== fn) continue;
+      if (fn.asteriskToken) return false;
+      let root = unwrap(fn.parent.expression), access;
+      while ((access = member(root)) && ['only', 'skip', 'fixme', 'fail', 'beforeEach', 'afterEach', 'beforeAll', 'afterAll', 'step'].includes(access.name))
+        root = unwrap(access.object);
+      const value = scope.expression(filename, root);
+      if (value.complete && value.kind === 'playwright-test') return true;
+      if (ts.isIdentifier(root) && ['it', 'test', 'specify', 'before', 'beforeEach', 'after', 'afterEach'].includes(root.text)) {
+        const proof = scope.cypressGlobal(filename, root);
+        if (proof.complete && ['cypress-test', 'cypress-hook'].includes(proof.kind)) return true;
+      }
+    }
+    return false;
+  }
+  let helperOnly = false;
+  // A Playwright/Cypress file (a page object or helper module) imported by a
+  // pinned test file: a swallowed proven assertion there hides a failure from
+  // the importing test, as in a helper module of tests.
+  let testImporters;
+  function importedByTests() {
+    if (testImporters === undefined) {
+      const importers = scope.importersOf?.(filename);
+      testImporters = Boolean(importers?.some(item => scope.framework(item.file).frameworks.some(name => ['playwright', 'cypress'].includes(name))));
+    }
+    return testImporters;
+  }
+  function record3(node, variant, patternId = '#3') {
+    const start = node.getStart(source), position = source.getLineAndCharacterOfPosition(start);
+    findings.push({ patternId, severity: 'P0', disposition: 'candidate', origin: 'ast', variant,
+      file: filename, line: position.line + 1, column: position.character + 1, start, end: node.end });
+  }
+  // A catch that can complete without throwing around an assertion or a
+  // called callback swallows that failure: a review candidate in place of
+  // the unresolved propagation diagnostic.
+  function swallowedTry(statement) {
+    const clause = statement.catchClause;
+    if (!clause || supported.has(clause) || statement.finallyBlock) return;
+    const propagation = outcomes(clause.block);
+    if (propagation.has('unknown') || !(propagation.has('next') || propagation.has('return'))) return;
+    // Only an unconditional swallow: a catch with any throw (a conditional
+    // rethrow or an allowlist) keeps the existing propagation analysis.
+    // Recovery code (state writes, other calls) may still fail the test
+    // later; only an empty, logging-only or bare-return catch is a swallow.
+    if (!swallowOnly(clause.block)) return;
+    const work = guardedWork(statement.tryBlock);
+    // A swallowed assertion needs a proven test, hook or step context (or a
+    // helper module of tests); a helper swallowing its own callback is the
+    // reusable wrapper shape wherever it is declared.
+    // In an imported page object, `try { expect; return x } catch { return y }`
+    // is a probe whose result the caller reads, not a swallowed outcome.
+    const probe = () => {
+      const valued = block => block.statements.some(item => ts.isReturnStatement(item) && item.expression);
+      return valued(statement.tryBlock) && valued(clause.block);
+    };
+    if (work === 'callback' || work === 'assertion' && (helperOnly || testContext(statement) || importedByTests() && !probe())) {
+      supported.add(clause); record3(clause, `try-swallows-${work}`); return;
+    }
+    // `try { await x.waitFor() } catch { return; }` directly in a test body
+    // skips every assertion after it when x never appears: a #5a gate.
+    if (!propagation.has('return') || propagation.has('next') || !runtimeFramework) return;
+    const fn = ts.getContainingFunction(statement);
+    if (!fn || statement.parent !== fn.body || !ts.isCallExpression(fn.parent) || fn.parent.arguments.at(-1) !== fn) return;
+    const callee = scope.expression(filename, unwrap(fn.parent.expression));
+    if (!callee.complete || callee.kind !== 'playwright-test') return;
+    const waits = statement.tryBlock.statements.length > 0 && statement.tryBlock.statements.every(item => {
+      const call = ts.isExpressionStatement(item) && unwrap(item.expression);
+      const awaited = call && ts.isAwaitExpression(call) && unwrap(call.expression);
+      const access = awaited && ts.isCallExpression(awaited) && member(awaited.expression);
+      if (!access || !/^waitFor/.test(access.name ?? '')) return false;
+      const owner = receivers.expression(access.object);
+      return owner.complete && ['page', 'locator'].includes(owner.kind);
+    });
+    const after = fn.body.statements.slice(fn.body.statements.indexOf(statement) + 1);
+    let asserts = false;
+    for (const item of after) walk(item, node => { if (!asserts && ts.isCallExpression(node) && assertionCall(node)) asserts = true; });
+    if (waits && asserts) { supported.add(clause); record3(clause, 'catch-return-gate', '#5a'); }
+  }
+  // Every statement only logs (unbound console, or Cypress.log of plain
+  // values) or returns nothing or a literal.
+  function swallowOnly(block) {
+    const plain = node => {
+      node = unwrap(node);
+      if (ts.isIdentifier(node) || ts.isLiteralExpression(node) || ts.isNoSubstitutionTemplateLiteral(node) ||
+          [ts.SyntaxKind.TrueKeyword, ts.SyntaxKind.FalseKeyword, ts.SyntaxKind.NullKeyword].includes(node.kind)) return true;
+      if (ts.isPropertyAccessExpression(node) && !node.questionDotToken) return plain(node.expression);
+      if (ts.isTemplateExpression(node)) return node.templateSpans.every(span => plain(span.expression));
+      if (ts.isCallExpression(node) && ts.isIdentifier(unwrap(node.expression)) && unwrap(node.expression).text === 'String' &&
+          !receivers.checker.getSymbolAtLocation(unwrap(node.expression))) return node.arguments.every(plain);
+      if (ts.isObjectLiteralExpression(node)) return node.properties.every(item => ts.isPropertyAssignment(item) && plain(item.initializer));
+      return false;
+    };
+    const end = block.statements.findIndex(skipCall);
+    return block.statements.slice(0, end < 0 ? undefined : end + 1).every(statement => {
+      if (ts.isEmptyStatement(statement) || skipCall(statement)) return true;
+      if (ts.isReturnStatement(statement)) return !statement.expression || ts.isLiteralExpression(unwrap(statement.expression)) ||
+        [ts.SyntaxKind.TrueKeyword, ts.SyntaxKind.FalseKeyword, ts.SyntaxKind.NullKeyword].includes(unwrap(statement.expression).kind) ||
+        ts.isIdentifier(unwrap(statement.expression)) && unwrap(statement.expression).text === 'undefined';
+      if (!ts.isExpressionStatement(statement)) return false;
+      const call = unwrap(statement.expression), access = ts.isCallExpression(call) && !call.questionDotToken && dot(call.expression);
+      if (!access) return false;
+      if (consoleObject(access.expression)) return ['log', 'warn', 'error', 'info', 'debug'].includes(access.name.text) && call.arguments.every(plain);
+      if (!ts.isIdentifier(access.expression) || receivers.checker.getSymbolAtLocation(access.expression)) return false;
+      const logger = access.expression.text === 'Cypress' && access.name.text === 'log';
+      return logger && call.arguments.every(plain);
+    });
+  }
+  // A same-file function bound to a never-written const or declaration.
+  function namedFunction(node) {
+    node = unwrap(node);
+    if (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) return node;
+    if (!ts.isIdentifier(node)) return null;
+    const symbol = receivers.checker.getSymbolAtLocation(node);
+    const declaration = symbol?.declarations?.length === 1 ? symbol.declarations[0] : null;
+    if (!declaration || isWritten(source, receivers.checker, symbol, { properties: true })) return null;
+    if (ts.isFunctionDeclaration(declaration) && declaration.body) return declaration;
+    const initial = ts.isVariableDeclaration(declaration) && declaration.parent.flags & ts.NodeFlags.Const &&
+      declaration.initializer && unwrap(declaration.initializer);
+    return initial && (ts.isArrowFunction(initial) || ts.isFunctionExpression(initial)) ? initial : null;
+  }
+  // Whether a rejection handler can complete without rethrowing; null when
+  // its propagation is unknown.
+  function swallows(handler) {
+    if (!handler || handler.asteriskToken || !handler.body) return null;
+    if (handler.parameters.some(item => !ts.isIdentifier(item.name) || item.dotDotDotToken || item.initializer)) return null;
+    const propagation = ts.isBlock(handler.body) ? outcomes(handler.body) :
+      new Set([returnedRejection(handler.body) ? 'unknown' : 'return']);
+    if (propagation.has('unknown')) return null;
+    return !(propagation.size === 1 && propagation.has('throw'));
+  }
+  // `<assertion>.then(onFulfilled, onRejected)`: the second handler catches
+  // the assertion's rejection just like `.catch(onRejected)`.
+  function rejectionHandler(node) {
+    const access = member(unwrap(node.expression));
+    if (access?.name !== 'then' || node.arguments.length !== 2 || node.questionDotToken) return false;
+    if (!assertionCall(access.object)) return false;
+    const handler = namedFunction(node.arguments[1]);
+    const swallowed = swallows(handler);
+    if (swallowed === null) { diagnostic(node, 'unsupported #3 rejection handler'); return true; }
+    if (swallowed) record3(node, 'then-rejection');
+    return true;
+  }
+  // A helper module imported by a test: only swallowed assertions, called
+  // callbacks and promise parameters are candidates; everything else keeps
+  // its previous (unanalysed) status.
+  function helperModuleCatches() {
+    walk(source, node => {
+      if (ts.isTryStatement(node)) { typedHelperTry(node); swallowedTry(node); return; }
+      if (!ts.isCallExpression(node)) return;
+      if (typedPomCatch(node)) return;
+      if (rejectionHandler(node)) return;
+      const access = member(unwrap(node.expression));
+      if (access?.name !== 'catch' || node.arguments.length !== 1) return;
+      const fn = ts.getContainingFunction(node);
+      const receiver = unwrap(access.object);
+      const parameter = ts.isIdentifier(receiver) && (() => {
+        const symbol = receivers.checker.getSymbolAtLocation(receiver);
+        const declaration = symbol?.declarations?.length === 1 ? symbol.declarations[0] : null;
+        return Boolean(declaration && ts.isParameter(declaration) && declaration.parent === fn);
+      })();
+      if (!parameter && !assertionCall(receiver) && !(fn && parameterCall(receiver, fn))) return;
+      if (swallows(namedFunction(node.arguments[0]))) record3(node, 'helper-catch');
+    });
+  }
   if (!runtimeFramework) {
+    const importers = framework.complete ? scope.importersOf?.(filename) : null;
+    if (importers?.some(item => scope.framework(item.file).frameworks.some(name => ['playwright', 'cypress'].includes(name)))) {
+      helperOnly = true;
+      helperModuleCatches();
+      return { findings, diagnostics };
+    }
     walk(source, node => {
       if (ts.isTryStatement(node)) typedHelperTry(node);
       if (ts.isCallExpression(node)) typedPomCatch(node);
@@ -1315,7 +1772,7 @@ export function catchHandlers(bytes, filename, { scope, waitTimeouts } = {}) {
   }
   walk(source, node => {
     if (ts.isTryStatement(node)) {
-      directTry(node); dependentTry(node); responseTry(node); synchronousTry(node); typedHelperTry(node); timeoutTry(node); namedErrorTry(node); sourceCatchOutcome(node); cypressManualTry(node);
+      directTry(node); dependentTry(node); responseTry(node); synchronousTry(node); typedHelperTry(node); timeoutTry(node); namedErrorTry(node); sourceCatchOutcome(node); cypressManualTry(node); swallowedTry(node);
     }
     if (ts.isCatchClause(node)) {
       // This catch alone preserves the same thrown value. Outer catch/finally
@@ -1332,21 +1789,26 @@ export function catchHandlers(bytes, filename, { scope, waitTimeouts } = {}) {
     if (access?.name === 'allSettled' && ts.isIdentifier(unwrap(access.object)) && unwrap(access.object).text === 'Promise') {
       // Stored/returned results may be checked elsewhere. A diagnostic is not
       // a swallowing finding or a claim that those paths preserve failure.
-      if (!discardedSettled(node)) diagnostic(node, 'unsupported #3 Promise.allSettled context');
+      if (!discardedSettled(node) && !settledAssertions(node)) diagnostic(node, 'unsupported #3 Promise.allSettled context');
       return;
     }
+    if (rejectionHandler(node)) return;
+    if (constCatchKey(callee)) { diagnostic(node, 'unsupported #3 computed catch access'); return; }
     if (access?.name !== 'catch') return;
     if (typedPomCatch(node)) return;
     if (!ts.isPropertyAccessExpression(callee) || callee.questionDotToken || node.arguments.length !== 1) {
       diagnostic(node, 'unsupported #3 catch access or argument layout'); return;
     }
-    const callback = unwrap(node.arguments[0]);
-    if (!(ts.isArrowFunction(callback) || ts.isFunctionExpression(callback))) {
+    let callback = unwrap(node.arguments[0]);
+    // `.catch(ignore)` with `const ignore = () => {}` in this file.
+    const named = ts.isIdentifier(callback) ? namedFunction(callback) : null;
+    if (named && !named.asteriskToken) callback = named;
+    else if (!(ts.isArrowFunction(callback) || ts.isFunctionExpression(callback))) {
       diagnostic(node, 'unsupported #3 non-inline catch handler'); return;
     }
     // Parenthesized callback expressions and generators are not in the legacy
     // direct callback regex. No receiver spelling proves Promise semantics.
-    if (callback !== node.arguments[0] || callback.asteriskToken) {
+    if ((!named && callback !== node.arguments[0]) || callback.asteriskToken) {
       diagnostic(node, 'unsupported #3 callback syntax'); return;
     }
     const start = callee.name.getStart(source), position = source.getLineAndCharacterOfPosition(start);

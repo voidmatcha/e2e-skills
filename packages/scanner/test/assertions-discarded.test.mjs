@@ -32,13 +32,14 @@ test('#8a and #8b stay P0 candidates even when a real assertion already exists',
   ]);
 });
 
-test('all six existing boolean state methods require a discarded awaited call', () => {
+test('all six existing boolean state methods are discarded reads, awaited or not', () => {
   const names = ['isVisible', 'isEnabled', 'isChecked', 'isDisabled', 'isEditable', 'isHidden'];
   const result = run(body(names.map(name => `await page.locator('a').${name}();`).join('\n')));
   assert.deepEqual(result.diagnostics, []);
   assert.deepEqual(result.findings.map(f => f.patternId), names.map(() => '#8b'));
+  // An unawaited read drops its boolean too (and floats the promise).
   const unawaited = run(body("page.locator('a').isVisible();"));
-  assert.deepEqual(unawaited.findings, []);
+  assert.deepEqual(unawaited.findings.map(f => [f.patternId, f.disposition]), [['#8b', 'candidate']]);
 });
 
 test('assignment, arguments, conditions, return and chained consumers are excluded', () => {
@@ -67,7 +68,7 @@ test('ASI boundaries retain actual discarded locators without treating .5 as a c
 test('foreign tests, shadowed and unrelated receivers, strings and comments stay excluded', () => {
   for (const text of [
     "import {test} from 'vitest'; test('x',async({page})=>{page.locator('x');await page.isVisible('x');});",
-    body("async function f(page){page.locator('x');await page.isVisible('x');}"),
+    body("async function f(page){page.locator('x');}"),
     body("const clock={isVisible(){return true;}}; await clock.isVisible();"),
     body("const text=\"page.locator('x');\"; // await page.isVisible('x');"),
     "cy.get('x'); cy.get('x').should('be.visible');",
@@ -79,8 +80,12 @@ test('mutable and unresolved fixture receivers produce diagnostics instead of ca
   assert.deepEqual(mutable.findings, []);
   assert.match(mutable.diagnostics[0].message, /mutable receiver/);
   const unknown = run("import {test} from './missing'; test('x',async({page})=>{page.locator('x');await page.isVisible('x');});");
-  assert.deepEqual(unknown.findings, []);
+  // The dangling query stays a diagnostic; a dropped boolean read is a
+  // candidate whatever the receiver.
+  assert.deepEqual(unknown.findings.map(f => [f.patternId, f.disposition]), [['#8b', 'candidate']]);
   assert.ok(unknown.diagnostics.length);
+  const untyped = run(body("async function f(page){await page.isVisible('x');}"));
+  assert.deepEqual(untyped.findings.map(f => [f.patternId, f.disposition]), [['#8b', 'candidate']]);
 });
 
 test('direct Playwright Page/Locator annotations support #8b candidates without confirming #4f', () => {

@@ -19,11 +19,16 @@
 <p align="center">
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <a href="README.ja.md">日本語</a> | <strong>简体中文</strong>
 </p>
-<!-- README-CANONICAL-REVISION: sha256=526b1b0fa525be1b2c77e3dbb6f09a3c86e63df74dca169b4296bdd800f26bf8; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=7b0d76fd2b57e6b6b56e861d7560c52f1b9b11ae4b0d09e6c3fcea843db8c402; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 `e2e-skills` 是面向 Claude Code、Codex 等兼容 AI 编程 agent 的开源 Playwright 和 Cypress E2E 测试 skill 集。三个 skill 分别用于生成 Playwright 测试、审查已有的 Playwright/Cypress 测试与 PR，以及在不改产品代码的前提下修复失败的测试。
 
-**E2E 测试通过了，功能真的正常吗？** 在 200 个热门 React 仓库中，有 34 个存在这样的测试：它所命名的功能已经损坏，测试却仍可能通过。[范围与局限](#evidence-and-limits) · [数据](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks/blob/770f2de79848c65b80116219ce2d03747a3ae370/raw/oss-prevalence-and-reviewer-20261106/oss-cases/summary.md)
+**E2E 测试通过了，功能真的正常吗？**
+
+- 在主要由人维护的热门项目（GitHub star 1000 以上）中，每 20 个就有 1 个至少存在一个严重的 false green：守护登录、注册、权限、支付、数据删除或安全设置的测试，在该功能已经损坏时仍然通过。我们在其中 7 个项目里真的弄坏了功能，测试仍然通过。
+- 对从未见过的真实 false green，10 个大约能抓到 8 个：在两个事先冻结的 holdout 上，维护者后来修复的 179 个缺陷抓到了 148 个（只计运行时悄无声息通过的那些，则为 128 个中的 101 个）。
+
+[为什么需要它](#why-this-exists) · [方法与局限](docs/benchmarks/false-green-evidence-20261127.md)
 
 `e2e-skills` 帮助检查测试是否真正验证了名称所描述的行为。请先从[安装并试用](#install-and-try-it)开始：添加免费备忘录，安装 skill，然后运行 30 秒扫描。
 
@@ -53,6 +58,37 @@ https://github.com/user-attachments/assets/4457b99a-f6f4-4023-94d3-cbf3a48387d6
 <p align="center">
   <sub>一次重构删掉了 POST /api/like 调用。由于界面显示 Liked，仅检查 UI 的 Playwright 测试仍然通过；而检查请求的测试因为 POST 从未发出而失败。录制自 examples/optimistic-like-demo 中的可运行示例。<br />下载 <a href="docs/assets/demo.mp4">MP4</a> 或 <a href="docs/assets/demo.gif">GIF</a>，或<a href="examples/optimistic-like-demo/README.md">亲自运行</a>。</sub>
 </p>
+
+<a id="why-this-exists"></a>
+
+## 为什么需要它
+
+E2E 测试通过，只说明测试没有失败，并不说明它真的检查了名称所描述的行为。此前的一次静态审计在 10 个开源项目中发现了 27 个 E2E 测试：即使其名称所描述的行为无法正常工作，它们仍可能通过（[方法](docs/benchmarks/oss-false-green-audit-20261126.md)）。下面是替换了标识符的三个例子。
+
+```ts
+// 只有捕获到 URL 时才检查 token。按现有写法，URL 永远捕获不到。
+if (signedUrl) expect(new URL(signedUrl).searchParams.get('token')).toBe(SCOPED_TOKEN);
+
+// 检查“没有发送邮件”。失败的 expect 也会被 catch 吞掉。
+try { await findMail({ to: user.email }); expect(false).toBeTruthy(); } catch {}
+
+// 防回归检查。该回归一旦出现，图表就不会渲染，于是检查恰好在最需要时被跳过。
+if (await chart.isVisible().catch(() => false)) await expect(page.getByText(/render error/i)).toHaveCount(0);
+```
+
+**这不是历史遗留问题。** 我们发现的严重 false green 中，每 5 个有 4 个写于过去一年；即使在更早的测试套件里，每 5 个也有 2 个如此。大多数（84%）是在创建测试文件的同一个 commit 中引入的。
+
+**这不只是 AI 的问题。** 我们没有找到 AI 编写的测试更差的证据。带 AI 标记的 commit 引入了 30% 的 false green，而在同样的仓库中它们占测试 commit 的 29%。
+
+**只靠 ESLint 不够。** 在两个 holdout 上，单用 ESLint 的 Playwright 和 Cypress 插件，只能标出悄无声息通过的 false green 中的大约一半（128 个中的 70 个）；加上我们的 scanner 可标出 128 个中的 113 个，通过验证的有 128 个中的 101 个。
+
+**几乎没有噪声。** 在第一个 holdout 上，在 97 行标为正确的代码中，它标出了 20 行。两次相互独立的模型审查在每一行背后都找到了真实问题：19 个较低严重度的问题，以及 1 个我们自己的标注漏掉的严重缺陷。噪声为零。
+
+**验证可以更便宜。** 在一次包含 174 个 finding 的 benchmark 中，先由更便宜的模型做初判，结果相同或更好，Claude 花费降低约 40%（初判改用另一家厂商的模型时约为 65%，该模型的用量不计入这一数字）。
+
+**工作方式：** 用 ESLint 和内置 scanner 找出候选，再由 `e2e-reviewer` 对照代码逐一判定；如有需要，可用[实验性运行时验证](#experimental-runtime-proof-opt-in)实际运行并证明某个 finding。
+
+这些问题尚未报告给上游，因此不公开项目名称。想在运行时检验自己的测试套件，可以[重现一个真实的历史 bug](docs/replay-past-bug.md)。**局限：**[方法、样本范围与置信区间](docs/benchmarks/false-green-evidence-20261127.md)
 
 <a id="merged-upstream-fixes"></a>
 
@@ -107,7 +143,7 @@ test('shows the welcome message', async ({ page }) => {
 内置扫描器无需项目配置即可捕获这些 false-green 断言。下面是文本报告（不加 `--format text` 时，扫描器以 JSON 输出相同结果）：
 
 ```console
-$ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.8.0 e2e-skills scan tests/ --format text
+$ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.9.0 e2e-skills scan tests/ --format text
 Node source scan (canonical report view)
 Status: COMPLETE; confirmed P0: 2, P0 candidates: 0, unresolved locations: 0.
 Next:
@@ -147,7 +183,7 @@ Summary: 2 total hit(s), 2 P0, 0 P1/P2 heuristic, 0 LLM-triage, 0 P0 candidate; 
 <p><a href="https://voidmatcha.art/talks/awskrug-e2e-2026-en">查看演示文稿（英文）</a></p>
 </td>
 <td align="center" valign="top" width="50%">
-<a href="https://voidmatcha.art/talks/react-day-berlin-2026-en"><img src="https://voidmatcha.art/assets/green-isnt-proof-v260-thumb.jpg" alt="Green Isn’t Proof" width="400" /></a>
+<a href="https://voidmatcha.art/talks/react-day-berlin-2026-en"><img src="docs/assets/talk-cover-berlin-2026.jpg" alt="Green Isn’t Proof" width="400" /></a>
 <p><b>Green Isn’t Proof</b><br />React Day Berlin 2026</p>
 <p><a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">查看演示文稿（英文）</a></p>
 </td>
@@ -163,7 +199,7 @@ Summary: 2 total hit(s), 2 P0, 0 P1/P2 heuristic, 0 LLM-triage, 0 P0 candidate; 
 将[备忘录正文](docs/test-authoring-memo.md#the-memo)复制到项目的 `AGENTS.md`（Codex）或 `CLAUDE.md`（Claude Code），并保留现有指令；也可以在项目目录中用 CLI 写入（需要 Node.js 22+）。写入 `CLAUDE.md` 时使用 `--host claude`，添加 `--dry-run` 可预览。此命令只写入备忘录，不安装 skill：
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.8.0 e2e-skills guidance --host codex --project . --memo
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.9.0 e2e-skills guidance --host codex --project . --memo
 ```
 
 ### 2. 安装 skill
@@ -181,7 +217,7 @@ npx --yes skills@1.5.21 add voidmatcha/e2e-skills -g --all
 对典型的测试目录，静态扫描约需 30 秒（需要 Node.js 22+）：
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.8.0 e2e-skills scan tests/ --format text --fail-on p0 --allow-incomplete
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.9.0 e2e-skills scan tests/ --format text --fail-on p0 --allow-incomplete
 ```
 
 将退出码 0 视为干净结果之前，请先查看[扫描结果和 CI 选项](#standalone-scanner)。
@@ -239,7 +275,7 @@ codex plugin add e2e-skills@voidmatcha
 如果技能没有出现，或生成一直未就绪，请运行只读诊断，检查已安装的技能、官方代理和 MCP 配置：
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.8.0 e2e-skills doctor --host claude --project /path/to/playwright-project
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.9.0 e2e-skills doctor --host claude --project /path/to/playwright-project
 ```
 
 Codex 请使用 `--host codex`。前提条件、可同时完成项目设置的安装器以及手动设置，请参阅[安装指南](docs/installation.md)。
@@ -367,6 +403,8 @@ Codex 请使用 `--host codex`。前提条件、可同时完成项目设置的�
 
 linter 可以捕获直接的 Locator 真值断言或缺失的 `await`。它无法判断名为"shows a duplicate-name error"的测试是否真的检查了该错误，protected-route test 是否忘了认证，或乐观 UI 断言是否证明了 backend request 发生。用 plugins 做持续 linting，用 `e2e-reviewer` 判断测试可信度。
 
+两者组成一条流水线：每次提交用 ESLint **检测**，lint 漏掉的形态（吞掉失败的 Cypress fail handler、返回值的 `.catch` 兜底、藏在 page object 里的断言）交给 `scan.sh`；再用 `e2e-reviewer` **判定**每个候选。通过翻转断言来证明已确认的问题是可选的实验性步骤，常规审查不会执行；参见[实验性运行时证明](#experimental-runtime-proof-opt-in)。推荐配置和两种检测器的实测数据见 [以 ESLint 为第一道关口](docs/eslint-front-door.md)。
+
 ## 常见问题
 
 ### 如何找到那些能通过但什么也没测的 Playwright 或 Cypress 测试？
@@ -398,7 +436,7 @@ linter 可以捕获直接的 Locator 真值断言或缺失的 `await`。它无�
 无需安装 skill，即可在本地或 CI 中运行扫描器（需要 Node.js 22+）：
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.8.0 e2e-skills scan path/to/tests --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.9.0 e2e-skills scan path/to/tests --format text
 ```
 
 审查器内置了相同的扫描器。扫描器会区分报告机械确认的发现和未经确认的候选项，不执行测试，也无法判断测试是否证明了预期行为。TypeScript 解析器已随附；内置扫描器默认不下载工具，也不加载项目配置。
@@ -453,6 +491,8 @@ jobs:
 - [基准状态与负面结果](benchmarks/STATUS.md)
 - [可选的测试编写备忘](docs/test-authoring-memo.md)及其[证据记录](docs/benchmarks/test-authoring-memo-v1.md)
 - [可选的测试失败策略](docs/test-failure-policy.md)及其[测量摘要](docs/benchmarks/test-failure-policy-v1.md)
+- [开源 E2E 测试套件中的 false-green 测试调查（2026-11-26）](docs/benchmarks/oss-false-green-audit-20261126.md)
+- [重现一个真实的历史 bug](docs/replay-past-bug.md)：检查测试能否发现项目已经修复过的 bug
 
 <details>
 <summary>更多参考资料</summary>
@@ -463,6 +503,7 @@ jobs:
 - [外部证据台账](docs/llm-generated-e2e-test-evidence.md)
 - [框架范围](docs/framework-scope.md)
 - [本地 E2E 规则桥接与推荐 lint](docs/installation.md#optional-project-lint)
+- [以 ESLint 为 false green 检测的第一道关口](docs/eslint-front-door.md)
 - [路线图](docs/roadmap.md)
 
 </details>

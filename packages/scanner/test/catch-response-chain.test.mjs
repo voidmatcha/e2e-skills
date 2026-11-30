@@ -128,7 +128,13 @@ test('finished response rejects mutable, unrelated, late and cross-function data
     finished + pending,
     pending + 'async function nested(){' + finished + '}',
     'function setup(){' + pending + '}' + finished,
-  ]) gap(scenario(text));
+  ]) {
+    // Outside the response lane the logging-only catch still swallows the
+    // proven expect: the generic #3 candidate, except for a soft assertion.
+    const result = run(scenario(text));
+    if (text.includes('expect.soft(')) gap(scenario(text));
+    else assert.deepEqual(result.findings.map(f => [f.patternId, f.variant]), [['#3', 'try-swallows-assertion']], text);
+  }
 });
 
 test('rethrows, recovery and recorded failure do not become response swallowing candidates', () => {

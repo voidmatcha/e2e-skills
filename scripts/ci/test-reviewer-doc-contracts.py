@@ -827,9 +827,10 @@ def assert_pattern_3_assertion_boundary(
 ) -> None:
     boundary = (
         "unless the identical check is re-asserted unswallowed later, control "
-        "flow makes the test fail regardless, or the documented "
-        "JUSTIFIED/intent path applies; a later assertion on a different fact "
-        "does not excuse it"
+        "flow makes the test fail regardless, or a `// JUSTIFIED:` marker "
+        "directly above the `catch` line documents the intent; a prose comment "
+        "calling the check soft, a bonus, optional or best-effort is not that "
+        "marker, and a later assertion on a different fact does not excuse it"
     )
     require_normalized_contract(skill, boundary, "SKILL.md #3 assertion boundary")
     require_normalized_contract(
@@ -919,9 +920,10 @@ def verify_pattern_3_swallow_scope() -> None:
     )
     boundary = (
         "unless the identical check is re-asserted unswallowed later, control "
-        "flow makes the test fail regardless, or the documented "
-        "JUSTIFIED/intent path applies; a later assertion on a different fact "
-        "does not excuse it"
+        "flow makes the test fail regardless, or a `// JUSTIFIED:` marker "
+        "directly above the `catch` line documents the intent; a prose comment "
+        "calling the check soft, a bonus, optional or best-effort is not that "
+        "marker, and a later assertion on a different fact does not excuse it"
     )
     for index, surface in enumerate(
         (pattern_reference, skill, semantic_review)

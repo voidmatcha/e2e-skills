@@ -31,6 +31,13 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
       if (ts.isImportSpecifier(node) && (node.propertyName || node.name).text === 'expect' && !node.isTypeOnly) {
         relevant = true; return;
       }
+      // A named import of a pinned relative helper whose body asserts: a
+      // branch here can assert through it.
+      if (ts.isImportSpecifier(node) && !node.isTypeOnly && !node.parent.parent.isTypeOnly &&
+          node.parent.parent.parent.moduleSpecifier.text.startsWith('.') && typeof scope.importedFunction === 'function') {
+        const target = scope.importedFunction(filename, node.parent.parent.parent.moduleSpecifier.text, (node.propertyName || node.name).text);
+        if (target?.fn?.body && bodyAsserts(target.fn.body)) { relevant = true; return; }
+      }
       if ((ts.isBindingElement(node) && (node.propertyName || node.name).getText(source) === 'expect') ||
           member(node)?.name === 'expect') { relevant = true; return; }
       if (!ts.isCallExpression(node)) return;
@@ -257,6 +264,25 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
     const declaration = checker.getSymbolAtLocation(call.expression)?.declarations;
     const single = declaration?.length === 1 ? declaration[0] : null;
     const fn = single && ts.isVariableDeclaration(single) ? single.initializer && unwrap(single.initializer) : single;
+    return functionAssertion(fn, seen);
+  }
+  // A same-file function or class an identifier names, run through a
+  // reference (`xs.forEach(check)`, `.then(check)`, `new Checker()`, a tagged
+  // template): its verdict, or null when the name is not such a declaration.
+  function referenceAssertion(identifier, seen) {
+    const symbol = checker.getSymbolAtLocation(identifier);
+    const declaration = symbol?.declarations?.length === 1 ? symbol.declarations[0] : null;
+    if (!declaration) return null;
+    if (ts.isClassDeclaration(declaration)) {
+      const constructor = declaration.members.find(item => ts.isConstructorDeclaration(item) && item.body);
+      const initializers = declaration.members.filter(item => ts.isPropertyDeclaration(item) && item.initializer);
+      if (initializers.some(item => { let found = false; walk(item.initializer, n => { if (ts.isCallExpression(n)) found = true; }); return found; })) return 'unknown';
+      return constructor ? functionAssertion(constructor, seen) : 'clean';
+    }
+    const fn = ts.isVariableDeclaration(declaration) && declaration.initializer ? unwrap(declaration.initializer) : declaration;
+    return fn && (ts.isFunctionDeclaration(fn) || ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) ? functionAssertion(fn, seen) : null;
+  }
+  function functionAssertion(fn, seen) {
     if (!fn || !ts.isFunctionLike(fn) || !fn.body || seen.has(fn) || seen.size > 16) return 'unknown';
     seen.add(fn);
     let asserts = false, unknown = false;
@@ -267,7 +293,24 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
     };
     const noteAssertion = node => { if (nested(node)) unknown = true; else asserts = true; };
     walk(fn.body, node => {
+      // `new Checker()` runs its constructor; a tagged template calls its tag.
+      if (ts.isNewExpression(node) || ts.isTaggedTemplateExpression(node)) {
+        const target = unwrap(ts.isNewExpression(node) ? node.expression : node.tag);
+        // Only same-file declarations are followed; built-ins (`new Error`)
+        // and imported classes keep their previous, unexamined status.
+        const result = ts.isIdentifier(target) ? referenceAssertion(target, seen) : null;
+        if (result === 'asserts') noteAssertion(node); else if (result === 'unknown') unknown = true;
+        return;
+      }
       if (!ts.isCallExpression(node)) return;
+      // A same-file function passed by reference may run here (forEach,
+      // then, a JSON.parse reviver): it asserts if its body does.
+      for (const argument of node.arguments) {
+        const value = unwrap(argument);
+        if (!ts.isIdentifier(value)) continue;
+        const result = referenceAssertion(value, seen);
+        if (result === 'asserts') noteAssertion(node); else if (result === 'unknown') unknown = true;
+      }
       const callee = unwrap(node.expression), access = dot(callee);
       if (ts.isIdentifier(callee) && quietKind(callee) === 'expect') { noteAssertion(node); return; }
       if (access && ['soft', 'poll'].includes(access.name) && ts.isIdentifier(unwrap(access.object)) && quietKind(access.object) === 'expect') { noteAssertion(node); return; }
@@ -278,10 +321,99 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
       }
       let root = callee;
       while (ts.isPropertyAccessExpression(root) || ts.isCallExpression(root) || ts.isElementAccessExpression(root)) root = unwrap(root.expression);
-      if (ts.isIdentifier(root) && quietKind(root) === 'expect') { noteAssertion(node); return; }
+      if (ts.isIdentifier(root) && (quietKind(root) === 'expect' || ambientExpect(root))) { noteAssertion(node); return; }
       if (!ts.isIdentifier(root) || !quietRoot(root)) unknown = true;
     });
     return asserts ? 'asserts' : unknown ? 'unknown' : 'clean';
+  }
+  // A same-file function passed by reference (`.then(check)`,
+  // `xs.forEach(check)`) or an object-literal method (`checks.verify()`)
+  // whose body asserts.
+  function referencedAssertion(call) {
+    // Like readable helper bodies, only under a UI state-read gate: data and
+    // parameter gates in support code call these for setup.
+    if (!stateGate) return false;
+    for (const argument of call.arguments) {
+      const value = unwrap(argument);
+      if (ts.isIdentifier(value) && referenceAssertion(value, new Set()) === 'asserts') return true;
+    }
+    const access = dot(call.expression), owner = access && unwrap(access.object);
+    if (!owner || !ts.isIdentifier(owner)) return false;
+    const symbol = checker.getSymbolAtLocation(owner);
+    const declaration = symbol?.declarations?.length === 1 ? symbol.declarations[0] : null;
+    const object = declaration && ts.isVariableDeclaration(declaration) && declaration.initializer && unwrap(declaration.initializer);
+    if (!object || !ts.isObjectLiteralExpression(object)) return false;
+    const entry = object.properties.find(item => item.name && ts.isIdentifier(item.name) && item.name.text === access.name);
+    const fn = entry && (ts.isMethodDeclaration(entry) ? entry : ts.isPropertyAssignment(entry) ? unwrap(entry.initializer) : null);
+    return Boolean(fn && ts.isFunctionLike(fn) && functionAssertion(fn, new Set()) === 'asserts');
+  }
+  // A custom command chained on a proven cy chain: a pinned registration
+  // whose body asserts counts; under a UI-state gate an unregistered one is
+  // an open question, since it may assert.
+  const CYPRESS_COMMANDS = new Set(('as and blur check children clear clearAllCookies clearAllLocalStorage clearAllSessionStorage clearCookie ' +
+    'clearCookies clearLocalStorage click clock closest contains dblclick debug document each end eq exec filter find first fixture focus ' +
+    'focused get getAllCookies getCookie getCookies go hash hover intercept invoke its last location log next nextAll nextUntil not origin ' +
+    'parent parents parentsUntil pause prev prevAll prevUntil readFile reload request rightclick root screenshot scrollIntoView scrollTo ' +
+    'select selectFile session setCookie shadow should siblings spread spy stub submit task then tick title trigger type uncheck url ' +
+    'viewport visit wait window within wrap writeFile press').split(' '));
+  function cypressCustomAssertion(call, access) {
+    if (!stateGate || !access || CYPRESS_COMMANDS.has(access.name) || !cyChain(access.object)) return false;
+    const command = typeof scope.cypressCommand === 'function' ? scope.cypressCommand(access.name) : null;
+    if (command) return bodyAsserts(command.fn.body);
+    if (stateGate) diagnostic(call, '#5a unresolved Cypress custom command in a gated branch');
+    return false;
+  }
+  // Syntactic: a body (in any pinned file) that calls `expect(...)`,
+  // `expect.soft(...)` or a `.should(...)`/`.and(...)` chain.
+  function bodyAsserts(body) {
+    let asserts = false;
+    walk(body, node => {
+      if (asserts || !ts.isCallExpression(node)) return;
+      let callee = unwrap(node.expression);
+      const access = member(callee);
+      if (access && ['should', 'and'].includes(access.name)) { asserts = true; return; }
+      if (access && ['soft', 'poll'].includes(access.name)) callee = unwrap(access.object);
+      if (ts.isIdentifier(callee) && callee.text === 'expect') asserts = true;
+    });
+    return asserts;
+  }
+  // A call into code this file can read: a pinned Cypress custom command, an
+  // imported function, or a method of a pinned page-object instance.
+  // Set while the branches of an if gated on a UI state read are examined.
+  let stateGate = false;
+  function assertingCall(call) {
+    if (call.questionDotToken || !stateGate) return false;
+    const callee = unwrap(call.expression), access = dot(callee);
+    if (access && ts.isIdentifier(unwrap(access.object)) && unwrap(access.object).text === 'cy' && typeof scope.cypressCommand === 'function') {
+      const command = scope.cypressCommand(access.name);
+      return Boolean(command && cyChain(access.object) && bodyAsserts(command.fn.body));
+    }
+    const imported = ts.isIdentifier(callee) ? checker.getSymbolAtLocation(callee)?.declarations :
+      access && ts.isIdentifier(unwrap(access.object)) ? checker.getSymbolAtLocation(unwrap(access.object))?.declarations : null;
+    const single = imported?.length === 1 ? imported[0] : null;
+    if (single && ((ts.isImportSpecifier(single) && !single.isTypeOnly && ts.isIdentifier(callee)) || ts.isNamespaceImport(single))) {
+      const helper = calledHelper(call);
+      return Boolean(helper && !helper.local && helper.fn.body && bodyAsserts(helper.fn.body));
+    }
+    if (ts.isIdentifier(callee)) return false;
+    // `this.expectBanner()` inside the class that declares it.
+    if (access && unwrap(access.object).kind === ts.SyntaxKind.ThisKeyword) {
+      let klass = call.parent;
+      while (klass && !ts.isClassLike(klass)) klass = klass.parent;
+      const methods = klass?.members.filter(item => ts.isMethodDeclaration(item) && item.name && ts.isIdentifier(item.name) && item.name.text === access.name);
+      return Boolean(methods?.length === 1 && methods[0].body && bodyAsserts(methods[0].body));
+    }
+    if (!access || !ts.isIdentifier(unwrap(access.object)) || typeof scope.constructed !== 'function') return false;
+    const symbol = checker.getSymbolAtLocation(unwrap(access.object));
+    const declaration = symbol?.declarations?.length === 1 ? symbol.declarations[0] : null;
+    const initial = declaration && ts.isVariableDeclaration(declaration) && declaration.initializer && unwrap(declaration.initializer);
+    if (!initial || !ts.isNewExpression(initial)) return false;
+    for (let info = scope.constructed(filename, initial), depth = 0; info && depth < 8; info = info.base, depth++) {
+      const entries = info.own?.get(access.name);
+      if (!entries) continue;
+      return entries.length === 1 && entries[0].kind === 'method' && Boolean(entries[0].node.body) && bodyAsserts(entries[0].node.body);
+    }
+    return false;
   }
   function assertionIn(root) {
     let found = false;
@@ -300,6 +432,11 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
         const expectShape = ts.isIdentifier(callee) ||
           (access?.name === 'expect' && ts.isIdentifier(unwrap(access.object)));
         if ((expectShape && (kind(callee) === 'expect' || ambientExpect(callee))) || (access?.name === 'should' && cyChain(access.object))) found = true;
+        // `.and(...)` continues a should; `cy.contains(...)` retries until the
+        // text exists; a pinned custom command or an imported helper or
+        // page-object method whose body asserts asserts too.
+        else if ((access?.name === 'and' || access?.name === 'contains' && stateGate) && cyChain(access.object) || assertingCall(node) ||
+            referencedAssertion(node) || cypressCustomAssertion(node, access)) found = true;
         else {
           // expect.soft(x).matcher() and expect.poll(fn).matcher() assert:
           // a soft failure still fails the test. configure stays unresolved.
@@ -1152,8 +1289,142 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
       sites.exported ? !staticArgument(call, index) : !staticCallArgument(call, index, local)));
     if (!sites.exported && !runtime.length) return null;
     if (runtime.some(call => !testCall(call, context))) return null;
-    if (sites.exported && !importerCallsTraced(context.file, sites.names, indices, new Set())) return null;
+    const collected = [];
+    if (sites.exported && !importerCallsTraced(context.file, sites.names, indices, new Set(), collected)) return null;
+    // An exported helper whose every visible call (here and in importers)
+    // passes a falsy constant to a bare-parameter gate never runs the
+    // branch; with no visible call at all the gate is an open question.
+    // A named re-export hands calls to importers this list may not reach,
+    // so only direct importers are counted here.
+    if (sites.exported && local && !collected.reexported) {
+      // A call that can never run (inside `if (false)`, say) is no coverage.
+      const calls = [...sites.calls.map(call => ({ call, checker: context.checker, source: context.source })), ...collected]
+        .filter(item => !unreachableCall(item.call));
+      const key = gateKey(fn, unwrap(statement.expression), indices);
+      if (key !== undefined && !calls.length) return 'no-callers';
+      // Only when the gated branch is a check, not a setup step (a UI action
+      // followed by its own confirmation), and the gated assertion is the one
+      // check of that subject: no later assertion in the helper or after any
+      // caller's call checks the same subject.
+      const subjects = gatedSubjects(statement.thenStatement);
+      if (key !== undefined && subjects && calls.every(item => falsyConstant(item, [...indices][0], key)) &&
+          !checksAfter(statement, subjects, fn) && calls.every(item => !checksAfter(item.call, subjects))) return 'never';
+    }
     return indices;
+  }
+  // Inside a branch whose condition is a literal that never selects it.
+  function unreachableCall(call) {
+    const constant = node => {
+      node = unwrap(node);
+      if ([ts.SyntaxKind.FalseKeyword, ts.SyntaxKind.NullKeyword].includes(node.kind) || ts.isNumericLiteral(node) && Number(node.text) === 0) return false;
+      if (node.kind === ts.SyntaxKind.TrueKeyword || ts.isNumericLiteral(node) && Number(node.text) !== 0) return true;
+      return null;
+    };
+    for (let child = call, parent = call.parent; parent && !ts.isFunctionLike(parent); child = parent, parent = parent.parent) {
+      if (ts.isIfStatement(parent)) {
+        const value = constant(parent.expression);
+        if (value === false && parent.thenStatement === child || value === true && parent.elseStatement === child) return true;
+      }
+      if (ts.isConditionalExpression(parent)) {
+        const value = constant(parent.condition);
+        if (value === false && parent.whenTrue === child || value === true && parent.whenFalse === child) return true;
+      }
+      if (ts.isBinaryExpression(parent) && parent.right === child) {
+        const value = constant(parent.left);
+        if (value === false && parent.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ||
+            value === true && parent.operatorToken.kind === ts.SyntaxKind.BarBarToken) return true;
+      }
+    }
+    return false;
+  }
+  // The expect subjects (normalized text) the gated branch checks, or null
+  // when the branch is a setup step: it performs any call other than an
+  // expect assertion (an action whose result it then confirms).
+  function gatedSubjects(branch) {
+    const subjects = new Set();
+    let setup = false;
+    const statements = ts.isBlock(branch) ? branch.statements : [branch];
+    for (const statement of statements) {
+      let expression = ts.isExpressionStatement(statement) ? unwrap(statement.expression) : null;
+      if (expression && ts.isAwaitExpression(expression)) expression = unwrap(expression.expression);
+      const subject = expression && expectSubject(expression);
+      if (subject) subjects.add(subject); else setup = true;
+    }
+    return setup || !subjects.size ? null : subjects;
+  }
+  function expectSubject(call) {
+    if (!ts.isCallExpression(call)) return null;
+    let base = member(unwrap(call.expression))?.object;
+    while (base && member(unwrap(base)) && ['not', 'resolves', 'rejects', 'soft'].includes(member(unwrap(base)).name)) base = member(unwrap(base)).object;
+    base = base && unwrap(base);
+    if (!base || !ts.isCallExpression(base) || !base.arguments.length) return null;
+    const callee = unwrap(base.expression);
+    const root = ts.isIdentifier(callee) ? callee : member(callee)?.name === 'soft' ? unwrap(member(callee).object) : null;
+    return root && root.text === 'expect' ? base.arguments[0].getText().replace(/\s+/g, '') : null;
+  }
+  // A later expect in the same function (after `node`) on one of `subjects`.
+  function checksAfter(node, subjects, fn = null) {
+    let scopeFn = node.parent;
+    while (scopeFn && !ts.isFunctionLike(scopeFn)) scopeFn = scopeFn.parent;
+    if (fn && scopeFn !== fn) return true;
+    if (!scopeFn?.body || !ts.isBlock(scopeFn.body)) return false;
+    let found = false;
+    walk(scopeFn.body, item => {
+      if (found || item.pos < node.end || !ts.isCallExpression(item)) return;
+      const subject = expectSubject(item);
+      if (subject && subjects.has(subject)) found = true;
+    });
+    return found;
+  }
+  // What a bare gate reads from its one parameter: null for the parameter
+  // itself (`if (check)`), a property name for `if (options.check)` or a
+  // destructured `{ check }` without a default; undefined for anything else.
+  function gateKey(fn, condition, indices) {
+    if ([...indices].length !== 1) return undefined;
+    const parameter = fn.parameters[[...indices][0]];
+    if (!parameter || parameter.dotDotDotToken || parameter.initializer) return undefined;
+    if (ts.isIdentifier(parameter.name)) {
+      if (ts.isIdentifier(condition) && condition.text === parameter.name.text) return null;
+      if (ts.isPropertyAccessExpression(condition) && !condition.questionDotToken && ts.isIdentifier(unwrap(condition.expression)) &&
+          unwrap(condition.expression).text === parameter.name.text) return condition.name.text;
+      return undefined;
+    }
+    if (ts.isObjectBindingPattern(parameter.name) && ts.isIdentifier(condition)) {
+      const element = parameter.name.elements.find(item => ts.isIdentifier(item.name) && item.name.text === condition.text);
+      const name = element && (element.propertyName ?? element.name);
+      if (!element || element.initializer || element.dotDotDotToken || !name || !(ts.isIdentifier(name) || ts.isStringLiteral(name))) return undefined;
+      return name.text;
+    }
+    return undefined;
+  }
+  // The argument is omitted, a falsy literal, or a never-written const bound
+  // to one in the call's own file. With a key, the argument is an object
+  // literal whose entry for the key is absent or such a value.
+  function falsyConstant({ call, checker: callChecker, source: callSource }, index, key = null) {
+    if (call.arguments.slice(0, index + 1).some(ts.isSpreadElement)) return false;
+    if (key !== null) {
+      const object = call.arguments.length > index && unwrap(call.arguments[index]);
+      if (!object || !ts.isObjectLiteralExpression(object) || !object.properties.every(item =>
+        (ts.isPropertyAssignment(item) || ts.isShorthandPropertyAssignment(item)) && (ts.isIdentifier(item.name) || ts.isStringLiteral(item.name)))) return false;
+      const entries = object.properties.filter(item => item.name.text === key);
+      if (!entries.length) return true;
+      if (entries.length > 1 || !ts.isPropertyAssignment(entries[0])) return false;
+      return falsyConstant({ call: { arguments: [entries[0].initializer] }, checker: callChecker, source: callSource }, 0);
+    }
+    if (call.arguments.length <= index) return true;
+    const falsy = node => {
+      node = unwrap(node);
+      return [ts.SyntaxKind.FalseKeyword, ts.SyntaxKind.NullKeyword].includes(node.kind) ||
+        ts.isNumericLiteral(node) && Number(node.text) === 0 || (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && node.text === '' ||
+        ts.isIdentifier(node) && node.text === 'undefined' && !callChecker.getSymbolAtLocation(node);
+    };
+    const argument = unwrap(call.arguments[index]);
+    if (falsy(argument)) return true;
+    if (!ts.isIdentifier(argument)) return false;
+    const symbol = callChecker.getSymbolAtLocation(argument);
+    const declaration = symbol?.declarations?.length === 1 ? symbol.declarations[0] : null;
+    return Boolean(declaration && ts.isVariableDeclaration(declaration) && ts.isIdentifier(declaration.name) && declaration.initializer &&
+      declaration.parent.flags & ts.NodeFlags.Const && !isWritten(callSource, callChecker, symbol, { properties: true }) && falsy(declaration.initializer));
   }
   // Every pinned importer of an exported helper reaches it only through
   // calls the caller-side rule (parameterGateCall) sees: `name(...)` from a
@@ -1162,7 +1433,7 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
   // are followed to their importers. `export *`, a default import,
   // require()/import(), an alias or any use of the function as a value is
   // out of sight, so the candidate stays at the helper.
-  function importerCallsTraced(target, names, indices, seen) {
+  function importerCallsTraced(target, names, indices, seen, collected = []) {
     if (seen.has(target) || seen.size >= 16) return false;
     seen.add(target);
     const importers = scope?.importersOf?.(target);
@@ -1177,7 +1448,8 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
         const forwarded = new Set(clause.elements.filter(element => !element.isTypeOnly &&
           names.has((element.propertyName || element.name).text)).map(element => element.name.text));
         if (forwarded.has('default')) return false;
-        if (forwarded.size && !importerCallsTraced(file, forwarded, indices, seen)) return false;
+        if (forwarded.size) collected.reexported = true;
+        if (forwarded.size && !importerCallsTraced(file, forwarded, indices, seen, collected)) return false;
       }
     }
     for (const { file, model, references } of importers) {
@@ -1225,13 +1497,16 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
         }
       }
       if (calls.some(call => [...indices].some(index => !staticArgument(call, index)) && !testCall(call, importerContext))) return false;
+      for (const call of calls) collected.push({ call, checker: model.checker, source: model.source });
     }
     return true;
   }
   function helperParameterGate(statement) {
     let fn = statement.parent;
     while (fn && !ts.isFunctionLike(fn)) fn = fn.parent;
-    return Boolean(fn && suppressedGate(fn, statement, localGates, true));
+    const suppressed = fn && suppressedGate(fn, statement, localGates, true);
+    if (suppressed === 'no-callers') diagnostic(statement, '#5a exported helper parameter gate has no visible caller');
+    return Boolean(suppressed) && suppressed !== 'never';
   }
   // The gated helper a call names, in this file or through a pinned import.
   function calledHelper(call) {
@@ -1265,16 +1540,288 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
     if (!gates.size || !testCall(call, localGates)) return;
     for (const statement of gates.keys()) {
       const indices = suppressedGate(helper.fn, statement, helper.context, helper.local);
-      if (indices && [...indices].some(index => !staticCallArgument(call, index, true))) { record(call, 'helper-parameter-gate'); return; }
+      if (indices instanceof Set && [...indices].some(index => !staticCallArgument(call, index, true))) { record(call, 'helper-parameter-gate'); return; }
     }
   }
+  // ---- early-return guards, else-throw branches and callback gates ----
+  function throwsOnEveryPath(node, depth = 0) {
+    if (!node || depth > 32) return false;
+    if (ts.isThrowStatement(node)) return true;
+    if (ts.isBlock(node)) {
+      for (const statement of node.statements) {
+        if (throwsOnEveryPath(statement, depth + 1)) return true;
+        if (!(ts.isExpressionStatement(statement) || ts.isVariableStatement(statement) || ts.isEmptyStatement(statement))) return false;
+      }
+      return false;
+    }
+    if (ts.isIfStatement(node)) return throwsOnEveryPath(node.thenStatement, depth + 1) && throwsOnEveryPath(node.elseStatement, depth + 1);
+    return false;
+  }
+  // `return;` (or `return <value>;`) as the whole branch, with no throw.
+  function onlyReturns(node) {
+    if (ts.isBlock(node) && node.statements.length === 1) node = node.statements[0];
+    return ts.isReturnStatement(node);
+  }
+  // A UI state read in a condition, proven by its receiver, not its name:
+  // a Page/Locator boolean or count() read on a proven (or Page/Locator-typed)
+  // receiver, or a jQuery/DOM read (`.is`, `.hasClass`, `.querySelector`,
+  // `.length` of a lookup) on a value Cypress yields to a cy-chain callback
+  // or on `Cypress.$(...)`. Verdict: 'proven', 'unknown' (the name matches
+  // but the receiver is unproven) or false. A const in the condition is
+  // followed once, through its own initializer only.
+  const STATE_METHODS = new Set([...BOOLEAN_READS, 'count']);
+  const DOM_READS = new Set(['is', 'hasClass', 'querySelector', 'querySelectorAll']);
+  const JQ_LOOKUPS = new Set(['find', 'filter', 'children', 'closest', 'parents', 'not', 'first', 'last', 'eq']);
+  const UI_KINDS = ['page', 'locator', 'page-type', 'locator-type'];
+  // ctx: { file, checker, local, param(identifier) -> call-site argument or null }
+  function stateRead(condition, ctx) {
+    let verdict = false;
+    const mark = value => { if (value === true) verdict = 'proven'; else if (value === 'unknown' && !verdict) verdict = 'unknown'; };
+    const visit = (node, follow) => {
+      if (verdict === 'proven' || ts.isFunctionLike(node)) return;
+      if (ts.isCallExpression(node) && !node.questionDotToken) {
+        const access = member(unwrap(node.expression));
+        if (access && STATE_METHODS.has(access.name)) mark(uiReceiver(access.object, ctx));
+        else if (access && DOM_READS.has(access.name)) mark(domValue(access.object, ctx, 0));
+      }
+      if (ts.isPropertyAccessExpression(node) && node.name.text === 'length') {
+        const object = unwrap(node.expression);
+        if (ts.isCallExpression(object) && (JQ_LOOKUPS.has(member(unwrap(object.expression))?.name) || cypressQuery(object, ctx))) mark(domValue(object, ctx, 0));
+      }
+      if (follow && ctx.local && ts.isIdentifier(node)) {
+        const initial = localConst(node);
+        if (initial) visit(unwrap(initial), false);
+      }
+      ts.forEachChild(node, child => visit(child, follow));
+    };
+    visit(condition, true);
+    return verdict;
+  }
+  // A Page/Locator state method (isVisible, count, ...) whose receiver
+  // provenance is unresolved, directly or through a local const.
+  function unresolvedUiRead(condition) {
+    let found = false;
+    const visit = (node, follow) => {
+      if (found || ts.isFunctionLike(node)) return;
+      if (ts.isCallExpression(node) && !node.questionDotToken) {
+        const access = member(unwrap(node.expression));
+        if (access && STATE_METHODS.has(access.name) && !receivers.expression(access.object).complete) found = true;
+      }
+      if (follow && ts.isIdentifier(node)) {
+        const initial = localConst(node);
+        if (initial) visit(unwrap(initial), false);
+      }
+      ts.forEachChild(node, child => visit(child, follow));
+    };
+    visit(condition, true);
+    return found;
+  }
+  function uiReceiver(node, ctx) {
+    node = unwrap(node);
+    const argument = ctx.param ? ctx.param(node) : null;
+    if (argument) {
+      const value = receivers.expression(argument);
+      return value.complete ? UI_KINDS.includes(value.kind) : 'unknown';
+    }
+    if (!ctx.local) return 'unknown';
+    const value = receivers.expression(node);
+    return value.complete ? UI_KINDS.includes(value.kind) : 'unknown';
+  }
+  // `Cypress.$(...)` on the proven runtime global of the node's own file.
+  function cypressQuery(node, ctx) {
+    const access = ts.isCallExpression(node) && !node.questionDotToken && member(unwrap(node.expression));
+    const root = access?.name === '$' && unwrap(access.object);
+    if (!root || !ts.isIdentifier(root) || root.text !== 'Cypress' || ctx.checker.getSymbolAtLocation(root)) return false;
+    const proof = scope.cypressGlobal(ctx.file, root);
+    return proof.complete && proof.kind === 'cypress-runtime';
+  }
+  // A jQuery/DOM value: a lookup chain on one, `Cypress.$(...)`, a const bound
+  // to one, or the first parameter of a callback passed to then/should/
+  // within/each on a chain rooted at the proven `cy` global.
+  function domValue(node, ctx, depth) {
+    node = unwrap(node);
+    if (depth > 8) return false;
+    if (cypressQuery(node, ctx)) return true;
+    if (ts.isCallExpression(node)) {
+      const access = member(unwrap(node.expression));
+      return access && JQ_LOOKUPS.has(access.name) ? domValue(access.object, ctx, depth + 1) : false;
+    }
+    if (!ts.isIdentifier(node)) return false;
+    const symbol = ctx.checker.getSymbolAtLocation(node);
+    const declaration = symbol?.declarations?.length === 1 ? symbol.declarations[0] : null;
+    if (!declaration) return node.text.startsWith('$') ? 'unknown' : false;
+    if (ts.isVariableDeclaration(declaration) && declaration.initializer && declaration.parent.flags & ts.NodeFlags.Const)
+      return domValue(declaration.initializer, ctx, depth + 1);
+    if (!ts.isParameter(declaration) || declaration.parent.parameters[0] !== declaration) return node.text.startsWith('$') ? 'unknown' : false;
+    const fn = declaration.parent, call = fn.parent;
+    if (!(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) || !ts.isCallExpression(call) || call.arguments.at(-1) !== fn) return false;
+    const access = member(unwrap(call.expression));
+    if (!access || !['then', 'should', 'within', 'each'].includes(access.name)) return false;
+    // The chain must start with a DOM query: cy.wrap/fixture/request/task
+    // yield data, not elements.
+    let root = unwrap(access.object), first = null;
+    while (ts.isCallExpression(root) || ts.isPropertyAccessExpression(root)) {
+      if (ts.isPropertyAccessExpression(root)) first = root.name.text;
+      root = unwrap(root.expression);
+    }
+    if (!ts.isIdentifier(root) || root.text !== 'cy' || ctx.checker.getSymbolAtLocation(root)) return false;
+    if (!['get', 'contains', 'document', 'root', 'focused', 'find'].includes(first)) return false;
+    const proof = scope.cypressGlobal(ctx.file, root);
+    return proof.complete && proof.kind === 'cypress-runtime' ? true : 'unknown';
+  }
+  const localState = { file: filename, checker, local: true, param: null };
+  function localConst(node) {
+    const symbol = checker.getSymbolAtLocation(node);
+    const declaration = symbol?.declarations?.length === 1 ? symbol.declarations[0] : null;
+    return declaration && ts.isVariableDeclaration(declaration) && declaration.initializer &&
+      declaration.parent.flags & ts.NodeFlags.Const && !isWritten(source, checker, symbol) ? declaration.initializer : null;
+  }
+  // `if (!(await x.isVisible())) return;` followed by assertions in the same
+  // block: every later assertion is skipped when the state read is false.
+  // The block belongs to a proven Playwright test, hook or step callback, or
+  // to a callback on a proven cy chain.
+  function testScope(statement) {
+    const fn = statement.parent?.parent;
+    if (!fn || !(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) || fn.body !== statement.parent ||
+        !ts.isCallExpression(fn.parent) || fn.parent.arguments.at(-1) !== fn) return false;
+    const access = dot(fn.parent.expression);
+    if (access && ['then', 'should', 'within'].includes(access.name) && cyChain(access.object)) return true;
+    let root = unwrap(fn.parent.expression), modifier;
+    while ((modifier = dot(root)) && ['only', 'skip', 'fixme', 'fail', 'beforeEach', 'afterEach', 'step'].includes(modifier.name)) root = unwrap(modifier.object);
+    return testRoot(root);
+  }
+  // `expect(box).not.toBeNull(); if (!box) return;`: a TypeScript narrowing
+  // guard after a hard assertion that the value is present. The assertion
+  // fails first, so the return never skips anything.
+  function narrowingGuard(statement) {
+    const condition = unwrap(statement.expression), K = ts.SyntaxKind;
+    let subject = null;
+    if (ts.isPrefixUnaryExpression(condition) && condition.operator === K.ExclamationToken) subject = unwrap(condition.operand);
+    else if (ts.isBinaryExpression(condition) && [K.EqualsEqualsToken, K.EqualsEqualsEqualsToken].includes(condition.operatorToken.kind)) {
+      const nullish = node => unwrap(node).kind === K.NullKeyword || ts.isIdentifier(unwrap(node)) && unwrap(node).text === 'undefined';
+      subject = nullish(condition.right) ? unwrap(condition.left) : nullish(condition.left) ? unwrap(condition.right) : null;
+    }
+    if (!subject || !ts.isIdentifier(subject)) return false;
+    const symbol = checker.getSymbolAtLocation(subject);
+    if (!symbol) return false;
+    const block = statement.parent.statements;
+    return block.slice(0, block.indexOf(statement)).some(item => {
+      if (!ts.isExpressionStatement(item)) return false;
+      let call = unwrap(item.expression);
+      if (ts.isAwaitExpression(call)) call = unwrap(call.expression);
+      const chain = [];
+      let base = call;
+      if (ts.isCallExpression(base)) { if (base.arguments.length) return false; base = unwrap(base.expression); }
+      let access;
+      while ((access = dot(base))) { chain.unshift(access.name); base = unwrap(access.object); }
+      if (!ts.isCallExpression(base) || base.arguments.length < 1 || !ts.isIdentifier(unwrap(base.arguments[0])) ||
+          checker.getSymbolAtLocation(unwrap(base.arguments[0])) !== symbol) return false;
+      const callee = unwrap(base.expression);
+      // A hard (not soft) proven Playwright expect, or the ambient Chai one.
+      if (!ts.isIdentifier(callee) || !(kind(callee) === 'expect' || ambientExpect(callee))) return false;
+      const name = chain.join('.');
+      return ts.isCallExpression(call) && ['toBeDefined', 'toBeTruthy', 'not.toBeNull', 'not.toBeUndefined'].includes(name) ||
+        !ts.isCallExpression(call) && ['to.exist', 'to.be.ok', 'to.not.be.null', 'not.to.be.null', 'to.not.be.undefined'].includes(name);
+    });
+  }
+  function earlyReturnGate(statement) {
+    if (statement.elseStatement || !onlyReturns(statement.thenStatement) || !ts.isBlock(statement.parent)) return;
+    const exit = ts.isBlock(statement.thenStatement) ? statement.thenStatement.statements[0] : statement.thenStatement;
+    // `return value;` hands data back; only a bare return skips what follows.
+    if (exit.expression || !testScope(statement)) return;
+    if (stateRead(statement.expression, localState) !== 'proven') return;
+    if (narrowingGuard(statement)) return;
+    const after = statement.parent.statements.slice(statement.parent.statements.indexOf(statement) + 1);
+    // A probe that finds no assertion leaves the file exactly as before:
+    // its own open questions are dropped with it.
+    const mark = diagnostics.length;
+    if (!after.length || !after.some(item => assertionIn(item))) { diagnostics.length = mark; return; }
+    if (reachableStaticCondition(statement.expression) || projectGate(statement.expression) || helperParameterGate(statement)) return;
+    record(statement, 'early-return-gate');
+    if (configurationCondition(statement.expression)) demoteToReviewHint(findings.at(-1), 'run-configuration-gate');
+  }
+  // Parameter indices of `fn` that it calls only inside an else-less `if`
+  // whose condition reads runtime state: the helper gates that callback.
+  function gatedCallbacks(fn, helperChecker, call, file) {
+    const gated = new Set(), open = new Set();
+    if (!fn?.body) return { gated, open };
+    const parameters = new Map();
+    for (const [index, parameter] of fn.parameters.entries()) {
+      if (!ts.isIdentifier(parameter.name)) continue;
+      const symbol = helperChecker.getSymbolAtLocation(parameter.name);
+      if (symbol) parameters.set(symbol, index);
+    }
+    // The helper's own parameters stand for the call-site arguments.
+    const ctx = { file, checker: helperChecker, local: file === filename && helperChecker === checker, param: node => {
+      if (!ts.isIdentifier(node)) return null;
+      const index = parameters.get(helperChecker.getSymbolAtLocation(node));
+      return index === undefined || index >= call.arguments.length || call.arguments.slice(0, index + 1).some(ts.isSpreadElement) ? null : call.arguments[index];
+    } };
+    const calls = new Map();
+    walk(fn.body, node => {
+      if (!ts.isCallExpression(node) || !ts.isIdentifier(unwrap(node.expression))) return;
+      const index = parameters.get(helperChecker.getSymbolAtLocation(unwrap(node.expression)));
+      if (index === undefined) return;
+      let guarded = false;
+      for (let item = node, parent = node.parent; parent && item !== fn.body; item = parent, parent = parent.parent) {
+        if (!ts.isIfStatement(parent) || parent.thenStatement !== item || parent.elseStatement) continue;
+        const verdict = stateRead(parent.expression, ctx);
+        if (verdict === 'proven') guarded = true;
+        else if (verdict === 'unknown') open.add(index);
+      }
+      calls.set(index, (calls.get(index) ?? true) && guarded);
+    });
+    for (const [index, guarded] of calls) if (guarded) { gated.add(index); open.delete(index); }
+    return { gated, open };
+  }
+  // A call passing an asserting inline callback to a helper (or a Cypress
+  // custom command) that runs it only when a runtime state read is true.
+  function callbackGateCall(call) {
+    if (call.questionDotToken) return;
+    let target = null;
+    const callee = unwrap(call.expression), access = dot(callee);
+    if (access && ts.isIdentifier(unwrap(access.object)) && unwrap(access.object).text === 'cy' && cyChain(access.object)) {
+      target = typeof scope.cypressCommand === 'function' ? scope.cypressCommand(access.name) : null;
+      // A custom command's own parameters follow cy's prevSubject handling;
+      // only its callback position is compared, by argument index.
+      if (target) target = { fn: target.fn, checker: target.model.checker, file: target.file };
+    } else {
+      const helper = calledHelper(call);
+      if (helper) target = { fn: helper.fn, checker: helper.local ? checker : helper.context?.checker, file: helper.local ? filename : helper.context?.file };
+    }
+    if (!target?.fn || !target.checker || !target.file) return;
+    const { gated, open } = gatedCallbacks(target.fn, target.checker, call, target.file);
+    const asserting = index => {
+      const argument = call.arguments[index] && unwrap(call.arguments[index]);
+      return argument && (ts.isArrowFunction(argument) || ts.isFunctionExpression(argument)) && assertionIn(argument.body);
+    };
+    for (const index of gated) if (asserting(index)) { record(call, 'callback-gate'); return; }
+    // A gate whose read the scanner cannot tie to UI state stays open.
+    for (const index of open) if (asserting(index)) { diagnostic(call, '#5a helper gate on an unproven state read'); return; }
+  }
   walk(source, node => {
+    if (ts.isIfStatement(node)) earlyReturnGate(node);
     if (ts.isIfStatement(node)) {
       const before = diagnostics.length, pending = [];
       booleanCondition(node, pending);
       const conditionEnd = diagnostics.length;
+      // Calls into readable helper, page-object and custom-command bodies
+      // count as assertions only under a UI state-read gate.
+      const gateRead = stateRead(node.expression, localState);
+      stateGate = gateRead === 'proven';
       const thenAssertion = assertionIn(node.thenStatement);
       const elseAssertion = Boolean(node.elseStatement && !ts.isIfStatement(node.elseStatement) && assertionIn(node.elseStatement));
+      stateGate = false;
+      // A state read the scanner cannot prove over a branch that asserts only
+      // through a readable helper or page-object method: the gate stays open.
+      if (gateRead === 'unknown' && !thenAssertion && unresolvedUiRead(node.expression)) {
+        const probe = diagnostics.length;
+        stateGate = true;
+        const gated = assertionIn(node.thenStatement);
+        stateGate = false;
+        diagnostics.length = probe;
+        if (gated) diagnostic(node, '#5a asserting helper under an unresolved UI state read');
+      }
       // pattern-reference #5a: a bypass needs an assertion on exactly one
       // path. A boolean-read gate whose branches hold no assertion (dismissing
       // an optional blocker) and an if/else asserting on both paths are not
@@ -1283,14 +1830,17 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
       // proven Page or Locator, or is console output. An unresolved helper
       // (an imported screenshot check, say) may assert, so it keeps the gate.
       const actionOnly = branch => !branch || proveActionOnly(branch);
-      const notBypass = thenAssertion && elseAssertion ||
+      // An else that throws on every path fails the test whenever the
+      // asserting branch is skipped, so the condition gates nothing.
+      const elseFails = thenAssertion && !elseAssertion && throwsOnEveryPath(node.elseStatement);
+      const notBypass = thenAssertion && elseAssertion || elseFails ||
         !thenAssertion && !elseAssertion && actionOnly(node.thenStatement) && actionOnly(node.elseStatement);
       const recorded = findings.length;
       if (!notBypass) for (const [anchor, variant] of pending) record(anchor, variant);
       // Also not a bypass: a gate fixed by literal test data that runs the
       // branch, or a branch that asserts the very value its condition tests.
       const selfChecking = thenAssertion && !node.elseStatement && selfCheckingCondition(node);
-      if (thenAssertion && !elseAssertion && !reachableStaticCondition(node.expression) && !selfChecking && !alwaysTruthyCondition(node.expression) &&
+      if (thenAssertion && !elseAssertion && !elseFails && !reachableStaticCondition(node.expression) && !selfChecking && !alwaysTruthyCondition(node.expression) &&
           !helperParameterGate(node) && !projectGate(node.expression))
         record(node, 'conditional-assertion');
       else if (!thenAssertion) unboundAssertCandidate(node);
@@ -1322,14 +1872,23 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
       // for deferred analysis within either branch and for else-only gaps.
       if (elseAssertion && !thenAssertion)
         diagnostic(node.elseStatement, '#5a else-body assertion mapping is outside this legacy if-body slice');
-    } else if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
-      if (assertionIn(node.right)) {
+    } else if (ts.isBinaryExpression(node) && [ts.SyntaxKind.AmpersandAmpersandToken, ts.SyntaxKind.BarBarToken].includes(node.operatorToken.kind)) {
+      // `ready && assert()` and `skip || assert()` both run the right side
+      // only for some values of the left. A `||` is mostly a default value:
+      // a probe that finds no assertion there adds no open question.
+      const mark = diagnostics.length;
+      stateGate = node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken && stateRead(node.left, localState) === 'proven';
+      const asserts = assertionIn(node.right);
+      stateGate = false;
+      if (!asserts && node.operatorToken.kind === ts.SyntaxKind.BarBarToken) diagnostics.length = mark;
+      if (asserts) {
         record(node, 'logical-assertion');
         if (configurationCondition(node.left)) demoteToReviewHint(findings.at(-1), 'run-configuration-gate');
       }
     } else if (ts.isCallExpression(node) && (ts.isIdentifier(unwrap(node.expression)) ||
         ts.isPropertyAccessExpression(unwrap(node.expression)) && ts.isIdentifier(unwrap(unwrap(node.expression).expression)))) {
       parameterGateCall(node);
+      if (!findings.length || findings.at(-1).start !== node.getStart(source)) callbackGateCall(node);
     } else if (ts.isConditionalExpression(node)) {
       const yes = assertionIn(node.whenTrue), no = assertionIn(node.whenFalse);
       if (yes || no) {

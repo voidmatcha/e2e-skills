@@ -8,6 +8,17 @@ import { unwrap, walk, isWritten, ts } from './source.mjs';
 export const LOCATORS = new Set(['locator', 'getByRole', 'getByText', 'getByLabel', 'getByTestId',
   'getByPlaceholder', 'getByAltText', 'getByTitle', 'frameLocator']);
 export const REFINEMENTS = new Set(['filter', 'first', 'last', 'nth', 'and', 'or']);
+// One-shot boolean state reads of a Page or Locator.
+export const STATE_READS = new Set(['isVisible', 'isEnabled', 'isChecked', 'isDisabled', 'isEditable', 'isHidden']);
+// `[await] <base>.<state read>(...)`: the base expression, or null.
+function stateReadBase(node) {
+  node = unwrap(node);
+  if (ts.isAwaitExpression(node)) node = unwrap(node.expression);
+  if (!ts.isCallExpression(node) || node.questionDotToken || node.arguments.some(ts.isSpreadElement)) return null;
+  const callee = unwrap(node.expression);
+  return ts.isPropertyAccessExpression(callee) && !callee.questionDotToken && STATE_READS.has(callee.name.text)
+    ? unwrap(callee.expression) : null;
+}
 // Text that could patch a class or its prototype from any pinned file.
 const PROTOTYPE_PATCH = /\bprototype\b|\bdefineProperty\b|\bdefineProperties\b|\bsetPrototypeOf\b|__proto__|\bReflect\s*\.\s*set\b/;
 const MAX_DEPTH = 16;
@@ -686,6 +697,83 @@ export function createSummaries({ model, resolveModule, official, texts }) {
     functions.set(target.node, value);
     return value;
   }
+  // A function (synchronous or async) whose every completion returns a
+  // boolean state read on a Locator chain rooted at one of its own unwritten
+  // parameters: { chains }. The caller applies the chains to the call-site
+  // arguments; the result is the read's boolean, never a Locator.
+  const stateFunctions = new Map();
+  function functionStateRead(target) {
+    if (stateFunctions.has(target.node)) return stateFunctions.get(target.node);
+    stateFunctions.set(target.node, null);
+    const value = guard(`state:${target.file}:${target.node.pos}`, () => {
+      const fn = target.node, m = model(target.file);
+      if (!m || fn.asteriskToken || !fn.body) return null;
+      if (fn.parameters[0] && ts.isIdentifier(fn.parameters[0].name) && fn.parameters[0].name.text === 'this') return null;
+      const parameters = new Map();
+      for (const [index, parameter] of fn.parameters.entries()) {
+        if (!ts.isIdentifier(parameter.name)) continue;
+        const symbol = m.checker.getSymbolAtLocation(parameter.name);
+        if (symbol && !parameter.dotDotDotToken && !parameter.initializer && !parameter.questionToken &&
+            !isWritten(m.source, m.checker, symbol, { properties: true }) && onlyMemberUses(fn.body, m.checker, symbol)) parameters.set(symbol, index);
+      }
+      const values = returnExpressions(fn);
+      if (!values?.length) return null;
+      const chains = [];
+      for (const value of values) {
+        let node = stateReadBase(value);
+        if (!node) return null;
+        const steps = [];
+        while (ts.isCallExpression(node) && !node.questionDotToken) {
+          const callee = unwrap(node.expression);
+          if (!ts.isPropertyAccessExpression(callee) || callee.questionDotToken ||
+              !(LOCATORS.has(callee.name.text) || REFINEMENTS.has(callee.name.text))) return null;
+          steps.unshift(callee.name.text);
+          node = unwrap(callee.expression);
+        }
+        const found = ts.isIdentifier(node) ? single(m, node) : null;
+        if (!found || !parameters.has(found.symbol)) return null;
+        chains.push({ root: { parameter: parameters.get(found.symbol) }, steps });
+      }
+      return { chains };
+    });
+    stateFunctions.set(target.node, value);
+    return value;
+  }
+  function calledStateRead(file, node) {
+    const m = model(file);
+    if (!m || !ts.isCallExpression(node) || node.questionDotToken) return null;
+    const callee = unwrap(node.expression);
+    if (!ts.isIdentifier(callee)) return null;
+    const target = local(file, callee);
+    return target && !ts.isClassDeclaration(target.node) ? functionStateRead(target) : null;
+  }
+  // A method (synchronous or async) of a proven instance whose every
+  // completion returns a boolean state read on a member or constructor chain:
+  // { chains } over the instantiated class's constructor arguments.
+  const stateMembers = new Map();
+  function memberStateRead(info, name) {
+    if (!info) return null;
+    if (!stateMembers.has(info)) stateMembers.set(info, new Map());
+    const cache = stateMembers.get(info);
+    if (cache.has(name)) return cache.get(name);
+    cache.set(name, null);
+    const list = lineage(info);
+    const entry = list && memberEntry(list, name);
+    let value = null;
+    if (entry && entry.kind === 'method' && !entry.node.asteriskToken) {
+      const values = returnExpressions(entry.node);
+      const chains = [];
+      for (const item of values ?? []) {
+        const base = stateReadBase(item);
+        const result = base && chain(list, entry.level, base, { kind: 'method' }, 0);
+        if (!result?.root) { chains.length = 0; break; }
+        chains.push(result);
+      }
+      if (chains.length && chains.length === values.length) value = { chains };
+    }
+    cache.set(name, value);
+    return value;
+  }
   // The summary for a call `f(...)` (in a pinned scope model) whose callee
   // identifier resolves to one pinned function.
   function called(file, node) {
@@ -732,5 +820,5 @@ export function createSummaries({ model, resolveModule, official, texts }) {
     if (escaped && (ts.isObjectLiteralExpression(node) || ts.isArrayLiteralExpression(node))) return false;
     return (entry.kind !== 'getter' && (ts.isArrowFunction(node) || ts.isFunctionExpression(node))) || plainLiteral(node, 0);
   }
-  return { constructed, classOf, member, called, quietConstruction, dataMember };
+  return { constructed, classOf, member, called, quietConstruction, dataMember, calledStateRead, memberStateRead };
 }

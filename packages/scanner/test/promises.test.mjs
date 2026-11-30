@@ -146,3 +146,18 @@ test('all matcher and direct action spellings come from the authoritative legacy
   assert.equal(result.findings.filter(x => x.patternId === '#16').length, actions.length);
   assert.ok(result.findings.every(x => x.disposition === (x.patternId === '#15' ? 'confirmed' : 'candidate')));
 });
+
+test('a discarded retry assertion is P0; web-first, consumed and saved retry promises stay P1', () => {
+  const sev = result => result.findings.map(f => [f.patternId, f.severity, f.disposition]);
+  assert.deepEqual(sev(scan(wrap(`check.poll(()=>1).toBe(2);
+check(()=>{ check(1).toBe(2); }).toPass();
+check.poll(()=>1).not.toEqual(1);
+check(screen.locator('x')).toBeVisible();
+check.soft(screen.locator('x')).toBeVisible();`))), [
+    ['#15', 'P0', 'candidate'], ['#15', 'P0', 'candidate'], ['#15', 'P0', 'candidate'],
+    ['#15', 'P1', 'confirmed'], ['#15', 'P1', 'confirmed'],
+  ]);
+  assert.deepEqual(sev(scan(wrap(`await check.poll(()=>1).toBe(1);
+const saved = check.poll(()=>1).toBe(1); await saved;
+return check(()=>1).toPass();`))), [['#15', 'P1', 'candidate']]);
+});

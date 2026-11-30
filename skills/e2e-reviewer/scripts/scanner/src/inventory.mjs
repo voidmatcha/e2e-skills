@@ -17,9 +17,60 @@ const equalRootIdentity = (a, b) => a.length === b.length && a.every((value, ind
 const same = (a, b) => FIELDS.every(key => a[key] === b[key]);
 const isCode = name => EXTENSIONS.has(name.slice(name.lastIndexOf('.') + 1)) && name.includes('.');
 const byteSort = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b));
+// Exclusions match only segments below the scan root: a root that itself
+// sits under an `out/`, `build/` or `dist/` directory is still scanned.
+function relativeTo(base, file) {
+  const relative = path.relative(base, file);
+  return relative.startsWith('..') || path.isAbsolute(relative) ? file : relative;
+}
 function excludedTree(file) {
   const segments = file.split(path.sep);
   return segments.some(part => EXCLUDED.has(part)) || /(?:^|\/)cypress\/reports(?:\/|$)/.test(file);
+}
+// build/, out/ and coverage/ stay excluded, but an authored TypeScript spec
+// there is source a runner may execute: list each one as not analysed
+// (`excluded-spec`) so the scan is INCOMPLETE instead of silently clean.
+const SOFT_EXCLUDED = new Set(['build', 'out', 'coverage']);
+const AUTHORED_SPEC = /\.(?:spec|test|cy|e2e)\.(?:ts|tsx|mts|cts)$/;
+const EXCLUDED_SPEC_LIMIT = 20000;
+function softExcludedOnly(file) {
+  const segments = file.split(path.sep);
+  return segments.some(part => SOFT_EXCLUDED.has(part)) && !segments.some(part => EXCLUDED.has(part) && !SOFT_EXCLUDED.has(part)) &&
+    !/(?:^|\/)cypress\/reports(?:\/|$)/.test(file);
+}
+function excludedSpecs(start, unanalyzed, base) {
+  let visited = 0;
+  (function visit(file) {
+    if (++visited > EXCLUDED_SPEC_LIMIT || !softExcludedOnly(relativeTo(base, file))) return;
+    let stat;
+    try { stat = fs.lstatSync(file); } catch { return; }
+    if (stat.isDirectory()) {
+      let names;
+      try { names = fs.readdirSync(file); } catch { return; }
+      for (const name of names.sort(byteSort)) visit(path.join(file, name));
+    } else if (stat.isFile() && AUTHORED_SPEC.test(path.basename(file)) && !/\.d\.[mc]?ts$/.test(file)) {
+      unanalyzed.push(error('excluded-spec', file, 'TypeScript spec under an excluded build/, out/ or coverage/ directory is not analysed'));
+    }
+  })(start);
+}
+// Spec-like files (*.spec|test|cy|e2e.*) under `start`, outside node_modules
+// and .git, and outside intentional self-repository fixtures; bounded walk.
+function specLikeFiles(start, context) {
+  let visited = 0, count = 0;
+  const selfExclude = context?.selfRepositoryScope && !INTENTIONAL_FIXTURES.test(start);
+  (function visit(file) {
+    if (++visited > EXCLUDED_SPEC_LIMIT) return;
+    const name = path.basename(file);
+    if (file !== start && (name === 'node_modules' || name === '.git' || selfExclude && INTENTIONAL_FIXTURES.test(file))) return;
+    let stat;
+    try { stat = fs.lstatSync(file); } catch { return; }
+    if (stat.isDirectory()) {
+      let names;
+      try { names = fs.readdirSync(file); } catch { return; }
+      for (const entry of names.sort(byteSort)) visit(path.join(file, entry));
+    } else if (stat.isFile() && /\.(?:spec|test|cy|e2e)\.[cm]?[jt]sx?$/.test(name) && !/\.d\.[mc]?ts$/.test(name)) count++;
+  })(start);
+  return count;
 }
 function error(code, file, detail) { return { code, path: file, detail }; }
 function inspectRoot(requested) {
@@ -79,7 +130,9 @@ function walk(root, errors, context, unanalyzed, aliased) {
   const directories = new Set();
   const links = [];
   function visit(file) {
-    if (excludedTree(file) || (selfExclude && INTENTIONAL_FIXTURES.test(file))) return;
+    if (selfExclude && INTENTIONAL_FIXTURES.test(file)) return;
+    const relative = relativeTo(root.canonical, file);
+    if (excludedTree(relative)) { if (softExcludedOnly(relative)) excludedSpecs(file, unanalyzed, root.canonical); return; }
     const stat = fs.lstatSync(file, { bigint: true });
     // This exact upstream dependency is not authored E2E source. Do not turn
     // this into a vendor-directory exclusion: changed bytes, other projects
@@ -144,6 +197,13 @@ export function inventory(requested) {
     const files = walk(root, report.errors, context, report.unanalyzed, report.aliased);
     guardRoot(root);
     if (report.errors.length) return report;
+    // Never a silent COMPLETE with nothing analysed: spec-like files under the
+    // root that the walk left out (an exclusion, a self-repository fixture
+    // rule aside) make the scan INCOMPLETE.
+    if (!files.length && root.kind === 'directory') {
+      const skipped = specLikeFiles(root.canonical, context);
+      if (skipped) report.unanalyzed.push(error('no-files-analysed', root.canonical, `${skipped} spec-like file(s) under the scan root were not analysed`));
+    }
     for (const file of files) {
       if (/[:\n]/.test(file)) { report.errors.push(error('unsupported-filename', file, 'colon/newline transport boundary')); return report; }
     }

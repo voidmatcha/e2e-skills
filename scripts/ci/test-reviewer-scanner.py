@@ -5595,7 +5595,8 @@ def assert_v11_final_boundaries() -> None:
         result = node_scan(promises, {"E2E_SMELL_FAIL_ON": "none"})
         # poll/toPass require a runtime async-contract check in this bounded
         # port. Preserve both source locations as candidates, never confirmed.
-        missing_expect = finding_locations(result.report, "#15", severity="P1", disposition="candidate")
+        # A discarded retry assertion is the P0 instance of #15.
+        missing_expect = finding_locations(result.report, "#15", severity="P0", disposition="candidate")
         assert "promises.spec.ts:3:" in missing_expect
         assert "promises.spec.ts:5:" in missing_expect
         assert "promises.spec.ts:4:" not in missing_expect
@@ -6719,7 +6720,11 @@ def assert_ast_tier_honors_hard_exclusions_without_excluding_public_tests() -> N
             encoding="utf-8",
         )
         fake_ast_grep.chmod(0o755)
-        current = node_scan(root, {"E2E_SMELL_FAIL_ON": "none"})
+        # build/, out/ and coverage/ stay excluded, but each TypeScript spec
+        # there is listed as not analysed, so the scan is incomplete.
+        listed = [{"code": "excluded-spec", "detector": "inventory", "file": str((root / name / "generated.spec.ts").resolve())}
+                  for name in ("build", "coverage", "out")]
+        current = node_scan(root, {"E2E_SMELL_FAIL_ON": "none"}, expected_diagnostics=listed)
         locations = finding_locations(current.report, "#15", severity="P1", disposition="confirmed")
         assert len([f for f in current.report["findings"] if f["patternId"] == "#15"]) == 4
         for allowed in [source, public_file, *fixture_named_files]:
@@ -7596,7 +7601,11 @@ def assert_main_inline_contract() -> None:
         assert source.count('\n', 0, item['end']) + 1 == method_line
     assert lines('#17', 'confirmed') == set(range(175,190))
     # Line 46 only closes an optional dialog: not a #5a candidate (round-6 contract).
-    assert contexts.report['counts'] == dict(total=48, p0=0, p1p2=27, triage=21, p0Candidate=0, ast=48, confirmed=27)
+    # Line 150 drops a filtered Locator whose action is commented out: a #8a
+    # review candidate (refinement chains count as discarded Locators).
+    assert contexts.report['counts'] == dict(total=49, p0=0, p1p2=27, triage=22, p0Candidate=1, ast=49, confirmed=27)
+    assert [(item['patternId'], item['line'], item['disposition']) for item in contexts.report['findings']
+            if item['severity'] == 'P0'] == [('#8a', 150, 'candidate')]
     assert lines('#10c', 'candidate') >= {114}
     assert_node_action_vocabulary()
 

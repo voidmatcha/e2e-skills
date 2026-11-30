@@ -15,6 +15,12 @@ function run(body, prefix = header) {
   return catchHandlers(bytes, filename, { scope: createScope({ manifest, sources: new Map([[filename, bytes]]) }) });
 }
 function scenario(body) { return `test('status', async ({page}) => { ${body} });`; }
+// The generic lane: an empty or logging-only catch around a proven expect
+// matcher in a test context is a #3 candidate in place of the gap diagnostic.
+function swallowed(result, label) {
+  assert.deepEqual(result.findings.map(f => [f.patternId, f.variant, f.severity, f.disposition]),
+    [['#3', 'try-swallows-assertion', 'P0', 'candidate']], label);
+}
 
 test('direct awaited runtime Locator assertion swallowed by empty catch is a bounded #3 candidate', () => {
   const result = run(scenario(`try { ${assertion} } catch { /* empty */ }`));
@@ -134,36 +140,46 @@ test('proven expect and fixture aliases preserve the direct assertion slice', ()
 test('rethrow, cleanup, conditional and nested assertions remain outside the direct slice', () => {
   for (const body of [
     "try { await page.close(); } catch {}",
-    `try { if (ready) { ${assertion} } } catch {}`,
     `try { const deferred=async()=>{ ${assertion} }; } catch {}`,
-    `async function helper(){ try { ${assertion} } catch {} }`,
     `try { ${assertion} } finally { if (ready) return; }`,
     `try { ${assertion} } catch {} finally { return; }`,
     `try { ${assertion} } catch { cleanup(); }`,
-    `try { ${assertion} } catch ({message}) {}`,
-    `try { await helper(); ${assertion} } catch {}`,
   ]) {
     const result = run(scenario(body));
     assert.deepEqual(result.findings, [], body);
     assert.ok(result.diagnostics.length, body);
   }
+  // A conditional or preceded assertion, a helper declared in the test and a
+  // destructured binding are swallowed by the same empty catch.
+  for (const body of [
+    `try { if (ready) { ${assertion} } } catch {}`,
+    `async function helper(){ try { ${assertion} } catch {} }`,
+    `try { ${assertion} } catch ({message}) {}`,
+    `try { await helper(); ${assertion} } catch {}`,
+  ]) swallowed(run(scenario(body)), body);
 });
 
 test('unawaited, custom, soft, optional and computed matcher shapes cannot borrow assertion proof', () => {
+  // Unawaited web-first and soft matchers never throw into the try block;
+  // custom expect spellings and matchers have no proven identity.
   for (const expression of [
     "expect(page.getByRole('status')).toBeVisible();",
     "await expect.soft(page.getByRole('status')).toBeVisible();",
-    "await expect.poll(()=>page.getByRole('status')).toBeVisible();",
-    "await expect(page.getByRole('status'))['toBeVisible']();",
-    "await expect(page.getByRole('status')).toBeVisible?.();",
     "await custom(page.getByRole('status')).toBeVisible();",
-    "await expect(custom).toBeVisible();",
     "await expect(page.getByRole('status')).customMatcher();",
   ]) {
     const result = run(scenario(`try { ${expression} } catch {}`));
     assert.deepEqual(result.findings, [], expression);
     assert.ok(result.diagnostics.length, expression);
   }
+  // A proven expect still throws into the catch through poll, a literal key,
+  // an optional call or any subject.
+  for (const expression of [
+    "await expect.poll(()=>page.getByRole('status')).toBeVisible();",
+    "await expect(page.getByRole('status'))['toBeVisible']();",
+    "await expect(page.getByRole('status')).toBeVisible?.();",
+    "await expect(custom).toBeVisible();",
+  ]) swallowed(run(scenario(`try { ${expression} } catch {}`)), expression);
 });
 
 test('official timeout options retain the swallowed hard-assertion candidate', () => {
@@ -175,7 +191,6 @@ test('official timeout options retain the swallowed hard-assertion candidate', (
 test('mutated and shadowed bindings and non-test functions remain diagnostic', () => {
   for (const body of [
     scenario(`expect=custom; try { ${assertion} } catch {}`),
-    scenario(`page.getByRole=custom; try { ${assertion} } catch {}`),
     scenario(`const expect=custom; try { ${assertion} } catch {}`),
     `async function helper(page) { try { ${assertion} } catch {} }`,
     `other('status',async({page})=>{try { ${assertion} } catch {}});`,
@@ -187,6 +202,11 @@ test('mutated and shadowed bindings and non-test functions remain diagnostic', (
     assert.deepEqual(result.findings, [], body);
     assert.ok(result.diagnostics.length, body);
   }
+  // A mutated receiver changes what is asserted, not that the catch swallows
+  // the proven expect's failure; the receiver gap stays a diagnostic.
+  const receiver = run(scenario(`page.getByRole=custom; try { ${assertion} } catch {}`));
+  swallowed(receiver);
+  assert.ok(receiver.diagnostics.length);
 });
 
 test('namespace direct bindings work while optional and computed namespace bindings remain diagnostic', () => {
@@ -199,7 +219,9 @@ test('namespace direct bindings work while optional and computed namespace bindi
     ['pw.test', 'pw?.expect', false],
   ]) {
     const result = run(`${registration}('status',async({page})=>{try{await ${expectation}(page.getByRole('status')).toBeVisible();}catch{}});`, prefix);
-    assert.equal(result.findings.length, supported ? 1 : 0, registration + ' / ' + expectation);
-    assert.equal(result.diagnostics.length > 0, !supported);
+    // The direct slice keeps its exact anchor; shared scope proves the other
+    // spellings, which the generic swallow lane reports instead.
+    assert.deepEqual(result.findings.map(f => f.variant), [supported ? 'try-empty-catch' : 'try-swallows-assertion'], registration + ' / ' + expectation);
+    assert.deepEqual(result.diagnostics, []);
   }
 });

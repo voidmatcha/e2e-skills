@@ -27,7 +27,7 @@ const forbiddenDataPath = file => {
 };
 const directoryIdentity = stat => ['dev', 'ino', 'mode'].map(key => String(stat[key]));
 const fileIdentity = stat => ['dev', 'ino', 'mode', 'size', 'mtimeNs', 'ctimeNs'].map(key => String(stat[key]));
-const excluded = file => file.split(path.sep).some(part => EXCLUDED.has(part)) || /(?:^|\/)cypress\/reports(?:\/|$)|\.min\.(?:js|ts)$/.test(file);
+const excludedPath = file => file.split(path.sep).some(part => EXCLUDED.has(part)) || /(?:^|\/)cypress\/reports(?:\/|$)|\.min\.(?:js|ts)$/.test(file);
 const within = (root, file) => file === root || file.startsWith(root === path.sep ? root : root + path.sep);
 
 const PLAYWRIGHT_CONFIG = /^playwright\.config\.(?:ts|js|mts|mjs|cts|cjs)$/;
@@ -41,6 +41,18 @@ const MAX_MARKER_BYTES = 1024 * 1024;
 const FRAMEWORK_SPECIFIERS = new Set(['@playwright/test', 'playwright/test', 'playwright', 'playwright-core', 'cypress', 'vitest', 'jest', '@jest/globals', 'mocha', 'bun:test', '@wdio/globals']);
 
 export function prepareImportSnapshot({ manifest, sources } = {}) {
+  // Exclusions match only segments below the scan root, or below the project
+  // root for a file outside the scan root: a project kept under `~/out/` or
+  // `~/build/` is still analysed.
+  const scanRoot = manifest?.root ? (manifest.root.kind === 'file' ? path.dirname(manifest.root.canonical) : manifest.root.canonical) : null;
+  const excluded = file => {
+    for (const base of [scanRoot, manifest?.projectContext?.projectRoot]) {
+      if (!base || typeof file !== 'string' || !path.isAbsolute(file)) continue;
+      const relative = path.relative(base, file);
+      if (!relative.startsWith('..') && !path.isAbsolute(relative)) return excludedPath(relative);
+    }
+    return excludedPath(file);
+  };
   const diagnostics = [], helpers = [], dataDependencies = [], dataBytes = new Map(), copied = new Map(), observations = new Map();
   // Bare specifiers resolved through a pinned tsconfig/jsconfig `paths`
   // mapping, keyed `${importer}\0${specifier}`. Only proven in-scope files.
@@ -124,6 +136,10 @@ export function prepareImportSnapshot({ manifest, sources } = {}) {
         return null;
       }
       if (!(dataLeaf && matches[0].endsWith('.json')) && !/\.(?:ts|tsx|js|jsx|mts|mjs|cts|cjs)$/.test(matches[0])) { add('import-extension-unsupported', file, start); return null; }
+      // A directory with its own package.json loads its "main" entry, not
+      // index.*: the index file is not proven to be the module that runs.
+      if (path.dirname(matches[0]) === candidate && /^index\./.test(path.basename(matches[0])) &&
+          pin(path.join(candidate, 'package.json')).kind !== 'absent') { add('import-ambiguous', file, start); return null; }
       return matches[0];
     } catch { add('import-entry-unsafe', file, start); return null; }
   }

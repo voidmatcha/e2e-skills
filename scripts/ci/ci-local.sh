@@ -392,6 +392,14 @@ run_python scripts/evals/run-cypress-timeout-zero-probe.py --validate-only >/dev
   fail "run-cypress-timeout-zero-probe.py --validate-only"
 run_python scripts/ci/test-cypress-timeout-zero-probe.py ||
   fail "test-cypress-timeout-zero-probe.py"
+run_python scripts/evals/run-rotten-green-fixtures.py --validate-only >/dev/null ||
+  fail "run-rotten-green-fixtures.py --validate-only"
+run_python scripts/ci/test-rotten-green.py ||
+  fail "test-rotten-green.py"
+run_python scripts/evals/run-cypress-flip-fixtures.py --validate-only >/dev/null ||
+  fail "run-cypress-flip-fixtures.py --validate-only"
+run_python scripts/ci/test-cypress-flip.py ||
+  fail "test-cypress-flip.py"
 
 fi
 

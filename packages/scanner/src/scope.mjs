@@ -34,7 +34,7 @@ const BUILT_IN_MATCHERS = new Set(('not resolves rejects soft poll configure ext
 const verdict = (kind, reasons = []) => ({ kind, complete: reasons.length === 0, reasons });
 const unknown = reason => verdict('unknown', [reason]);
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
-const isExcluded = file => file.split(path.sep).some(part => EXCLUDED.has(part)) || /(?:^|\/)cypress\/reports(?:\/|$)/.test(file) || /\.min\.(?:js|ts)$/.test(file);
+const isExcludedPath = file => file.split(path.sep).some(part => EXCLUDED.has(part)) || /(?:^|\/)cypress\/reports(?:\/|$)/.test(file) || /\.min\.(?:js|ts)$/.test(file);
 
 /** sources must contain bytes read through the inventory's integrity boundary.
  * Caller revalidates the filesystem manifest around the consuming operation;
@@ -48,6 +48,12 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
   const globalWrites = new WeakMap();
   const commonJsAssignmentLists = new WeakMap();
   const root = manifest?.root?.canonical;
+  // Exclusions match only segments below the scan root (a root under an
+  // `out/` or `build/` directory is still scanned).
+  const isExcluded = file => {
+    const relative = root ? path.relative(root, file) : file;
+    return isExcludedPath(!root || relative.startsWith('..') || path.isAbsolute(relative) ? file : relative);
+  };
   const rootKind = manifest?.root?.kind;
   const within = file => typeof root === 'string' && (rootKind === 'file' ? file === root : file === root || file.startsWith(root === path.sep ? path.sep : root + path.sep));
   if (manifest?.schema !== 'node-candidate-inventory-v1' || manifest.complete !== true || !path.isAbsolute(root || '') ||
@@ -112,6 +118,9 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
     // Legacy uses ordered alternatives. Refuse ambiguity rather than silently
     // choose one until the caller supplies a pinned resolution policy.
     if (matches.length !== 1) return { error: `${matches.length ? 'ambiguous' : 'missing'} pinned module: ${specifier}` };
+    // A directory package.json "main" wins over index.* at runtime.
+    if (path.dirname(matches[0]) === candidate && /^index\./.test(path.basename(matches[0])) && records.has(path.join(candidate, 'package.json')))
+      return { error: `ambiguous pinned module: ${specifier}` };
     return { file: matches[0] };
   }
   // Official launchers: the Electron launcher and the three BrowserTypes.
@@ -120,7 +129,8 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
   // A pinned path mapping can shadow a package name with a local file.
   const official = (file, specifier) => PLAYWRIGHT_TEST_MODULES.has(specifier) && !(aliases instanceof Map && aliases.has(`${file}\0${specifier}`));
   function moduleBinding(file, specifier, exported) {
-    if (official(file, specifier)) return exported === 'test' ? verdict('playwright-test') : exported === 'expect' ? verdict('playwright-expect') :
+    // The package's default export is `test` itself.
+    if (official(file, specifier)) return exported === 'default' ? { ...verdict('playwright-test'), defaultImport: true } : exported === 'test' ? verdict('playwright-test') : exported === 'expect' ? verdict('playwright-expect') :
       exported === '*' ? verdict('playwright-namespace') : launcherVerdict(exported) ?? verdict('none');
     // The library package exports the same launchers; its other exports
     // (devices, selectors, ...) stay unresolved.
@@ -168,9 +178,12 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
   function lexicalGlobalShadow(m, location, name) {
     // CJS binding synthesizes require without declarations and module/exports
     // from assignment expressions. Neither is a local lexical declaration.
+    // A `declare const Cypress: any` (or any ambient declaration) only types
+    // the global; it creates no runtime binding.
     return m.checker.getSymbolsInScope(location, ts.SymbolFlags.Value | ts.SymbolFlags.Alias)
       .some(symbol => symbol.name === name && symbol.declarations?.some(declaration =>
-        !ts.isBinaryExpression(declaration) && !(ts.isIdentifier(declaration) && member(declaration.parent)?.object === declaration)));
+        !ts.isBinaryExpression(declaration) && !(ts.isIdentifier(declaration) && member(declaration.parent)?.object === declaration) &&
+        !(declaration.flags & ts.NodeFlags.Ambient)));
   }
   function writtenGlobal(m, name, { properties = false } = {}) {
     if (!globalWrites.has(m)) globalWrites.set(m, new Map());
@@ -233,11 +246,35 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
     cached.set(key, found);
     return found;
   }
+  function objectLiteralMember(value, name) {
+    return cycle(`${value.file}:object-literal:${value.node.pos}:${name}`, () => objectLiteralMemberUncached(value, name));
+  }
+  function objectLiteralMemberUncached(value, name) {
+    const m = model(value.file);
+    if (!m || name === null) return unknown('dynamic exported object property');
+    const entries = [];
+    for (const item of value.node.properties) {
+      if (!(ts.isPropertyAssignment(item) || ts.isShorthandPropertyAssignment(item) || ts.isMethodDeclaration(item)) ||
+          !(ts.isIdentifier(item.name) || ts.isStringLiteral(item.name))) return unknown('unsupported exported object entry');
+      if (item.name.text === name) entries.push(item);
+    }
+    if (entries.length !== 1) return entries.length ? unknown(`ambiguous exported object entry: ${name}`) : verdict('none');
+    const [entry] = entries;
+    if (ts.isShorthandPropertyAssignment(entry)) return symbolBinding(value.file, m.checker.getShorthandAssignmentValueSymbol(entry));
+    return ts.isPropertyAssignment(entry) ? expressionBinding(value.file, entry.initializer) : verdict('none');
+  }
   function namespaceMember(value, name) {
     if (!value.complete) return value;
     if (value.kind === 'playwright-namespace') return name === 'test' ? verdict('playwright-test') : name === 'expect' ? verdict('playwright-expect') :
       launcherVerdict(name) ?? verdict('none');
     if (value.kind === 'module-namespace') return exportedBinding(value.module, name);
+    // `test.expect` is the same expect the package exports. The CommonJS
+    // module is `Object.assign(test, exports)`, so the default import also
+    // carries `.test` (itself) and `.expect`.
+    if (value.kind === 'playwright-test' && name === 'expect') return verdict('playwright-expect');
+    if (value.kind === 'playwright-test' && name === 'test' && value.defaultImport) return verdict('playwright-test');
+    // `export default { test, expect }`: a named entry of the exported literal.
+    if (value.kind === 'object-literal') return objectLiteralMember(value, name);
     return value.kind === 'foreign' ? value : verdict('none');
   }
   function importedDeclaration(file, declaration) {
@@ -410,7 +447,9 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
             }
           }
         } else if (ts.isExportAssignment(node) && node.isExportEquals) return unknown('export-equals provenance is not ported');
-        else if (ts.isExportAssignment(node) && !node.isExportEquals && name === 'default') matches.push(() => expressionBinding(file, node.expression));
+        else if (ts.isExportAssignment(node) && !node.isExportEquals && name === 'default') matches.push(() =>
+          ts.isObjectLiteralExpression(unwrap(node.expression)) ? { ...verdict('object-literal'), file, node: unwrap(node.expression) } :
+            expressionBinding(file, node.expression));
         else if (node.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword)) {
           if (ts.isVariableStatement(node)) for (const declaration of node.declarationList.declarations) {
             // Exported destructuring binds each leaf name. Route every leaf
@@ -454,6 +493,22 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
     }
     return symbolBinding(file, symbol);
   }
+  const RUNNER_NAMES = new Set(['test', 'it', 'describe']);
+  // `holder.test(...)` / `holder.it(...)` / `holder.describe(...)` (also
+  // through `.only`/`.skip` and friends) somewhere in the file.
+  function runnerMemberCall(m, holder) {
+    const symbol = m.checker.getSymbolAtLocation(holder);
+    let found = false;
+    walk(m.source, node => {
+      if (found || !ts.isCallExpression(node)) return;
+      let callee = unwrap(node.expression), access;
+      while ((access = member(callee)) && ['only', 'skip', 'fixme', 'serial', 'parallel'].includes(access.name)) callee = unwrap(access.object);
+      access = member(callee);
+      const root = access && unwrap(access.object);
+      if (access && RUNNER_NAMES.has(access.name) && ts.isIdentifier(root) && m.checker.getSymbolAtLocation(root) === symbol) found = true;
+    });
+    return found;
+  }
   function framework(file) {
     const m = model(file);
     if (!m) return { complete: false, frameworks: [], reasons: [`source unavailable or syntactically invalid: ${file}`] };
@@ -470,10 +525,29 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
           const imported = (element.propertyName || element.name).text;
           const result = moduleBinding(file, specifier, imported);
           playwright ||= result.kind === 'playwright-test';
-          if (imported === 'test' && !result.complete) reasons.push(...result.reasons);
+          if (RUNNER_NAMES.has(imported) && !result.complete) reasons.push(...result.reasons);
         }
       }
+      // `import base from '<pkg>'` / `import * as base from '<pkg>'` read as
+      // `base.test(...)`: an unresolved module may hand out the test API.
+      const holder = node.importClause?.name ?? (named && ts.isNamespaceImport(named) ? named.name : null);
+      if (holder && !node.importClause.isTypeOnly) {
+        const result = moduleBinding(file, specifier, node.importClause.name ? 'default' : '*');
+        if (!result.complete && runnerMemberCall(m, holder)) reasons.push(...result.reasons);
+      }
     }
+    // `const { test, it } = require('<pkg>')` from an unresolved module.
+    walk(m.source, node => {
+      if (!ts.isVariableDeclaration(node) || !node.initializer || !ts.isObjectBindingPattern(node.name)) return;
+      const specifier = requireSpecifier(m, node.initializer);
+      if (specifier === null) return;
+      for (const element of node.name.elements) {
+        const key = element.propertyName || element.name;
+        if (!(ts.isIdentifier(key) || ts.isStringLiteral(key)) || !RUNNER_NAMES.has(key.text)) continue;
+        const result = moduleBinding(file, specifier, key.text);
+        if (!result.complete) reasons.push(...result.reasons);
+      }
+    });
     for (const node of m.source.statements) if (ts.isImportEqualsDeclaration(node) && !node.isTypeOnly) {
       const value = symbolBinding(file, m.checker.getSymbolAtLocation(node.name));
       playwright ||= value.kind === 'playwright-namespace';
@@ -510,10 +584,17 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
   function outOfScopeFramework(file) {
     const m = model(file);
     if (!m) return null;
-    let found = null;
-    const check = specifier => { if (outOfScopeRunner(specifier)) found = OUT_OF_SCOPE_RUNNER; };
+    let found = null, other = false;
+    // Any runtime import of another module (a local re-export of a Playwright
+    // test, an unpinned package) may carry the test API through a default,
+    // namespace or require binding that membership does not model: such a
+    // file stays analysed. Type-only imports and Node built-ins carry none.
+    const check = (specifier, typeOnly = false) => {
+      if (outOfScopeRunner(specifier)) found = OUT_OF_SCOPE_RUNNER;
+      else if (!typeOnly && !NODE_BUILTINS.has(specifier)) other = true;
+    };
     for (const node of m.source.statements) {
-      if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) check(node.moduleSpecifier.text);
+      if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) check(node.moduleSpecifier.text, Boolean(node.importClause?.isTypeOnly));
       if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference) &&
           ts.isStringLiteral(node.moduleReference.expression)) check(node.moduleReference.expression.text);
     }
@@ -522,7 +603,7 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
           (node.expression.kind === ts.SyntaxKind.ImportKeyword || ts.isIdentifier(node.expression) && node.expression.text === 'require')) check(node.arguments[0].text);
       if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) check(node.argument.literal.text);
     });
-    if (!found) return null;
+    if (!found || other) return null;
     const membership = framework(file);
     return membership.complete && membership.frameworks.length === 0 ? found : null;
   }
@@ -677,6 +758,54 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
       if (path.dirname(directory) === directory) break;
     }
     return names;
+  }
+  function sideEffectUse(file, fixture, seen) {
+    if (seen.has(file) || seen.size > 32) return false;
+    seen.add(file);
+    const m = model(file);
+    if (!m) return false;
+    for (const statement of m.source.statements) {
+      if (!ts.isImportDeclaration(statement) || statement.importClause || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
+      const resolved = resolveModule(file, statement.moduleSpecifier.text);
+      if (resolved.error) continue;
+      const target = model(resolved.file);
+      if (!target) return true;
+      let uses = false;
+      walk(target.source, node => {
+        const access = !uses && ts.isCallExpression(node) && member(node.expression);
+        if (!access || access.name !== 'use') return;
+        const options = node.arguments.length === 1 && unwrap(node.arguments[0]);
+        if (!options || !ts.isObjectLiteralExpression(options) || !options.properties.every(item =>
+          (ts.isPropertyAssignment(item) || ts.isShorthandPropertyAssignment(item)) &&
+          (ts.isIdentifier(item.name) || ts.isStringLiteral(item.name)) && item.name.text !== fixture)) uses = true;
+      });
+      if (uses || sideEffectUse(resolved.file, fixture, seen)) return true;
+    }
+    return false;
+  }
+  let commandIndex = null;
+  function cypressCommand(name) {
+    if (!commandIndex) {
+      commandIndex = new Map();
+      for (const [file, record] of records) {
+        if (isExcluded(file) || !record.bytes.toString('utf8').includes('Commands')) continue;
+        const m = model(file);
+        if (!m) continue;
+        walk(m.source, node => {
+          if (!ts.isCallExpression(node) || node.arguments.length < 2) return;
+          const add = member(unwrap(node.expression));
+          const commands = add && member(unwrap(add.object));
+          const root = commands && unwrap(commands.object);
+          if (add?.name !== 'add' || commands?.name !== 'Commands' || !ts.isIdentifier(root) || root.text !== 'Cypress') return;
+          const key = unwrap(node.arguments[0]);
+          if (!ts.isStringLiteralLike(key)) return;
+          const fn = unwrap(node.arguments.at(-1));
+          const entry = (ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) ? { file, fn, model: m } : null;
+          commandIndex.set(key.text, commandIndex.has(key.text) ? null : entry);
+        });
+      }
+    }
+    return commandIndex.get(name) ?? null;
   }
   function importersOf(target) {
     if (failures.length || !records.has(target) || !closedWorld) return null;
@@ -863,6 +992,35 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
       .filter(projects => projects.length);
     if (runs.some(projects => projects.some(project => project.unknown))) return null;
     return runs.length ? runs.map(projects => projects.map(({ name, browserName, isMobile }) => ({ name, browserName, isMobile }))) : null;
+  }
+  // The initializer of an exported never-written const named `name`, as
+  // { file, node, model }, through `export const` or a local export list.
+  function exportedConst(file, name) {
+    const m = model(file);
+    if (!m) return null;
+    const found = [];
+    const local = identifier => {
+      const symbol = m.checker.getSymbolAtLocation(identifier);
+      const declaration = symbol?.declarations?.length === 1 ? symbol.declarations[0] : null;
+      if (!declaration || !ts.isVariableDeclaration(declaration) || !declaration.initializer || !ts.isIdentifier(declaration.name) ||
+          !(declaration.parent.flags & ts.NodeFlags.Const) || isWritten(m.source, m.checker, symbol, { properties: true })) return null;
+      return { file, node: declaration.initializer, model: m };
+    };
+    for (const statement of m.source.statements) {
+      if (ts.isVariableStatement(statement) && statement.modifiers?.some(item => item.kind === ts.SyntaxKind.ExportKeyword)) {
+        for (const declaration of statement.declarationList.declarations)
+          if (ts.isIdentifier(declaration.name) && declaration.name.text === name) found.push(local(declaration.name));
+      } else if (ts.isExportDeclaration(statement) && !statement.isTypeOnly && !statement.moduleSpecifier && statement.exportClause &&
+          ts.isNamedExports(statement.exportClause)) {
+        for (const element of statement.exportClause.elements) {
+          if (element.isTypeOnly || element.name.text !== name) continue;
+          const symbol = m.checker.getExportSpecifierLocalTargetSymbol(element);
+          const declaration = symbol?.declarations?.length === 1 ? symbol.declarations[0] : null;
+          found.push(declaration && ts.isVariableDeclaration(declaration) && ts.isIdentifier(declaration.name) ? local(declaration.name) : null);
+        }
+      }
+    }
+    return found.length === 1 ? found[0] : null;
   }
   function exportedFunction(file, name, depth = 0) {
     const key = `${file}\0${name}`;
@@ -1161,11 +1319,20 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
     quietConstruction(info) { return summaries.quietConstruction(info); },
     dataMember(info, name) { return Boolean(info) && summaries.dataMember(info, name); },
     called(file, node) { const selected = !failures.length && pinnedExpression(file, node); return selected ? summaries.called(file, selected) : null; },
+    // Boolean state-read summaries: a helper call or page-object method whose
+    // every return is `<chain>.isVisible()`-style read on its arguments.
+    calledStateRead(file, node) { const selected = !failures.length && pinnedExpression(file, node); return selected ? summaries.calledStateRead(file, selected) : null; },
+    memberStateRead(info, name) { return info && !failures.length ? summaries.memberStateRead(info, name) : null; },
     outOfScopeFramework(file) { return failures.length ? null : outOfScopeFramework(file); },
     // False when a pinned path mapping shadows the official package name.
     officialSpecifier(file, specifier) { return official(file, specifier); },
     // The function a relative or mapped import names, as { file, fn, model },
     // or null. Only resolution through pinned sources; nothing is executed.
+    importedConst(file, specifier, name) {
+      if (failures.length || official(file, specifier)) return null;
+      const resolved = resolveModule(file, specifier);
+      return resolved.error ? null : exportedConst(resolved.file, name);
+    },
     importedFunction(file, specifier, name) {
       if (failures.length || official(file, specifier)) return null;
       const resolved = resolveModule(file, specifier);
@@ -1175,6 +1342,14 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
     // is opened or executable configuration evaluated by this operation.
     resolve(file, specifier) { return resolveModule(file, specifier); },
     importersOf(target) { return importersOf(target); },
+    // The one pinned `Cypress.Commands.add('<name>', fn)` registration of a
+    // custom command, as { file, fn, model }, or null (none, several, or a
+    // dynamic name or implementation).
+    cypressCommand(name) { return failures.length ? null : cypressCommand(name); },
+    // Whether a pinned module this file imports only for its side effects
+    // (`import './setup'`, transitively) calls `<x>.use(...)` with options
+    // that may name `fixture`: test.use there applies to this file's tests.
+    sideEffectUse(file, fixture) { return failures.length ? true : sideEffectUse(file, fixture, new Set()); },
     // Projects of every statically parsed Playwright config that runs `file`.
     projectsFor(file) { return projectsFor(file); },
   };

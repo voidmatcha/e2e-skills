@@ -233,9 +233,15 @@ if (process.argv.slice(2).includes('--check-report')) {
           // An out-of-scope runner file is listed, not analysed or counted as incomplete.
           const foreignRunner = scan ? scope.outOfScopeFramework(candidate.path) : null;
           if (foreignRunner) { outOfScope.push({ file: candidate.path, framework: foreignRunner }); continue; }
-          const results = [{ detector: 'focusedTests', ...focusedTests(bytes, candidate.path, { scope }) }];
+          // Each detector is isolated: one that throws is recorded as an
+          // unresolved diagnostic for itself and never drops the others.
+          const isolated = (name, run) => {
+            try { return { detector: name, ...run() }; }
+            catch (error) { return { detector: name, findings: [], diagnostics: [{ message: `detector failed: ${error?.name ?? 'Error'}` }] }; }
+          };
+          const results = [isolated('focusedTests', () => focusedTests(bytes, candidate.path, { scope }))];
           if (staticMode) {
-            for (const detector of [waits, assertions, suiteData, controlFlow, networkIdle, actions, promises, pageReads, cypressAssignment, domQueries, catchHandlers, timeoutZero, softAssertions, cypressCallbacks, stateReads, collections, accessibleNames, conditionalAssertions, credentials, reviewCandidates]) results.push({ detector: detector.name, ...detector(bytes, candidate.path, { scope, waitTimeouts }) });
+            for (const detector of [waits, assertions, suiteData, controlFlow, networkIdle, actions, promises, pageReads, cypressAssignment, domQueries, catchHandlers, timeoutZero, softAssertions, cypressCallbacks, stateReads, collections, accessibleNames, conditionalAssertions, credentials, reviewCandidates]) results.push(isolated(detector.name, () => detector(bytes, candidate.path, { scope, waitTimeouts })));
           }
           for (const result of results) {
             const processed = staticMode ? applyJustified(bytes, candidate.path, result.findings) :

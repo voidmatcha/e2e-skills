@@ -36,7 +36,8 @@ test('six multiline boolean if conditions retain the read-line anchor; other con
 });
 test('logical and ternary branches accept proven aliased expect and Cypress should', () => {
   const r=run("import {expect as verify} from '@playwright/test';\nflag && verify(1).toBe(1);\nflag ? recover() : verify(1).toBe(1);\nflag || verify(1).toBe(1);");
-  assert.deepEqual(r.findings.map(f=>[f.line,f.variant]), [[2,'logical-assertion'],[3,'ternary-assertion']]);
+  // `flag || assert` runs the assertion only when flag is falsy: the same gate.
+  assert.deepEqual(r.findings.map(f=>[f.line,f.variant]), [[2,'logical-assertion'],[3,'ternary-assertion'],[4,'logical-assertion']]);
   assert.deepEqual(r.diagnostics, []);
   assert.deepEqual(run("if(flag){cy.get('a').should('exist');}\nflag && cy.get('a').should('exist');",'case.cy.ts').findings.map(f=>f.variant), ['conditional-assertion','logical-assertion']);
 });
@@ -159,8 +160,11 @@ test('irrelevant callbacks do not create assertion-analysis gaps, deferred asser
   for (const code of [
     "if(flag){custom.then(x=>expect(x).to.exist);}",
     "if(flag){const later=()=>expect(1).to.equal(1);}",
-    "function helper(){expect(1).to.equal(1);}if(flag){helper();}",
   ]) assert.ok(run(code,'case.cy.ts').diagnostics.length,code);
+  // A same-file helper that calls the ambient Chai expect asserts: the gate
+  // is a decided candidate, not an open question.
+  const helper = run("function helper(){expect(1).to.equal(1);}if(flag){helper();}",'case.cy.ts');
+  assert.deepEqual(helper.findings.map(f=>[f.patternId,f.variant]), [['#5a','conditional-assertion']]);
 });
 
 
@@ -180,8 +184,10 @@ test('else-only assertion mapping and deferred else analysis retain their specif
   for (const code of [
     "if(flag){cy.get('a').click();}else{cy.get('a').should('exist');}",
     "if(flag){cy.get('a').should('exist');}else{const later=()=>expect(1).to.equal(1);}",
-    "if(flag){cy.get('a').should('exist');}else{helper();}function helper(){expect(1).to.equal(1);}",
   ]) assert.ok(run(code,'case.cy.ts').diagnostics.length,code);
+  // An else that calls a same-file asserting helper asserts on both paths.
+  assert.deepEqual(run("if(flag){cy.get('a').should('exist');}else{helper();}function helper(){expect(1).to.equal(1);}",'case.cy.ts'),
+    { findings: [], diagnostics: [] });
   assert.deepEqual(run("if(flag){cy.get('a').click();}else{cy.get('a').should('exist');}",'case.cy.ts').findings,[]);
 });
 test('a getAttribute read of an attribute the CSS selector requires nonempty is always truthy', () => {

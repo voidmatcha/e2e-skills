@@ -1,0 +1,10 @@
+{
+  "name": "cart-e2e",
+  "private": true,
+  "devDependencies": {
+    "cypress": "16.4.0",
+    "eslint": "10.15.0",
+    "eslint-plugin-cypress": "7.2.0",
+    "eslint-plugin-mocha": "11.2.0"
+  }
+}

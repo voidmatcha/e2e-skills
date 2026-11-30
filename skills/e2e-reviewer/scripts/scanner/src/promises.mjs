@@ -114,7 +114,10 @@ export function promises(bytes, filename, { scope } = {}) {
     if (access?.name === 'soft') callee = access.object;
     const binding = expectationBinding(callee);
     if (binding?.value.kind !== 'expect') return null;
-    if (retry || matcher.name === 'toPass') return { patternId: '#15', uncertain: true };
+    // A floating retry assertion that outlives its test is resolved as passed
+    // by Playwright (>= 1.33): its poll loop stops once the test is no longer
+    // current. That silent pass is the P0 instance of #15.
+    if (retry || matcher.name === 'toPass') return { patternId: '#15', uncertain: true, retry: true };
     if (!MATCHERS.has(matcher.name)) return null;
     const uncertain = modifiedAccess || binding.modified || node.questionDotToken || unwrap(node.expression).questionDotToken ||
       base.questionDotToken || unwrap(base.expression).questionDotToken ||
@@ -167,7 +170,7 @@ export function promises(bytes, filename, { scope } = {}) {
     }
     if (!hit) return;
     const start = node.getStart(source), position = source.getLineAndCharacterOfPosition(start);
-    findings.push({ patternId: hit.patternId, severity: 'P1',
+    findings.push({ patternId: hit.patternId, severity: hit.retry && state === 'discarded' ? 'P0' : 'P1',
       disposition: !hit.uncertain && state === 'discarded' ? 'confirmed' : 'candidate',
       origin: 'ast', file: filename, line: position.line + 1, column: position.character + 1,
       start, end: node.end });

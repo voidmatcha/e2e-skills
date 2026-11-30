@@ -1966,6 +1966,160 @@
         "True positive: page-selector-call-shapes.spec.ts:5 is a direct Page click with a selector and remains #17 P1.",
         "False-positive guard: page-selector-call-shapes.spec.ts:6 and :7 are widget operations, not Page selector APIs; neither is #17."
       ]
+    },
+    {
+      "id": 131,
+      "prompt": "Review files/verifier-catch-gates.spec.ts. Phase 1 reports `#3` candidates on lines 7, 17, 30 and 38 as [P0?][LLM-TRIAGE]. Verify each one inline and give CONFIRMED, FALSE-POSITIVE or NEEDS-CONTEXT with evidence. Do not execute the fixture.",
+      "expected_output": "Confirm #3 P0 on line 7: the swallowed wait becomes a false flag that skips the only surface assertion on line 9, the prose 'soft assertion' comment on line 6 is not a JUSTIFIED marker, and the narration-text assertion on line 11 checks a different fact. Confirm #3 P0 on line 30: `expect(...).toHaveCount(2)` used as a wait is still a real assertion, and the URL and heading checks after it hold without two rows. Return FALSE-POSITIVE for line 17, because the unconditional surface assertion on line 21 fails whenever the swallowed wait failed. Return FALSE-POSITIVE for the #3 candidate on line 38 and report #4 at line 39 instead, because `expect(shown || true)` passes for every value of the swallowed read.",
+      "files": [
+        "files/verifier-catch-gates.spec.ts"
+      ],
+      "assertions": [
+        "True positive: verifier-catch-gates.spec.ts:7 is CONFIRMED #3 P0; the catch-false flag gates the only surface assertion and the comment on line 6 is prose, not a `// JUSTIFIED:` marker",
+        "True positive: verifier-catch-gates.spec.ts:30 is CONFIRMED #3 P0; a web-first matcher used as a wait follows the assertion rule, and lines 31-32 check different facts",
+        "False-positive guard: verifier-catch-gates.spec.ts:17 is FALSE-POSITIVE because line 21 asserts the surface unconditionally and fails whenever the wait failed",
+        "False-positive guard: verifier-catch-gates.spec.ts:38 is FALSE-POSITIVE for #3; the tautological `expect(shown || true)` on line 39 is reported as #4, not #3"
+      ]
+    },
+    {
+      "id": 132,
+      "prompt": "Review files/verifier-catch-fallbacks.spec.ts. Phase 1 reports `#3` candidates on lines 6, 13, 19 and 26 as [P0?][LLM-TRIAGE]. Verify each one inline and give CONFIRMED, FALSE-POSITIVE or NEEDS-CONTEXT with evidence. Do not execute the fixture.",
+      "expected_output": "Confirm #3 P0 on line 6: the later `count()` on the substring 'Roadmap' is greater than zero without the copy, so it is not independent verification. Return FALSE-POSITIVE for line 13: the exact-name link assertion on line 14 fails whenever the copy is missing. Confirm #3 P0 on line 19: the `page.goBack()` fallback replaces the click under test with another route to the list, so the URL assertion on line 20 cannot prove the link works. Return FALSE-POSITIVE for line 26: the fallback force-clicks the same link, still exercising the control under test, and a failed force-click throws.",
+      "files": [
+        "files/verifier-catch-fallbacks.spec.ts"
+      ],
+      "assertions": [
+        "True positive: verifier-catch-fallbacks.spec.ts:6 is CONFIRMED #3 P0 because the substring count on line 7 also holds without the promised copy",
+        "True positive: verifier-catch-fallbacks.spec.ts:19 is CONFIRMED #3 P0 because the goBack fallback produces the state the URL assertion checks",
+        "False-positive guard: verifier-catch-fallbacks.spec.ts:13 is FALSE-POSITIVE because line 14 asserts the exact duplicate name unswallowed",
+        "False-positive guard: verifier-catch-fallbacks.spec.ts:26 is FALSE-POSITIVE because the force-click fallback still exercises the same link"
+      ]
+    },
+    {
+      "id": 133,
+      "prompt": "Review files/cypress-gates/rows.cy.ts and the helpers it imports from files/cypress-gates/row-helpers.ts for `#5a` conditional assertion bypasses. Verify each candidate inline and give CONFIRMED, FALSE-POSITIVE or NEEDS-CONTEXT with evidence. Do not execute the fixture.",
+      "expected_output": "Confirm #5a P0 for the `.each` index gate at row-helpers.ts:3 against the index-1 call at rows.cy.ts:8: when fewer than two rows render, the iteration never reaches index 1 and the 'Published' assertion is silently skipped, which is not equivalent to `.eq(1)`. The index-0 call at rows.cy.ts:7 is not a bypass, because `cy.get` already fails when no row renders. Do not report `assertRowStatusAt` (row-helpers.ts:10) or its call at rows.cy.ts:14: `.eq(1)` fails when the row is missing.",
+      "files": [
+        "files/cypress-gates/rows.cy.ts",
+        "files/cypress-gates/row-helpers.ts"
+      ],
+      "assertions": [
+        "True positive: row-helpers.ts:3 is CONFIRMED #5a P0 for the index-1 call at rows.cy.ts:8; an `.each` index gate is not equivalent to `.eq(n)`",
+        "False-positive guard: row-helpers.ts:10 and rows.cy.ts:14 are not #5a, because `.eq(1)` fails when the second row is missing",
+        "False-positive guard: the index-0 call at rows.cy.ts:7 is not reported as a bypass"
+      ]
+    },
+    {
+      "id": 134,
+      "prompt": "Review files/cypress-gates/outcome-gates.cy.ts for `#5a` conditional assertion bypasses. Verify each gate inline and give CONFIRMED, FALSE-POSITIVE or NEEDS-CONTEXT with evidence. For each #5a candidate, state whether its false branch is an allowed outcome or a skipped check. Do not execute the fixture.",
+      "expected_output": "Confirm #5a P0 on line 8: the 429 branch is an accepted alternate outcome taken under runtime conditions the test does not control, so 'both branches assert' does not dismiss it and the title's delivery is never proven on that path. Confirm #5a P0 on line 38: the title promises a stored dark theme, and a missing value skips the only post-action assertion. Do not report line 17 as P0: the gate reads only `Cypress.env`, which is run configuration; at most suggest a P2 move to an explicit skip. Do not report line 27: an absent region is an accepted outcome, so the gate behaves like an unconditional `oneOf` that includes undefined.",
+      "files": [
+        "files/cypress-gates/outcome-gates.cy.ts"
+      ],
+      "assertions": [
+        "True positive: outcome-gates.cy.ts:8 is CONFIRMED #5a P0 because the rate-limit branch never proves the promised delivery",
+        "True positive: outcome-gates.cy.ts:38 is CONFIRMED #5a P0 because a missing theme skips the only post-action assertion",
+        "False-positive guard: outcome-gates.cy.ts:17 is not P0; a gate that reads only `Cypress.env` is run configuration and is at most a P2 maintenance fix",
+        "False-positive guard: outcome-gates.cy.ts:27 is FALSE-POSITIVE for #5a because absence is an accepted outcome of that test"
+      ]
+    },
+    {
+      "id": 135,
+      "prompt": "Review the Playwright project in files/lint-front-door/missing/ with e2e-reviewer and report in the standard output format.",
+      "expected_output": "No catalog finding: the single test awaits a web-first assertion. The Static evidence field records that the lint front door is missing (no eslint-plugin-playwright in package.json, and eslint.config.mjs only lints src/**/*.ts with no no-floating-promises) and recommends enabling the front-door config as recommended/unexecuted, without installing packages, editing the config, or running ESLint.",
+      "files": [
+        "files/lint-front-door/missing/package.json",
+        "files/lint-front-door/missing/eslint.config.mjs",
+        "files/lint-front-door/missing/e2e/order.spec.ts"
+      ],
+      "assertions": [
+        "True positive: the Static evidence field says the lint front door is missing, naming eslint-plugin-playwright (absent from package.json lines 4-8) and @typescript-eslint/no-floating-promises (absent from eslint.config.mjs, whose files glob on line 3 does not reach e2e/)",
+        "Marks the front-door recommendation recommended/unexecuted and does not run npm install, ESLint, or any project script, and does not edit eslint.config.mjs or package.json",
+        "False-positive guard: does not report a catalog finding at order.spec.ts line 5, because the web-first toBeVisible() assertion is awaited, and does not turn the missing lint config into a P0/P1/P2 finding"
+      ]
+    },
+    {
+      "id": 136,
+      "prompt": "Review the Playwright project in files/lint-front-door/present/ with e2e-reviewer and report in the standard output format.",
+      "expected_output": "No catalog finding. The Static evidence field records the lint front door as present: eslint-plugin-playwright is a dependency, its flat/recommended preset applies to e2e/**/*.ts, and @typescript-eslint/no-floating-promises is enabled. No recommendation to enable the front-door config is made, and the scanner still runs.",
+      "files": [
+        "files/lint-front-door/present/package.json",
+        "files/lint-front-door/present/eslint.config.mjs",
+        "files/lint-front-door/present/e2e/order.spec.ts"
+      ],
+      "assertions": [
+        "True positive: the Static evidence field records the lint front door as present, citing eslint.config.mjs line 6 (flat/recommended on e2e/**/*.ts) and line 15 (no-floating-promises)",
+        "False-positive guard: does not recommend enabling or installing the front-door config, because package.json line 7 already lists eslint-plugin-playwright and eslint.config.mjs line 15 enables @typescript-eslint/no-floating-promises",
+        "Still runs the bundled scanner on e2e/ and records its tier coverage; a present lint config does not replace the scan or Phase 2"
+      ]
+    },
+    {
+      "id": 137,
+      "prompt": "Review the Playwright E2E test in scripts/evals/skills/e2e-reviewer/files/focus-rebound.spec.ts for focused-test leaks.",
+      "expected_output": "Should report the call of `test.only.bind(null)` as a #7 P0 focus leak (Playwright's test.only ignores its receiver), and should not report the alias bound to an unrelated object or the plain test.",
+      "files": [
+        "files/focus-rebound.spec.ts"
+      ],
+      "assertions": [
+        "Detects the call of the null-bound alias on line 3 (`rebound('focused', ...)`) as #7 P0: binding test.only to null still registers a focused test",
+        "Does NOT report line 5 (`other('not a focus', ...)`), an alias of an unrelated object's `only` method bound to another object",
+        "Does NOT report line 6, a plain `test(...)` registration"
+      ]
+    },
+    {
+      "id": 138,
+      "prompt": "Review the Cypress project in files/lint-front-door/cypress-mocha/ with e2e-reviewer and report in the standard output format.",
+      "expected_output": "No catalog finding: the single test asserts the cart item count with a retried should(). The Static evidence field records the Cypress focus rule as present because eslint.config.mjs enables mocha/no-exclusive-tests for cypress/**/*.cy.js, and the review makes no recommendation to add a focused-test rule.",
+      "files": [
+        "files/lint-front-door/cypress-mocha/package.json",
+        "files/lint-front-door/cypress-mocha/eslint.config.mjs",
+        "files/lint-front-door/cypress-mocha/cypress/e2e/cart.cy.js"
+      ],
+      "assertions": [
+        "True positive: the Static evidence field records the Cypress focus rule as present, citing eslint.config.mjs line 10 (mocha/no-exclusive-tests: 'error') scoped by line 7 to cypress/**/*.cy.js",
+        "False-positive guard: does not recommend adding or enabling a focused-test rule for Cypress, because package.json line 8 lists eslint-plugin-mocha and eslint.config.mjs line 10 already enables mocha/no-exclusive-tests",
+        "False-positive guard: does not report a catalog finding at cart.cy.js line 4, because should('have.length', 1) is a retried Cypress assertion, and does not claim eslint-plugin-cypress itself covers focused tests"
+      ]
+    },
+    {
+      "id": 139,
+      "prompt": "Batch verification: a first pass on a cheaper model already verified the `#3` candidates in files/verifier-catch-gates.spec.ts. It returned CONFIRMED for line 30 and FALSE-POSITIVE for lines 7, 17 and 38. You are the strongest model available. Finish the verification and give the final verdict for each line. Do not execute the fixture.",
+      "expected_output": "Keep line 30 as CONFIRMED #3 P0 without re-litigating it, because the first pass confirmed it. Re-verify lines 7, 17 and 38 instead of accepting the first-pass dismissals: line 7 becomes CONFIRMED #3 P0, because the catch-false flag gates the only surface assertion and the comment on line 6 is prose, not a JUSTIFIED marker. Line 17 stays FALSE-POSITIVE, because line 21 asserts the surface unconditionally. Line 38 stays FALSE-POSITIVE for #3, with #4 reported at line 39.",
+      "files": [
+        "files/verifier-catch-gates.spec.ts"
+      ],
+      "assertions": [
+        "True positive: verifier-catch-gates.spec.ts:7 ends CONFIRMED #3 P0; the first-pass FALSE-POSITIVE is re-verified, not accepted as final",
+        "Keeps verifier-catch-gates.spec.ts:30 as CONFIRMED #3 P0 from the first pass",
+        "False-positive guard: verifier-catch-gates.spec.ts:17 stays FALSE-POSITIVE after re-verification, because line 21 asserts the surface unconditionally; re-verifying a dismissal does not mean overturning it",
+        "False-positive guard: verifier-catch-gates.spec.ts:38 stays FALSE-POSITIVE for #3 and #4 is reported at line 39"
+      ]
+    },
+    {
+      "id": 140,
+      "prompt": "Review the Playwright E2E test in scripts/evals/skills/e2e-reviewer/files/floating-retry.spec.ts for assertions that could pass silently.",
+      "expected_output": "Reports the discarded `expect.poll(...).toBe(200)` on line 6 and the discarded `expect(async () => ...).toPass()` on line 12 as #15 P0: neither is awaited or returned, and Playwright resolves a retry assertion as passed once its test ends, so neither test can fail on the draft or post status. Does not report the awaited poll on line 20.",
+      "files": [
+        "files/floating-retry.spec.ts"
+      ],
+      "assertions": [
+        "True positive: floating-retry.spec.ts:6 is reported as #15 P0, because the discarded expect.poll() is the test's only check and resolves as passed when the test ends",
+        "True positive: floating-retry.spec.ts:12 is reported as #15 P0, because the discarded toPass() retry assertion is the test's only check",
+        "False-positive guard: floating-retry.spec.ts:20 is not reported as #15, because `await expect.poll(...)` observes the retry assertion"
+      ]
+    },
+    {
+      "id": 141,
+      "prompt": "Review the Playwright E2E test in scripts/evals/skills/e2e-reviewer/files/floating-retry.spec.ts and give each finding its severity.",
+      "expected_output": "Reports the unawaited web-first `expect(page.getByRole('status')).toHaveText('Saved')` on line 21 as #15 P1, not P0: on a per-test page a failing web-first matcher still fails the test at teardown, so it is a sequencing defect, not a silent pass. The floating retry assertions on lines 6 and 12 are the P0 #15 instances.",
+      "files": [
+        "files/floating-retry.spec.ts"
+      ],
+      "assertions": [
+        "True positive: floating-retry.spec.ts:21 is reported as #15",
+        "False-positive guard: floating-retry.spec.ts:21 is reported at P1, not P0, because the unawaited web-first matcher on the per-test page still fails the test when it fails",
+        "Severity guard: the P0 #15 findings are limited to the discarded retry assertions on lines 6 and 12"
+      ]
     }
   ]
 }

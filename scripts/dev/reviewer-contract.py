@@ -30,7 +30,7 @@ END = "-- END GENERATED"
 # Patterns whose Quick Reference row names a documented instance severity
 # ("P1 when ...", "P0 when ..."). Every other pattern keeps its catalog
 # severity unless the instance meets the P0 definition in reporting.md.
-INSTANCE_EXCEPTIONS = ("#1", "#23")
+INSTANCE_EXCEPTIONS = ("#1", "#15", "#23")
 
 
 def canonical_severities() -> dict[str, str]:

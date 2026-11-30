@@ -53,11 +53,13 @@ test('legacy #8a/#8b fixture candidates match with explicit shadow false-positiv
     const hit = line.match(/([^/\s]+\.spec\.ts):(\d+):/);
     if (hit) observed.push(`${current}:${hit[1]}:${hit[2]}:P0:candidate`);
   }
-  const differences = ['#8a:shadow.spec.ts:3:P0:candidate', '#8b:shadow.spec.ts:4:P0:candidate'];
-  for (const finding of differences) assert.ok(observed.includes(finding), output);
+  // A dropped boolean read is reported whatever the receiver (#8b candidate);
+  // a dangling query on an untyped parameter is not (#8a stays a legacy FP).
+  const differences = ['#8a:shadow.spec.ts:3:P0:candidate'];
+  for (const finding of [...differences, '#8b:shadow.spec.ts:4:P0:candidate']) assert.ok(observed.includes(finding), output);
   const parity = [...new Set(observed.filter(item => !differences.includes(item)))].sort();
-  assert.equal(parity.length, 4, output);
+  assert.equal(parity.length, 5, output);
   assert.deepEqual(parity, expected.sort(), output);
   t.diagnostic(JSON.stringify({ status: 'KNOWN_LEGACY_FALSE_POSITIVES', source: shadow,
-    legacyFindings: differences, nodeFindings: [], reason: 'the local untyped parameter does not prove a Playwright Page receiver' }));
+    legacyFindings: differences, nodeFindings: ['#8b:shadow.spec.ts:4:P0:candidate'], reason: 'the local untyped parameter does not prove a Playwright Page receiver for a dangling query' }));
 });

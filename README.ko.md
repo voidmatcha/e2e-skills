@@ -20,11 +20,16 @@
 <a href="README.md">English</a> | <strong>한국어</strong> | <a href="README.ja.md">日本語</a> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=526b1b0fa525be1b2c77e3dbb6f09a3c86e63df74dca169b4296bdd800f26bf8; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=7b0d76fd2b57e6b6b56e861d7560c52f1b9b11ae4b0d09e6c3fcea843db8c402; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 `e2e-skills`는 Claude Code, Codex 등 AI coding agent에서 사용하는 Playwright와 Cypress E2E 테스트용 오픈소스 skill 모음입니다. 세 skill로 Playwright 테스트를 생성하고, Playwright/Cypress 테스트와 PR을 리뷰하고, 실패하는 테스트를 제품 코드를 바꾸지 않고 고칩니다.
 
-**E2E 테스트는 통과합니다. 기능도 제대로 동작할까요?** 인기 React 저장소 200곳 중 34곳에서, 이름에 적힌 기능이 깨져도 통과할 수 있는 테스트를 찾았습니다. [범위와 한계](#근거와-한계) · [데이터](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks/blob/770f2de79848c65b80116219ce2d03747a3ae370/raw/oss-prevalence-and-reviewer-20261106/oss-cases/summary.md)
+**E2E 테스트는 통과합니다. 기능도 제대로 동작할까요?**
+
+- 사람이 주로 관리하는 인기 프로젝트(GitHub star 1k+) 20곳 중 1곳에는 치명적인 false green이 적어도 하나 있습니다. 로그인, 회원가입, 권한, 결제, 데이터 삭제, 보안 설정을 확인하는 테스트가 그 기능이 제대로 동작하지 않는데도 통과하는 경우입니다. 그중 7곳에서 기능이 제대로 동작하지 않도록 직접 바꿔 봤지만 테스트는 계속 통과했습니다.
+- 처음 보는 실제 false green을 10개 중 약 8개 잡아냅니다. 미리 고정해 둔 holdout 두 개에서, 나중에 maintainer가 고친 버그 179개 중 148개를 잡았습니다(실행 중에 아무 신호 없이 통과하는 것만 세면 128개 중 101개).
+
+[이 도구가 필요한 이유](#why-this-exists) · [방법과 한계](docs/benchmarks/false-green-evidence-20261127.md)
 
 `e2e-skills`는 테스트가 시나리오에 적힌 동작을 제대로 확인하는지 살펴보도록 돕습니다. [설치하고 사용해 보기](#설치하고-사용해-보기)부터 시작해주세요. 무료 메모를 적용하고, skill을 설치한 뒤, 30초 정적 검사를 실행합니다.
 
@@ -54,6 +59,37 @@ https://github.com/user-attachments/assets/4457b99a-f6f4-4023-94d3-cbf3a48387d6
 <p align="center">
   <sub>리팩터링으로 POST /api/like 호출이 빠집니다. 화면에 Liked가 표시되므로 UI만 확인하는 Playwright 테스트는 그대로 통과하고, 요청을 확인하는 테스트는 POST가 전송되지 않아 실패합니다. examples/optimistic-like-demo의 실행 가능한 예제로 녹화했습니다.<br /><a href="docs/assets/demo.mp4">MP4</a>나 <a href="docs/assets/demo.gif">GIF</a>로 받거나 <a href="examples/optimistic-like-demo/README.md">직접 실행해 보세요</a>.</sub>
 </p>
+
+<a id="why-this-exists"></a>
+
+## 이 도구가 필요한 이유
+
+E2E 테스트가 통과했다는 것은 테스트가 실패하지 않았다는 뜻일 뿐, 테스트 이름에 적힌 동작을 실제로 확인했다는 뜻은 아닙니다. 이전 static audit에서는 오픈소스 프로젝트 10곳에서, 테스트 이름에 적힌 동작이 제대로 동작하지 않아도 통과할 수 있는 E2E 테스트 27개를 찾았습니다([방법](docs/benchmarks/oss-false-green-audit-20261126.md)). 아래는 식별자를 바꿔 옮긴 세 가지 사례입니다.
+
+```ts
+// URL을 가로챘을 때만 token을 확인합니다. 작성된 코드에서는 URL을 가로채지 못합니다.
+if (signedUrl) expect(new URL(signedUrl).searchParams.get('token')).toBe(SCOPED_TOKEN);
+
+// 메일이 발송되지 않았는지 확인합니다. 실패한 expect도 catch가 삼켜 버립니다.
+try { await findMail({ to: user.email }); expect(false).toBeTruthy(); } catch {}
+
+// 회귀 방지 검사입니다. 그 회귀가 생기면 차트가 렌더링되지 않으므로, 정작 필요할 때 검사가 실행되지 않습니다.
+if (await chart.isVisible().catch(() => false)) await expect(page.getByText(/render error/i)).toHaveCount(0);
+```
+
+**오래된 기술 부채가 아닙니다.** 저희가 찾은 치명적인 false green 5개 중 4개는 지난 한 해 사이에 작성되었고, 그보다 오래된 테스트 스위트에서도 5개 중 2개가 그랬습니다. 대부분(84%)은 테스트 파일을 만든 바로 그 commit에서 들어옵니다.
+
+**AI만의 문제가 아닙니다.** AI가 작성한 테스트가 더 나쁘다는 근거는 찾지 못했습니다. AI 표시가 있는 commit은 false green의 30%를 만들었고, 같은 저장소에서 테스트 commit의 29%를 차지했습니다.
+
+**ESLint만으로는 부족합니다.** 두 holdout에서 ESLint의 Playwright와 Cypress plugin만으로는 아무 신호 없이 통과하는 false green의 절반 정도(128개 중 70개)만 표시합니다. scanner와 함께 쓰면 128개 중 113개를 표시하고, 검증까지 통과하는 것은 128개 중 101개입니다.
+
+**잡음은 거의 없습니다.** 첫 번째 holdout에서 정상이라고 라벨을 붙인 97줄 중 20줄을 표시했습니다. 서로 독립적인 두 모델 리뷰가 그 20줄 모두에서 실제 문제를 찾았습니다. 문제 등급이 낮은 문제가 19개, 저희 라벨이 놓친 치명적인 버그가 1개였고, 잡음은 하나도 없었습니다.
+
+**검증 비용을 줄일 수 있습니다.** finding 174개로 진행한 한 번의 benchmark에서, 더 저렴한 모델이 먼저 판정하게 하자 결과는 같거나 더 나으면서 Claude 사용 비용이 약 40% 줄었습니다(첫 판정을 다른 회사 모델로 돌리면 약 65%이며, 그 모델의 사용량은 이 수치에 포함하지 않았습니다).
+
+**동작 방식:** ESLint와 내장 scanner로 후보를 찾고, `e2e-reviewer`가 각 후보를 코드와 대조해 판정한 뒤, 원하면 [실험적 런타임 검증](#experimental-runtime-proof-opt-in)으로 finding을 실행해서 증명합니다.
+
+아직 upstream에 알리지 않은 사례라서 프로젝트 이름은 밝히지 않습니다. 직접 운영하는 테스트 스위트를 실행해서 확인하려면 [실제 과거 버그 하나를 재현해 보세요](docs/replay-past-bug.md). **한계:** [방법, 표본 범위, 신뢰구간](docs/benchmarks/false-green-evidence-20261127.md)
 
 <a id="merged-upstream-fixes"></a>
 
@@ -108,7 +144,7 @@ test('shows the welcome message', async ({ page }) => {
 함께 제공되는 scanner는 별도 설정 없이, 실제 결과를 확인하지 않고도 통과하는 테스트 코드를 찾아냅니다. 아래는 텍스트 보고서입니다(`--format text`를 빼면 같은 결과를 JSON으로 출력합니다).
 
 ```console
-$ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.8.0 e2e-skills scan tests/ --format text
+$ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.9.0 e2e-skills scan tests/ --format text
 Node source scan (canonical report view)
 Status: COMPLETE; confirmed P0: 2, P0 candidates: 0, unresolved locations: 0.
 Next:
@@ -148,7 +184,7 @@ Summary: 2 total hit(s), 2 P0, 0 P1/P2 heuristic, 0 LLM-triage, 0 P0 candidate; 
 <p><a href="https://voidmatcha.art/talks/awskrug-e2e-2026-ko">발표자료 보기</a></p>
 </td>
 <td align="center" valign="top" width="50%">
-<a href="https://voidmatcha.art/talks/react-day-berlin-2026-en"><img src="https://voidmatcha.art/assets/green-isnt-proof-v260-thumb.jpg" alt="Green Isn’t Proof" width="400" /></a>
+<a href="https://voidmatcha.art/talks/react-day-berlin-2026-en"><img src="docs/assets/talk-cover-berlin-2026.jpg" alt="Green Isn’t Proof" width="400" /></a>
 <p><b>Green Isn’t Proof</b><br />React Day Berlin 2026</p>
 <p><a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">발표자료 보기 (영어)</a></p>
 </td>
@@ -162,7 +198,7 @@ Summary: 2 total hit(s), 2 P0, 0 P1/P2 heuristic, 0 LLM-triage, 0 P0 candidate; 
 [메모 본문](docs/test-authoring-memo.md#the-memo)을 프로젝트의 `AGENTS.md`(Codex)나 `CLAUDE.md`(Claude Code)에 복사하되 기존 지침은 유지해주세요. 프로젝트 디렉터리에서 CLI로 넣을 수도 있습니다(Node.js 22+ 필요). `CLAUDE.md`에 넣으려면 `--host claude`를, 미리 보려면 `--dry-run`을 쓰세요. 이 명령은 skill 설치 없이 메모만 넣습니다:
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.8.0 e2e-skills guidance --host codex --project . --memo
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.9.0 e2e-skills guidance --host codex --project . --memo
 ```
 
 ### 2. skill 설치하기
@@ -180,7 +216,7 @@ npx --yes skills@1.5.21 add voidmatcha/e2e-skills -g --all
 일반적인 테스트 디렉터리라면 정적 검사에 약 30초가 걸립니다(Node.js 22+ 필요):
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.8.0 e2e-skills scan tests/ --format text --fail-on p0 --allow-incomplete
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.9.0 e2e-skills scan tests/ --format text --fail-on p0 --allow-incomplete
 ```
 
 종료 코드 0을 깨끗한 결과로 받아들이기 전에 [scanner 결과와 CI 옵션](#독립-실행-scanner)을 확인해주세요.
@@ -236,7 +272,7 @@ codex plugin add e2e-skills@voidmatcha
 skill이 보이지 않거나 생성이 계속 준비되지 않으면 설치된 skill, 공식 agent와 MCP 설정을 확인하는 읽기 전용 진단을 실행해주세요.
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.8.0 e2e-skills doctor --host claude --project /path/to/playwright-project
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.9.0 e2e-skills doctor --host claude --project /path/to/playwright-project
 ```
 
 Codex에서는 `--host codex`를 사용해주세요. 사전 요구 사항, 프로젝트 설정까지 준비하는 installer, 수동 설정은 [설치 가이드](docs/installation.md)를 참고해주세요.
@@ -360,6 +396,8 @@ plugin은 사용자가 명시적으로 실행을 허용했을 때 사용하며, 
 
 `lint` tool은 Locator의 true/false만 확인하는 assertion이나 누락된 `await`를 찾을 수 있습니다. 하지만 "shows a duplicate-name error"라는 테스트가 실제로 오류를 확인하는지, 보호된 경로의 테스트가 인증을 빠뜨렸는지, `optimistic UI` assertion이 백엔드 요청의 전송 여부까지 확인하는지는 판단할 수 없습니다. 평소 `lint` 검사에는 plugin을, 테스트 신뢰도 점검에는 `e2e-reviewer`를 사용하세요.
 
+두 도구는 하나의 파이프라인으로 동작합니다. 커밋마다 ESLint로, `lint`가 놓치는 형태(실패를 삼키는 Cypress fail 핸들러, 값을 반환하는 `.catch` 대체 처리, 페이지 객체 안에 숨은 검증문)는 `scan.sh`로 **탐지**하고, 각 후보를 `e2e-reviewer`로 **판정**합니다. 확인된 문제를 검증문을 뒤집어 증명하는 단계는 선택 사항이며 실험적입니다. 일반 리뷰에서는 실행하지 않습니다. [실험적 런타임 검증](#실험적-런타임-검증명시적-요청-시에만)을 참고하세요. 권장 설정과 두 탐지기의 측정 결과는 [ESLint를 첫 관문으로](docs/eslint-front-door.md)에 있습니다.
+
 ## 자주 묻는 질문
 
 ### 통과하지만 아무것도 테스트하지 않는 Playwright 또는 Cypress 테스트를 어떻게 찾나요?
@@ -390,7 +428,7 @@ assertion mutation과 앱 fault probe는 저장소를 신뢰하고 환경 변수
 skill을 설치하지 않고 로컬이나 CI에서 scanner를 실행할 수 있습니다(Node.js 22+ 필요).
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.8.0 e2e-skills scan path/to/tests --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.9.0 e2e-skills scan path/to/tests --format text
 ```
 
 reviewer에도 같은 scanner가 포함되어 있습니다. scanner는 코드 형태가 규칙과 일치한다고 확인한 항목과 아직 확인이 필요한 후보를 구분해 보고합니다. 테스트를 실행하거나 테스트가 의도한 동작을 검증하는지 판단하지는 않습니다. TypeScript 파서는 함께 제공됩니다. 기본 설정에서 번들 scanner는 tool을 내려받거나 프로젝트 설정을 불러오지 않습니다.
@@ -445,6 +483,8 @@ jobs:
 - [벤치마크 현황과 실패 결과](benchmarks/STATUS.md)
 - [선택 사항: 테스트 작성 메모](docs/test-authoring-memo.md)와 [근거 기록](docs/benchmarks/test-authoring-memo-v1.md)
 - [선택 사항: 테스트 실패 정책](docs/test-failure-policy.md)과 [측정 요약](docs/benchmarks/test-failure-policy-v1.md)
+- [오픈소스 E2E 테스트 스위트의 false-green 테스트 조사(2026-11-26)](docs/benchmarks/oss-false-green-audit-20261126.md)
+- [실제 과거 버그 하나 재현하기](docs/replay-past-bug.md): 프로젝트가 이미 고친 버그를 테스트가 잡아내는지 확인합니다
 
 <details>
 <summary>추가 참고 자료</summary>
@@ -455,6 +495,7 @@ jobs:
 - [외부 연구 근거 원장](docs/llm-generated-e2e-test-evidence.md)
 - [지원 framework 범위](docs/framework-scope.md)
 - [로컬 E2E 규칙 브리지와 권장 lint](docs/installation.md#optional-project-lint)
+- [ESLint를 false green 탐지의 첫 관문으로](docs/eslint-front-door.md)
 - [로드맵](docs/roadmap.md)
 
 </details>

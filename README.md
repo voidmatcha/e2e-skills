@@ -22,7 +22,12 @@
 
 `e2e-skills` provides three open-source skills for Playwright and Cypress end-to-end (E2E) testing with Claude Code, Codex, and other compatible AI coding agents. Generate Playwright tests, review existing Playwright/Cypress tests and PRs, and fix a failing test without changing product code.
 
-**Your E2E test is green. Is the feature?** In 34 of 200 popular React repositories, we found a test that can stay green while the feature it names is broken. [Scope and limits](#evidence-and-limits) · [Data](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks/blob/770f2de79848c65b80116219ce2d03747a3ae370/raw/oss-prevalence-and-reviewer-20261106/oss-cases/summary.md)
+**Your E2E test is green. Is the feature?**
+
+- 1 in 20 popular, human-maintained projects (1k+ stars) ships at least one critical false green: a test guarding sign-in, sign-up, permissions, payments, data deletion or security settings that passes while that feature is broken. We broke the feature in seven of them and the tests stayed green.
+- Catches about 8 in 10 real false greens it has never seen: 148 of 179 bugs that maintainers later fixed, across two holdouts frozen in advance (101 of 128 if you count only the ones that pass silently at runtime).
+
+[Why this exists](#why-this-exists) · [Method and limits](docs/benchmarks/false-green-evidence-20261127.md)
 
 `e2e-skills` helps check whether tests prove the behavior they name. Start with [Install and try it](#install-and-try-it): add the free memo, install the skills, then run a 30-second scan.
 
@@ -52,6 +57,35 @@ https://github.com/user-attachments/assets/4457b99a-f6f4-4023-94d3-cbf3a48387d6
 <p align="center">
   <sub>A refactor drops the POST /api/like call. The UI-only Playwright test still passes because the screen says Liked; the request-aware test fails because the POST never left. Recorded from the runnable example in examples/optimistic-like-demo.<br />Download the <a href="docs/assets/demo.mp4">MP4</a> or <a href="docs/assets/demo.gif">GIF</a>, or <a href="examples/optimistic-like-demo/README.md">run it yourself</a>.</sub>
 </p>
+
+## Why this exists
+
+A green E2E run means the tests passed. It does not mean they checked the behavior they name. An earlier static audit found 27 E2E tests in 10 open-source projects that can pass while the behavior they name is broken ([method](docs/benchmarks/oss-false-green-audit-20261126.md)). Three of the shapes, with identifiers changed:
+
+```ts
+// A token check that runs only if the URL was captured. As written, it never is.
+if (signedUrl) expect(new URL(signedUrl).searchParams.get('token')).toBe(SCOPED_TOKEN);
+
+// A "no mail was sent" check. The catch also swallows the failing expect.
+try { await findMail({ to: user.email }); expect(false).toBeTruthy(); } catch {}
+
+// A regression guard. The regression stops the chart rendering, so the guard is skipped exactly then.
+if (await chart.isVisible().catch(() => false)) await expect(page.getByText(/render error/i)).toHaveCount(0);
+```
+
+**This is not legacy debt.** 4 in 5 of the critical false greens we found were written in the past year, and even in test suites older than that, 2 in 5 were. Most (84%) arrive in the same commit that creates the test file.
+
+**This is not an AI-only problem.** We found no evidence that AI-written tests are worse. AI-marked commits introduced 30% of the false greens and made 29% of the test commits in the same repos.
+
+**ESLint is not enough on its own.** On the two holdouts, ESLint's Playwright and Cypress plugins alone flag about half of the false greens that pass silently (70 of 128); with our scanner, 113 of 128, and 101 of 128 survive verification.
+
+**Findings are rarely noise.** On the first holdout, on 97 lines we had labeled clean, it flagged 20. Two independent model reviews found a real issue behind every one: 19 lower-severity problems and one critical bug our own labels had missed. Zero were noise.
+
+**Verification can be cheaper.** In one benchmark of 174 findings, a cheaper first-pass judge cut Claude spend by about 40% with the same or better results (about 65% when the first pass runs on another vendor's model, not counted in that figure).
+
+**How it works:** detect with ESLint plus the bundled scanner, then judge each candidate with `e2e-reviewer` against the code, then, optionally, prove a finding at runtime with the [experimental runtime proof](#experimental-runtime-proof-opt-in).
+
+The projects are not named because the cases have not been reported upstream yet. To test one of your own suites at runtime, [replay one real past bug](docs/replay-past-bug.md). **Limits:** [method, sample frames and confidence intervals](docs/benchmarks/false-green-evidence-20261127.md).
 
 <a id="merged-upstream-fixes"></a>
 
@@ -106,7 +140,7 @@ test('shows the welcome message', async ({ page }) => {
 The bundled scanner catches the false-green assertions without project configuration. Here is the text report (without `--format text` the scanner prints the same result as JSON):
 
 ```console
-$ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.8.0 e2e-skills scan tests/ --format text
+$ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.9.0 e2e-skills scan tests/ --format text
 Node source scan (canonical report view)
 Status: COMPLETE; confirmed P0: 2, P0 candidates: 0, unresolved locations: 0.
 Next:
@@ -146,7 +180,7 @@ Because this run reports P0 findings, `e2e-skills scan` exits 1.
 <p><a href="https://voidmatcha.art/talks/awskrug-e2e-2026-en">Read the slides (English)</a></p>
 </td>
 <td align="center" valign="top" width="50%">
-<a href="https://voidmatcha.art/talks/react-day-berlin-2026-en"><img src="https://voidmatcha.art/assets/green-isnt-proof-v260-thumb.jpg" alt="Green Isn’t Proof" width="400" /></a>
+<a href="https://voidmatcha.art/talks/react-day-berlin-2026-en"><img src="docs/assets/talk-cover-berlin-2026.jpg" alt="Green Isn’t Proof" width="400" /></a>
 <p><b>Green Isn’t Proof</b><br />React Day Berlin 2026</p>
 <p><a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">Read the slides (English)</a></p>
 </td>
@@ -160,7 +194,7 @@ Because this run reports P0 findings, `e2e-skills scan` exits 1.
 Copy the [memo block](docs/test-authoring-memo.md#the-memo) into your project’s `AGENTS.md` (Codex) or `CLAUDE.md` (Claude Code), keeping existing instructions, or insert it from the project directory (Node.js 22+). Use `--host claude` for `CLAUDE.md` and `--dry-run` to preview; the command writes the memo, not skills:
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.8.0 e2e-skills guidance --host codex --project . --memo
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.9.0 e2e-skills guidance --host codex --project . --memo
 ```
 
 ### 2. Install the skills
@@ -178,7 +212,7 @@ Review and debugging work right away. Test generation also needs Playwright's of
 A static scan takes about 30 seconds on a typical test directory (Node.js 22+):
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.8.0 e2e-skills scan tests/ --format text --fail-on p0 --allow-incomplete
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.9.0 e2e-skills scan tests/ --format text --fail-on p0 --allow-incomplete
 ```
 
 See [scanner results and CI options](#standalone-scanner) before treating exit 0 as a clean result.
@@ -234,7 +268,7 @@ The first pair is for Claude Code, the second for Codex. Test generation still n
 If a skill does not appear or generation stays not ready, run the read-only diagnostic for installed skills, official agents and MCP configuration:
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.8.0 e2e-skills doctor --host claude --project /path/to/playwright-project
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.9.0 e2e-skills doctor --host claude --project /path/to/playwright-project
 ```
 
 Use `--host codex` for Codex. See the [installation guide](docs/installation.md) for prerequisites, an installer that also prepares the project setup, and manual setup.
@@ -358,6 +392,8 @@ Plugin execution requires your explicit permission; the bundled checks run witho
 
 A linter can catch a direct Locator truthiness assertion or missing `await`. It cannot decide whether a test named "shows a duplicate-name error" ever checks the error, whether a protected-route test forgot authentication, or whether an optimistic UI assertion proves the backend request happened. Use the plugins for continuous linting and `e2e-reviewer` for test trustworthiness.
 
+The two work as one pipeline: **detect** with ESLint on every commit plus `scan.sh` for the shapes lint misses (swallowed Cypress fail handlers, value-returning `.catch` fallbacks, assertions hidden in page objects), then **judge** each candidate with `e2e-reviewer`. Proving a confirmed finding by flipping its assertion is optional and experimental, and a routine review does not run it; see [Experimental runtime proof](#experimental-runtime-proof-opt-in). [ESLint as the front door](docs/eslint-front-door.md) has the recommended config and the measured split between the two detectors.
+
 ## Frequently asked questions
 
 ### How do I find Playwright or Cypress tests that pass but test nothing?
@@ -387,7 +423,7 @@ No. This bundle reviews test quality, generates Playwright coverage and fixes a 
 Run the scanner locally or in CI without installing the skills (Node.js 22+):
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.8.0 e2e-skills scan path/to/tests --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.9.0 e2e-skills scan path/to/tests --format text
 ```
 
 The reviewer includes the same scanner. It reports mechanically confirmed findings and unconfirmed candidates, does not execute tests, and cannot decide whether they prove the intended behavior. The TypeScript parser is bundled; the bundled scanner does not download tools or load project configuration by default.
@@ -442,6 +478,8 @@ The action is also listed on the GitHub Marketplace as [E2E Skills static scan](
 - [Benchmark status and negative results](benchmarks/STATUS.md)
 - [Optional test-authoring memo](docs/test-authoring-memo.md) and its [evidence record](docs/benchmarks/test-authoring-memo-v1.md)
 - [Optional test-failure policy](docs/test-failure-policy.md) and its [measurement summary](docs/benchmarks/test-failure-policy-v1.md)
+- [False-green tests in open-source E2E suites (2026-11-26)](docs/benchmarks/oss-false-green-audit-20261126.md)
+- [Replay one real past bug](docs/replay-past-bug.md) to check whether a test catches a bug the project already fixed
 
 <details>
 <summary>More references</summary>
@@ -452,6 +490,7 @@ The action is also listed on the GitHub Marketplace as [E2E Skills static scan](
 - [External evidence ledger](docs/llm-generated-e2e-test-evidence.md)
 - [Framework scope](docs/framework-scope.md)
 - [Local E2E rule bridge and recommended lint](docs/installation.md#optional-project-lint)
+- [ESLint as the front door for false-green detection](docs/eslint-front-door.md)
 - [Roadmap](docs/roadmap.md)
 
 </details>

@@ -127,10 +127,12 @@ test('unproven receivers, soft assertions, deferred bodies and unknown registrat
     scenario("page.getByTestId=custom; try { " + readiness + " } catch {}"),
     scenario("const console=custom; try { " + readiness + " } catch(error) { console.warn(error); }"),
     header + "other.extend({seeded:async()=>{try{await expect.poll(()=>1).toBe(2);}catch{}}});",
-    header + "test('x',async({page})=>{custom.then(()=>{try{expect(payload).toEqual({a:1});}catch{}});});",
   ]) {
     const result = run(text);
     assert.deepEqual(result.findings, [], text);
     assert.ok(result.diagnostics.length, text);
   }
+  // A deferred callback inside a test still swallows its proven expect.
+  const deferred = run(header + "test('x',async({page})=>{custom.then(()=>{try{expect(payload).toEqual({a:1});}catch{}});});");
+  assert.deepEqual(deferred.findings.map(f => [f.patternId, f.variant]), [['#3', 'try-swallows-assertion']]);
 });

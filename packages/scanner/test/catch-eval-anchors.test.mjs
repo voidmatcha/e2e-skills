@@ -68,6 +68,14 @@ test('custom, optional, computed, soft, unawaited or executable matcher argument
   for (const call of [
     "expect.soft(page.locator('x')).toHaveText('Saved')",
     "custom(page.locator('x')).toHaveText('Saved')",
+    "expect(page.locator('x')).customMatcher('Saved')",
+  ]) {
+    const result = run(scenario(`try { await ${call}; } catch {}`));
+    assert.deepEqual(result.findings, [], call); assert.ok(result.diagnostics.length, call);
+  }
+  // Outside the hard-Locator slice, but still a proven expect matcher whose
+  // awaited failure the empty catch swallows: the generic candidate.
+  for (const call of [
     "expect(page.locator('x')).toHaveText?.('Saved')",
     "expect(page.locator('x'))['toHaveText']('Saved')",
     "expect(page.locator('x')).toHaveText(recover())",
@@ -75,15 +83,13 @@ test('custom, optional, computed, soft, unawaited or executable matcher argument
     "expect(page.locator('x')).toBeVisible({...options})",
     "expect(page.locator('x')).toBeVisible({get timeout(){return 1}})",
     "expect(page.locator('x')).toHaveAttribute('x')",
-    "expect(page.locator('x')).customMatcher('Saved')",
-  ]) {
-    const result = run(scenario(`try { await ${call}; } catch {}`));
-    assert.deepEqual(result.findings, [], call); assert.ok(result.diagnostics.length, call);
-  }
-  for (const setup of ['const expect=custom;', 'page.locator=custom;', 'expect.toHaveText=custom;']) {
+  ]) candidate(run(scenario(`try { await ${call}; } catch {}`)), 'try-swallows-assertion');
+  for (const setup of ['const expect=custom;', 'expect.toHaveText=custom;']) {
     const result = run(scenario(`${setup} try { ${check} } catch {}`));
     assert.deepEqual(result.findings, [], setup); assert.ok(result.diagnostics.length, setup);
   }
+  const receiver = run(scenario(`page.locator=custom; try { ${check} } catch {}`));
+  candidate(receiver, 'try-swallows-assertion'); assert.ok(receiver.diagnostics.length);
   assert.deepEqual(run(scenario("try { expect(page.locator('x')).toHaveText('Saved'); } catch {}")).findings, []);
 });
 
@@ -95,12 +101,16 @@ test('synchronous literal assertions require a proven own test callback and hard
     "other('x',()=>{try{expect(1).toBe(2);}catch{}});",
     "test('x',()=>{const expect=custom;try{expect(1).toBe(2);}catch{}});",
     "test('x',()=>{try{expect.soft(1).toBe(2);}catch{}});",
-    "test('x',()=>{try{expect(value()).toBe(2);}catch{}});",
     "test('x',()=>{try{expect(1).toBe(2);}catch{recover();}});",
     "test('x',()=>{try{const later=()=>expect(1).toBe(2);}catch{}});",
-    "test('x',()=>{function later(){try{expect(1).toBe(2);}catch{}}});",
     "test('x',()=>{try{expect(1).toBe(2);}catch(error){throw error;}});",
   ]) assert.deepEqual(run(header + body).findings, [], body);
+  // A computed subject or a helper declared inside the test still has its
+  // proven expect swallowed: the generic candidate, not the literal slice.
+  for (const body of [
+    "test('x',()=>{try{expect(value()).toBe(2);}catch{}});",
+    "test('x',()=>{function later(){try{expect(1).toBe(2);}catch{}}});",
+  ]) candidate(run(header + body), 'try-swallows-assertion');
 });
 
 test('typed helper candidates retain unresolved runtime evidence for named/inline/aliased Page types', () => {
