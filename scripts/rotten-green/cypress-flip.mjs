@@ -859,7 +859,8 @@ export function cypressRecover(cwd) {
       let record = null;
       try { record = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')); } catch { /* unreadable */ }
       if (!Number.isInteger(record?.pgid) || record.pgid <= 1 || !Number.isInteger(record.owner) || pidAlive(record.owner)) continue;
-      const members = spawnSync('pgrep', ['-g', String(record.pgid), '-fl'], { encoding: 'utf8' }).stdout ?? '';
+      const fullCommandFlags = process.platform === 'linux' ? '-af' : '-fl';
+      const members = spawnSync('pgrep', ['-g', String(record.pgid), fullCommandFlags], { encoding: 'utf8' }).stdout ?? '';
       if (!members.includes(STATE_DIR)) continue;
       try { process.kill(-record.pgid, 'SIGKILL'); groupsKilled++; } catch { /* already gone */ }
     }
