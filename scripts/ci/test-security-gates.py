@@ -39,6 +39,8 @@ HOL_SCANNER_FALSE_POSITIVE_PATHS = {
     "packages/scanner/test/cli.test.mjs",
     "packages/scanner/test/legacy-oracle.test.mjs",
     "scripts/ci/test-codex-smoke-contract.py",
+    # Compiles only the fixed repository recorder literal into a function object.
+    "scripts/ci/test-cypress-flip.py",
     "scripts/ci/test-eval-isolation.py",
     "scripts/ci/test-eval-schema.py",
     "scripts/ci/test-generator-faultkill-runner.py",

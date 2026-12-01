@@ -27,6 +27,9 @@ ignore_paths = [
   "packages/scanner/test/cli.test.mjs",
   "packages/scanner/test/legacy-oracle.test.mjs",
   "scripts/ci/test-codex-smoke-contract.py",
+  # Compiles the repository-owned RECORDER_SOURCE literal into a function object;
+  # the syntax smoke never executes recorder code or reviewed-project input.
+  "scripts/ci/test-cypress-flip.py",
   "scripts/ci/test-eval-isolation.py",
   "scripts/ci/test-eval-schema.py",
   "scripts/ci/test-generator-faultkill-runner.py",
