@@ -363,6 +363,9 @@ def verify_upstream_reference_routing_contract() -> None:
 # Codex keeps only about 20 KB head + 20 KB tail of a turn's tool output; the
 # margin keeps one section plus its tool-call overhead fully visible.
 PATTERN_SECTION_MAX_BYTES = 32_000
+# Each generated per-pattern file is read whole in one step; SKILL.md caps a step at
+# about 30 KB and Claude Code truncates a tool result at 30,000 characters.
+PATTERN_FILE_MAX_BYTES = 30_000
 SECTION_READ_RULE = (
     "Reuse complete unchanged references already read and apply them across scan roots and Phase 2 candidates.",
     "apply them across scan roots and Phase 2 candidates.",
@@ -388,7 +391,7 @@ SECTION_READ_RULE = (
     "When `pattern-reference.md` is already in your context, every section of "
     "it applies.",
     "Fetch at most four per-pattern files in one tool call, and fetch "
-    "`patterns/4.md` (about 23 KB) alone.",
+    "`patterns/4.md` (about 29 KB) alone.",
     "when the request names specific files, use each named in-scope E2E "
     "artifact as its own scan root instead of the whole test directory.",
     "For a directory root, use the `--report-file <new-file>` form of the "
@@ -411,6 +414,7 @@ _split_spec.loader.exec_module(split_pattern_reference)
 
 
 def assert_pattern_files(pattern_reference: str, files: dict[str, str]) -> None:
+    assert split_pattern_reference.MAX_FILE_BYTES == PATTERN_FILE_MAX_BYTES, "splitter cap drifted from the CI cap"
     expected = split_pattern_reference.expected_files(pattern_reference)
     assert len(expected) >= 24, "pattern-reference.md lost its #### sections"
     assert set(files) == set(expected), (
@@ -421,9 +425,17 @@ def assert_pattern_files(pattern_reference: str, files: dict[str, str]) -> None:
         assert files[name] == text, (
             f"references/patterns/{name} drifted from pattern-reference.md; "
             "run python3 scripts/dev/split-pattern-reference.py")
-        assert len(text.encode("utf-8")) <= PATTERN_SECTION_MAX_BYTES, (
+        assert len(text.encode("utf-8")) <= PATTERN_FILE_MAX_BYTES, (
             f"references/patterns/{name} is {len(text.encode('utf-8'))} bytes; "
-            f"a whole-file read must stay under {PATTERN_SECTION_MAX_BYTES}")
+            f"a whole-file read must stay under {PATTERN_FILE_MAX_BYTES}")
+    # A split section is the source section exactly, once its generated part lines are removed,
+    # and every part but the last names the next one.
+    for pattern_id in {name.split("-")[0].removesuffix(".md") for name in expected if "-" in name}:
+        parts = [f"{pattern_id}.md"] + sorted((n for n in expected if n.startswith(f"{pattern_id}-")),
+                                              key=lambda n: int(n[len(pattern_id) + 1:-3]))
+        for index, name in enumerate(parts[:-1]):
+            assert f"**Continued in `{parts[index + 1]}`.**" in files[name], (
+                f"references/patterns/{name} must name its next part {parts[index + 1]}")
 
 
 def verify_pattern_files() -> None:
@@ -434,13 +446,16 @@ def verify_pattern_files() -> None:
     missing = {k: v for k, v in files.items() if k != "3b.md"}
     extra = dict(files, **{"99.md": "stray"})
     oversized = source.replace("#### 5. ", "x" * PATTERN_SECTION_MAX_BYTES + "\n#### 5. ", 1)
+    unsplit = dict(files, **{"4.md": "".join(files[name] for name in sorted(files) if name.startswith("4"))})
+    unsplit = {name: text for name, text in unsplit.items() if not name.startswith("4-")}
+    unlinked = {name: text.replace("**Continued in `4-2.md`.**", "") for name, text in files.items()}
     for label, mutated_source, mutated_files in (
         ("drift", source, drifted), ("missing", source, missing), ("extra", source, extra),
-        ("oversized", oversized, split_pattern_reference.expected_files(oversized)),
+        ("oversized", oversized, files), ("unsplit", source, unsplit), ("unlinked", source, unlinked),
     ):
         try:
             assert_pattern_files(mutated_source, mutated_files)
-        except AssertionError:
+        except (AssertionError, ValueError):
             continue
         raise AssertionError(f"per-pattern file guard survived the {label} mutation")
 
@@ -1753,7 +1768,7 @@ def verify_release_candidate_docs() -> None:
         "references/semantic-review.md",
         "rule self-audit #20 pointer",
     )
-    require_contract(normalized(AI_REVIEW_DOC), "15 merged upstream fixes", "merged-fix count")
+    require_contract(normalized(AI_REVIEW_DOC), "16 merged upstream fixes", "merged-fix count")
     require_contract(normalized(CASE_STUDIES), "Apache Zeppelin", "case studies")
 
 

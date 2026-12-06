@@ -406,6 +406,15 @@ for row in qr_match.group(1).splitlines():
         qr_severity[m.group(1)] = m.group(3)
 qr_ids = set(qr_severity)
 
+# The scanner text report names each pattern with the taxonomy's own title.
+scanner_titles = re.findall(
+    r"^  '(\d+[a-z]?)': '(.*)',$",
+    pathlib.Path('packages/scanner/src/pattern-titles.mjs').read_text(encoding='utf-8'),
+    re.M,
+)
+if scanner_titles != [(pattern, title) for pattern, title, _severity in REVIEWER_TAXONOMY]:
+    errors.append('packages/scanner/src/pattern-titles.mjs: titles or order differ from scripts/ci/lib/reviewer_taxonomy_contract.py')
+
 def base_id(s):
     s = s.split('-')[0]
     m = re.match(r'^(\d+)', s)
@@ -1180,8 +1189,15 @@ if not rules_path.is_file():
     errors.append(f"{rules_path}: expected file is missing")
 elif hashlib.sha256(rules_path.read_bytes()).hexdigest() != SAFE_FIX_RULES_SHA256:
     errors.append(f"{rules_path}: must stay byte-identical to the memo v5 failure-handling lines")
-if len(safe_fix.encode("utf-8")) > 5120:
-    errors.append("skills/e2e-debugger/SKILL.md: exceeds the 5120-byte budget")
+# 5,120 bytes of instructions, plus 64 for frontmatter metadata such as `mode`
+# and 128 for the ask-one-yes rule before the first repo-controlled run.
+if len(safe_fix.encode("utf-8")) > 5312:
+    errors.append("skills/e2e-debugger/SKILL.md: exceeds the 5312-byte budget")
+# The reviewer body is loaded on every review; keep it from growing. Move
+# new long-form guidance to references/ instead of raising this cap.
+reviewer_skill = read("skills/e2e-reviewer/SKILL.md")
+if len(reviewer_skill.encode("utf-8")) > 18944:
+    errors.append("skills/e2e-reviewer/SKILL.md: exceeds the 18944-byte budget; move detail to references/")
 for anchor in (
     "Classify inline",
     "ENV:",
@@ -1425,20 +1441,43 @@ def check_manual_clone_contract(path, text, errors):
 
 
 def check_codex_install_and_delegation_contract(path, text, errors):
-    # Quick start is memo -> skill installation -> static scan. Keep exactly
-    # one shared install command and the host-specific setup contract below.
-    shared_cli = "npx --yes skills@1.5.21 add voidmatcha/e2e-skills -g --all"
+    # Quick start is memo -> skill installation -> static scan. The install
+    # block holds exactly the Claude Code and Codex commands; `--all` creates a
+    # dot-directory per supported agent, so it is only mentioned with a warning.
+    shared_cli = (
+        "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.0 --skill '*' -g -a claude-code   # Claude Code\n"
+        "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.0 --skill '*' -g -a codex         # Codex"
+    )
     if text.count(shared_cli) != 1:
         errors.append(
             f"README i18n parity: {path} install must lead with exactly one "
-            "shared skills CLI command"
+            "Claude Code and Codex skills CLI block"
         )
+    if "-g --all" in "\n".join(re.findall(r"```bash\n(.*?)\n```", text, re.S)):
+        errors.append(f"README i18n parity: {path} must not put the --all install in a command block")
     blocks = re.findall(r"```bash\n(.*?)\n```", text, re.S)
     memo_command = re.compile(r"npx --yes --package=@voidmatcha/e2e-skills-scanner@[0-9]+\.[0-9]+\.[0-9]+ e2e-skills guidance --host codex --project \. --memo")
     scan_command = re.compile(r"npx --yes --package=@voidmatcha/e2e-skills-scanner@[0-9]+\.[0-9]+\.[0-9]+ e2e-skills scan tests/ --format text --fail-on p0 --allow-incomplete")
     if (len(blocks) < 3 or not memo_command.fullmatch(blocks[0])
             or blocks[1] != shared_cli or not scan_command.fullmatch(blocks[2])):
         errors.append(f"README i18n parity: {path} quick start must follow memo, install, scan order")
+    # The skills come from a release tag, not the moving default branch, so a
+    # fresh install matches the pinned scanner and `doctor` reports CURRENT.
+    # Every skills ref and scanner pin in the file must name the manifest version.
+    try:
+        import json
+        release = json.loads(pathlib.Path(".claude-plugin/plugin.json").read_text(encoding="utf-8"))["version"]
+    except (OSError, ValueError, KeyError) as exc:
+        errors.append(f"README i18n parity: cannot read the plugin version: {exc}")
+        release = None
+    if release:
+        refs = re.findall(r"skills@1\.5\.21 add voidmatcha/e2e-skills(#v[0-9][^ `]*)?", text)
+        pins = re.findall(r"@voidmatcha/e2e-skills-scanner@([0-9]+\.[0-9]+\.[0-9]+)", text)
+        if not refs or any(ref != f"#v{release}" for ref in refs) or any(pin != release for pin in pins):
+            errors.append(
+                f"README i18n parity: {path} skills install ref and scanner pins "
+                f"must all name release {release} (voidmatcha/e2e-skills#v{release})"
+            )
     if '(docs/test-authoring-memo.md#the-memo)' not in text:
         errors.append(f"README i18n parity: {path} missing manual memo copy link")
     guide = installation_guide(path, text, errors)

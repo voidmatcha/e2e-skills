@@ -7,14 +7,18 @@
 //   node scripts/rotten-green/flip.mjs --scan scan.json --cwd <playwright project dir> \
 //     [--steps steps.json] [--v8-coverage dir] [--config playwright.config.mjs] \
 //     [--project name] [--grep-invert regex] [--typescript path] \
-//     [--playwright node_modules/.bin/playwright] [--timeout 600] [--flip-timeout s] [--format json|text] [--output file]
+//     [--playwright node_modules/.bin/playwright] [--timeout 600] [--flip-timeout s] [--format json|text] [--output file] \
+//     [--evidence-dir <new directory outside the project>]
+// --evidence-dir retains raw reporter/V8 files, command receipts, stdout/stderr and the
+// selected source bytes for inspection, including failed runs. It must not already exist.
+// These files may contain test data; retention does not attest loaded dependencies.
 //
 // Tests are selected one by one (file:line); only tests that reach the candidate must be green,
 // so unrelated failures in the same spec (for example host-specific screenshot tests) do not
 // block the check. --grep-invert and --project are passed through to Playwright.
 //
 // --steps/--v8-coverage are the rotten-green evidence from an earlier green run. They choose
-// the tests to rerun and prove that a test reached the flagged code; without them the tool
+// the tests to rerun; current evidence must still establish reach. Without them the tool
 // falls back to the spec file (or the specs that import the helper).
 //
 // Per candidate the unmodified selection runs first and must be green. Then:
@@ -32,15 +36,15 @@
 //
 // Gate flip (#5a only): the assertion flip answers "is the gated assertion live on today's data?".
 // A gate that happens to be true today makes it live, yet a feature break that turns the gate
-// false still leaves the test green. So each #5a candidate also runs once with its guarding
-// condition forced to the branch that SKIPS the gated assertions (`false` when they sit in then /
+// false still leaves the test green. A supported #5a candidate with current reach evidence also
+// runs once with its condition forced to the branch that SKIPS the assertions (`false` in then /
 // whenTrue / right of &&, `true` when they sit in else / whenFalse / right of ||):
 //   gate-skippable   the reaching tests still pass with the check skipped (a latent false green)
 //   gate-skipped     the reaching tests skip themselves under the forced gate (a silent pass)
 //   gate-required    skipping the gate fails a reaching test (something unconditional depends on it)
-//   gate-error       timeout, load error or an unclean run (inconclusive)
-//   gate-unsupported side-effecting condition (anything but read-only probes), assertions on both
-//                    branches, or another gate shape
+//   gate-error       missing current reach evidence, timeout, load error or an unclean run
+//   gate-unsupported conditions outside supported source-screened probe shapes, assertions on
+//                    both branches, or another gate shape
 //   not-applicable   not a #5a candidate
 //
 // Timeouts: --timeout (default 600 s) bounds the original runs. Flipped and gate runs get
@@ -53,14 +57,18 @@
 // Known limits (documented, fail-closed or LOW):
 //   - an accept-either-branch gate (assertions on both branches, e.g. `if (a) expect(x) else
 //     expect(y)`) is gate-unsupported: no single forced value skips both, so it is conservative.
-//   - read-only probes are recognised by method NAME, whatever the receiver: a page-object method
-//     called `filter`/`count`/`isVisible` that acts is trusted; getters are invisible.
-//   - the per-file lock lives in os.tmpdir(): runs with different TMPDIR values do not see each
-//     other's file lock (the repository lock still applies inside one checkout).
-//   - a globalSetup that calls the helper is not a test result, so its V8 count is not detected as
-//     ambiguous and can credit the selected test with reach.
-//   - --recover does not clear a per-file lock left by a SIGKILLed run; a dead holder is broken
-//     automatically, and a reused pid makes the next run refuse (fails closed).
+//   - gate probes require a narrow source origin; custom fixtures/helpers are unsupported.
+//     External monkey patches and property getters are not proven free of effects.
+//   - locks identify canonical paths, not hard-link aliases or files shared across hosts.
+//     An interrupted lock mutation leaves a .guard directory and refuses further mutation;
+//     inspect that directory and its owner before removing it manually. Do not mix tool versions.
+//   - helper reach requires a current per-test step in the same enclosing function as well as
+//     positive V8 coverage. Helpers without such a step remain inconclusive, including calls
+//     seen only in globalSetup or module loading; V8 alone cannot identify the calling test.
+//   - a reused pid makes a stale lock refuse recovery (fails closed).
+//   - malformed recovery records and symbolic state/target/backup paths are refused with
+//     backups kept. A deleted file becomes a conflict; a missing parent directory needs manual
+//     recovery. These checks are not an isolation boundary against hostile concurrent path swaps.
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -68,7 +76,8 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 // `ts` is a live binding: match.mjs loads the parser on first SourceIndex.
-import { MODES, SourceIndex, ts, real, assertionSites, flaggedRegion, match, setTypeScriptPath, v8FunctionCount, enclosingFunction } from './match.mjs';
+import { MODES, SourceIndex, ts, real, assertionSites, flaggedRegion, match, setTypeScriptPath, v8FunctionCount, enclosingFunction, sourceBindingIssue, testSourceBindingIssue, testCallbackCall } from './match.mjs';
+import { gateProbes } from './gate-probes.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPORTER = path.join(HERE, 'playwright-reporter.mjs');
@@ -90,26 +99,32 @@ export const STATE_DIR = '.e2e-rotten-green-flip';
 export class FlipError extends Error {
   constructor(message, code) { super(message); this.code = code; }
 }
-let state = null; // { dir, lock }
+let state = null; // { dir, lock: { path, token } }
 let active = null; // journal entry of the file that is flipped right now
 
 // `expectHash` (optional): the target must still hash to this value immediately before the
 // rename, or the write is abandoned (a concurrent edit is never overwritten).
 function atomicWrite(target, bytes, mode = 0o644, expectHash = null) {
-  const tmp = path.join(path.dirname(target), `.${path.basename(target)}.rg-flip-${process.pid}.tmp`);
-  const fd = fs.openSync(tmp, 'w', mode);
-  try { fs.writeSync(fd, bytes); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-  fs.chmodSync(tmp, mode);
-  if (expectHash !== null) {
-    let current = null;
-    try { current = sha256(fs.readFileSync(target)); } catch { /* missing */ }
-    if (current !== expectHash) {
-      fs.rmSync(tmp, { force: true });
-      return false;
+  const tmp = path.join(path.dirname(target), `.${path.basename(target)}.rg-flip-${crypto.randomUUID()}.tmp`);
+  const fd = fs.openSync(tmp, 'wx', mode);
+  try {
+    try { fs.writeFileSync(fd, bytes); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    fs.chmodSync(tmp, mode);
+    if (expectHash !== null) {
+      let current = null;
+      try {
+        const stat = fs.lstatSync(target);
+        if (stat.isFile() && stat.nlink === 1 && real(path.dirname(target)) === path.dirname(target)) {
+          current = sha256(fs.readFileSync(target));
+        }
+      } catch { /* missing or replaced */ }
+      if (current !== expectHash) return false;
     }
+    fs.renameSync(tmp, target);
+    return true;
+  } finally {
+    fs.rmSync(tmp, { force: true });
   }
-  fs.renameSync(tmp, target);
-  return true;
 }
 
 // C5: one lock per repository, not per --cwd: the git top level (a .git directory or file) above
@@ -121,33 +136,113 @@ export function stateRoot(cwd) {
   }
 }
 
-// Break a stale lock: rename it away first, so of two concurrent breakers only one succeeds; the
-// other sees ENOENT and retries a normal acquisition (which then fails while the winner holds it).
-export function breakStaleLock(lock) {
-  const moved = `${lock}.stale.${process.pid}.${Date.now()}`;
-  try { fs.renameSync(lock, moved); } catch (error) { if (error.code !== 'ENOENT') throw error; return false; }
-  // Job8 C8: between our stale read and this rename another breaker may have re-created a LIVE
-  // lock. If what we moved belongs to a live process, put it back and give up.
-  const holder = readJson(moved);
-  if (holder?.pid && pidAlive(holder.pid)) {
-    try { fs.linkSync(moved, lock); } catch { /* a newer lock exists; leave it */ }
-    fs.rmSync(moved, { force: true });
-    return false;
+function statIfPresent(file) {
+  try { return fs.lstatSync(file); } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
   }
-  fs.rmSync(moved, { force: true });
-  return true;
 }
 
-// C5 (files): a second lock per flipped file, keyed by its realpath in the OS temp directory, so
-// runs whose --cwd resolve to different state roots (no git, nested repos, submodules) still
-// cannot flip the same spec concurrently.
+function stateDirectory(cwd) {
+  const dir = path.join(stateRoot(cwd), STATE_DIR);
+  const stat = statIfPresent(dir);
+  if (stat && (!stat.isDirectory() || stat.isSymbolicLink())) {
+    throw new FlipError(`${dir} is not a regular state directory (symbolic links are refused)`, 3);
+  }
+  if (!stat) fs.mkdirSync(dir, { mode: 0o700 });
+  return dir;
+}
+
+function validateStateDirectory(dir) {
+  if (!statIfPresent(dir)?.isDirectory() || real(dir) !== dir) {
+    throw new FlipError(`${dir} is not a canonical state directory; state kept`, 4);
+  }
+}
+
+function validateTarget(file, dir) {
+  const relative = typeof file === 'string' ? path.relative(path.dirname(dir), file) : '..';
+  if (typeof file !== 'string' || !path.isAbsolute(file) || path.resolve(file) !== file ||
+      !relative || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative) ||
+      relative.split(path.sep).some(part => [STATE_DIR, 'node_modules', '.git'].includes(part.toLowerCase()))) {
+    throw new FlipError('recovery target must be a canonical file inside the project, outside state, node_modules and .git', 4);
+  }
+  const parent = path.dirname(file), stat = statIfPresent(file);
+  if (!statIfPresent(parent)?.isDirectory() || real(parent) !== parent || (stat && !stat.isFile())) {
+    throw new FlipError(`${file} has a missing or symbolic parent, or is not a regular file; backup and journal kept`, 4);
+  }
+  // Rename-based mutation/restoration would detach this path from its aliases, while tests
+  // importing another hard link could still execute different bytes. Path locks cannot bind them.
+  if (stat && stat.nlink !== 1) {
+    throw new FlipError(`${file} has multiple hard links; target, backup and journal kept`, 4);
+  }
+}
+
+function validateJournal(entry, dir) {
+  validateStateDirectory(dir);
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry) ||
+      typeof entry.originalSha256 !== 'string' || typeof entry.flippedSha256 !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(entry.originalSha256 ?? '') || !/^[a-f0-9]{64}$/.test(entry.flippedSha256 ?? '') ||
+      !Number.isInteger(entry.mode) || entry.mode < 0 || entry.mode > 0o777) {
+    throw new FlipError('invalid recovery journal hashes or mode; backup and journal kept', 4);
+  }
+  validateTarget(entry.file, dir);
+  const expected = path.join(dir, `original-${entry.originalSha256}.bin`);
+  if (entry.backup !== expected || !statIfPresent(expected)?.isFile()) {
+    throw new FlipError('invalid recovery backup path or type; backup and journal kept', 4);
+  }
+}
+
+function readJournal(dir) {
+  validateStateDirectory(dir);
+  const file = path.join(dir, 'journal.json'), stat = statIfPresent(file);
+  if (!stat) return null;
+  if (!stat.isFile()) throw new FlipError('recovery journal is not a regular file; state kept', 4);
+  const entry = readJson(file);
+  validateJournal(entry, dir);
+  return entry;
+}
+
+// All lock mutations share an atomic directory guard. In particular, a stale breaker must not
+// rename a newly acquired LIVE lock out of the way even briefly: a third process could enter.
+// A killed guard owner leaves the guard in place. We cannot safely infer permission to break
+// another guard, so this rare interruption requires inspection instead of automatic recovery.
+function withLockGuard(lock, run) {
+  const guard = `${lock}.guard`;
+  try { fs.mkdirSync(guard, { mode: 0o700 }); } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    throw new FlipError(`lock mutation is busy or interrupted at ${guard}; inspect its owner before removing the guard`, 3);
+  }
+  const owner = path.join(guard, 'owner.json');
+  const token = crypto.randomUUID();
+  // If publishing the owner fails, leave the guard: there is no complete ownership record.
+  fs.writeFileSync(owner, JSON.stringify({ pid: process.pid, token }), { flag: 'wx', mode: 0o600 });
+  try { return run(); } finally {
+    if (readJson(owner)?.token === token) {
+      fs.unlinkSync(owner);
+      fs.rmdirSync(guard);
+    }
+  }
+}
+
+export function breakStaleLock(lock) {
+  return withLockGuard(lock, () => {
+    const holder = readJson(lock);
+    if (!holder || pidAlive(holder.pid)) return false;
+    fs.unlinkSync(lock);
+    return true;
+  });
+}
+
+// A canonical sibling path is shared across different state roots AND different TMPDIR values.
+// Rewriting already requires write access to this directory. Hidden lock files are not specs.
 function fileLockPath(file) {
-  return path.join(os.tmpdir(), `e2e-rotten-green-flip-${sha256(Buffer.from(real(file))).slice(0, 24)}.lock`);
+  const target = real(file);
+  return path.join(path.dirname(target), `.e2e-rotten-green-flip-${sha256(Buffer.from(target)).slice(0, 24)}.lock`);
 }
 function acquireFileLock(file) {
   const lock = fileLockPath(file);
   for (let attempt = 0; attempt < 2; attempt++) {
-    try { createLock(lock); return lock; } catch (error) {
+    try { return createLock(lock); } catch (error) {
       if (error.code !== 'EEXIST') throw error;
       const holder = readJson(lock);
       if (holder?.pid && !pidAlive(holder.pid) && breakStaleLock(lock)) continue;
@@ -157,26 +252,38 @@ function acquireFileLock(file) {
   throw new FlipError(`could not take the file lock for ${file}`, 3);
 }
 function releaseFileLock(lock) {
-  try { if (readJson(lock)?.pid === process.pid) fs.rmSync(lock, { force: true }); } catch { /* best effort */ }
+  try {
+    withLockGuard(lock.path, () => {
+      const holder = readJson(lock.path);
+      if (holder?.pid === process.pid && holder.token === lock.token) fs.unlinkSync(lock.path);
+    });
+  } catch { /* leave ownership intact when the guard is unavailable */ }
 }
 
 // C8: the lock appears atomically WITH its content: write a private temp file, then hard-link it
 // to `lock` (EEXIST when held), so no reader ever sees an empty lock.
 function createLock(lock) {
-  const tmp = `${lock}.${process.pid}.${Date.now()}.tmp`;
-  const fd = fs.openSync(tmp, 'wx', 0o644);
-  try { fs.writeSync(fd, JSON.stringify({ pid: process.pid, started: new Date().toISOString() })); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-  try { fs.linkSync(tmp, lock); } finally { fs.rmSync(tmp, { force: true }); }
-  // Job8 C8: verify the lock we now see is ours (a concurrent breaker could have moved it).
-  if (readJson(lock)?.pid !== process.pid) {
-    const error = new Error(`lock ${lock} is not ours after creation`);
-    error.code = 'EEXIST';
-    throw error;
-  }
+  return withLockGuard(lock, () => {
+    const token = crypto.randomUUID();
+    const tmp = `${lock}.${token}.tmp`;
+    const fd = fs.openSync(tmp, 'wx', 0o600);
+    try {
+      try { fs.writeSync(fd, JSON.stringify({ pid: process.pid, token, started: new Date().toISOString() })); fs.fsyncSync(fd); }
+      finally { fs.closeSync(fd); }
+      fs.linkSync(tmp, lock);
+    } finally { fs.rmSync(tmp, { force: true }); }
+    if (readJson(lock)?.token !== token) {
+      const error = new Error(`lock ${lock} is not ours after creation`);
+      error.code = 'EEXIST';
+      throw error;
+    }
+    return { path: lock, token };
+  });
 }
 
 const pidAlive = pid => {
-  try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; }
+  if (!Number.isSafeInteger(pid) || pid <= 0) return true; // unknown owner is not dead
+  try { process.kill(pid, 0); return true; } catch (error) { return error.code !== 'ESRCH'; }
 };
 
 function readJson(file) {
@@ -184,19 +291,19 @@ function readJson(file) {
 }
 
 export function acquireLock(cwd) {
-  const dir = path.join(stateRoot(cwd), STATE_DIR);
-  fs.mkdirSync(dir, { recursive: true });
+  const dir = stateDirectory(cwd);
   const lock = path.join(dir, 'lock');
+  let owned;
   try {
-    createLock(lock);
+    owned = createLock(lock);
   } catch (error) {
     if (error.code !== 'EEXIST') throw error;
     const holder = readJson(lock);
     const alive = holder?.pid && pidAlive(holder.pid);
     throw new FlipError(`another flip run holds ${lock} (pid ${holder?.pid ?? 'unknown'}${alive ? ', running' : ', not running: run flip.mjs --recover --cwd <project>'})`, 3);
   }
-  state = { dir, lock };
-  if (fs.existsSync(path.join(dir, 'journal.json'))) {
+  state = { dir, lock: owned };
+  if (statIfPresent(path.join(dir, 'journal.json'))) {
     releaseLock();
     throw new FlipError(`an interrupted flip left ${path.join(dir, 'journal.json')}; run flip.mjs --recover --cwd <project> first`, 3);
   }
@@ -204,13 +311,14 @@ export function acquireLock(cwd) {
 
 export function releaseLock() {
   if (!state) return;
-  try { if (readJson(state.lock)?.pid === process.pid) fs.rmSync(state.lock, { force: true }); } catch { /* best effort */ }
+  releaseFileLock(state.lock);
   state = null;
 }
 
 // Restore only what this tool wrote: the current bytes must equal the flipped bytes. Anything
 // else (a user or formatter edit during the run) is kept, and the original goes to conflict-*.
 function safeRestore(entry, dir) {
+  validateJournal(entry, dir);
   let current = null;
   try { current = fs.readFileSync(entry.file); } catch { /* deleted during the run */ }
   const currentHash = current ? sha256(current) : null;
@@ -241,22 +349,25 @@ function restoreActive() {
 }
 
 // --recover: restore a spec left flipped by a killed run. Refuses while the lock holder lives.
-export function recover(cwd) {
-  const dir = path.join(stateRoot(cwd), STATE_DIR);
+export function recover(cwd, beforeRestore = null) {
+  const dir = stateDirectory(cwd);
   const lock = path.join(dir, 'lock');
-  fs.mkdirSync(dir, { recursive: true });
+  let owned;
   try {
-    createLock(lock);
+    owned = createLock(lock);
   } catch (error) {
     if (error.code !== 'EEXIST') throw error;
     const holder = readJson(lock);
     if (!holder?.pid || pidAlive(holder.pid) || !breakStaleLock(lock)) {
       throw new FlipError(`flip run pid ${holder?.pid ?? 'unknown'} holds ${lock}; not recovering`, 3);
     }
-    createLock(lock); // EEXIST here means a concurrent recover won the break: refuse
+    owned = createLock(lock); // EEXIST here means a concurrent recover won the break: refuse
   }
+  let fileLock = null;
   try {
-    const journal = readJson(path.join(dir, 'journal.json'));
+    const journal = readJournal(dir);
+    if (journal) fileLock = acquireFileLock(journal.file);
+    if (beforeRestore) beforeRestore();
     const result = { journal: Boolean(journal), status: 'nothing-to-recover' };
     if (journal) {
       result.file = journal.file;
@@ -266,7 +377,8 @@ export function recover(cwd) {
     return result;
   } finally {
     // N1: the lock is released even when restore throws.
-    try { if (readJson(lock)?.pid === process.pid) fs.rmSync(lock, { force: true }); } catch { /* best effort */ }
+    if (fileLock) releaseFileLock(fileLock);
+    releaseFileLock(owned);
   }
 }
 
@@ -364,6 +476,9 @@ function shifted(offset, edits) {
 // Rewrite one test file for the duration of `run`, crash-safely: backup and journal first, then an
 // atomic write; restore only if the file still holds our bytes (see safeRestore).
 export function withRewrittenFile(file, newText, run, plannedHash = null) {
+  if (!state) throw new FlipError('take the project lock before rewriting a file', 3);
+  validateStateDirectory(state.dir);
+  validateTarget(file, state.dir);
   const fileLock = acquireFileLock(file);
   try {
     return rewriteLocked(file, newText, run, plannedHash);
@@ -401,17 +516,12 @@ function rewriteLocked(file, newText, run, plannedHash) {
 // The gate edit for a #5a region: force the guarding condition to its skip branch.
 // Calls a gate condition may contain: read-only probes and locator builders. Anything else (a
 // click, a navigation, an assignment) is a side effect that `if (false)` would silently drop.
-const READ_ONLY_CALLS = new Set(['isVisible', 'isHidden', 'isEnabled', 'isDisabled', 'isChecked', 'isEditable',
-  'count', 'textContent', 'innerText', 'innerHTML', 'inputValue', 'getAttribute', 'allTextContents', 'allInnerTexts',
-  'boundingBox', 'url', 'title', 'locator', 'getByRole', 'getByText', 'getByTestId', 'getByLabel', 'getByPlaceholder',
-  'getByAltText', 'getByTitle', 'first', 'last', 'nth', 'filter', 'and', 'or', 'includes', 'startsWith', 'endsWith',
-  'some', 'every', 'has', 'test', 'match', 'trim', 'toLowerCase', 'toUpperCase', 'at', 'Boolean', 'String', 'Number',
-  'isArray']);
 // `extraReadOnly` maps further read-only call names to the largest argument count that is still a
-// read, or to { max, receiver(rootName) } to also restrict the receiver
+// read, or to { max, receiver(origin), arguments(args) } to restrict the receiver and overload
 // (jQuery's `text()` reads, `text(value)` writes; an object argument is always a write);
-// cypress-flip.mjs passes Cypress/jQuery probes. It never widens READ_ONLY_CALLS itself.
+// cypress-flip.mjs passes Cypress/jQuery probes with source-proven receiver origins.
 export function conditionSideEffect(source, condition, extraReadOnly = null) {
+  const probes = gateProbes(source);
   // Built per call: `ts` is loaded lazily, after module evaluation.
   const MUTATING_TOKENS = new Set([ts.SyntaxKind.EqualsToken, ts.SyntaxKind.PlusEqualsToken, ts.SyntaxKind.MinusEqualsToken,
     ts.SyntaxKind.AsteriskEqualsToken, ts.SyntaxKind.SlashEqualsToken, ts.SyntaxKind.BarBarEqualsToken,
@@ -429,39 +539,40 @@ export function conditionSideEffect(source, condition, extraReadOnly = null) {
       const callee = node.expression;
       const name = ts.isPropertyAccessExpression(callee) ? callee.name.text : ts.isIdentifier(callee) ? callee.text : null;
       const handler = node.arguments[0];
+      const owner = ts.isPropertyAccessExpression(callee) ? probes.kind(callee.expression) : null;
       const literalFallback = name === 'catch' && node.arguments.length === 1 && handler && ts.isArrowFunction(handler) &&
-        !ts.isBlock(handler.body) && (ts.isLiteralExpression(handler.body) ||
+        owner === 'promise' && !ts.isBlock(handler.body) && (ts.isLiteralExpression(handler.body) ||
           ['false', 'true', 'null', 'undefined'].includes(handler.body.getText(source.ast)));
       if (literalFallback) {
         const falsy = ['false', 'null', 'undefined', '0', "''", '""'].includes(handler.body.getText(source.ast));
         if (falsy) underFalsyCatch++;
         ts.forEachChild(callee, visit); // `.catch(() => false)` on a probe: check the probe only
         if (falsy) underFalsyCatch--;
+        for (const parameter of handler.parameters) visit(parameter);
         return;
       }
       // `.then(v => v > 0)` / `.then(() => true)`: a pure expression-bodied mapper is not an effect.
-      const pureMapper = name === 'then' && node.arguments.length === 1 && ts.isArrowFunction(handler) && !ts.isBlock(handler.body);
+      const pureMapper = name === 'then' && owner === 'promise' && node.arguments.length === 1 && ts.isArrowFunction(handler) && !ts.isBlock(handler.body);
       if (pureMapper) {
         ts.forEachChild(callee, visit);
         for (const parameter of handler.parameters) visit(parameter); // Job8 L2: defaults can act
         visit(handler.body);
         return;
       }
-      if (name === 'waitFor' && underFalsyCatch > 0) {
+      if (name === 'waitFor' && owner === 'locator' && underFalsyCatch > 0) {
         ts.forEachChild(callee, visit);
+        for (const argument of node.arguments) visit(argument);
         return;
       }
-      // An extra name counts only on a receiver its `receiver` test accepts (by the root identifier
-      // of the receiver chain): `$body.find(s)` reads, `cy.get(a).find(s)` queues a command.
+      // A query callback's jQuery subject is distinct from a queued Cypress chain.
       const entry = name ? extraReadOnly?.get(name) : undefined;
       const limit = typeof entry === 'number' ? { max: entry } : entry;
-      let root = ts.isPropertyAccessExpression(callee) ? callee.expression : null;
-      while (root && (ts.isCallExpression(root) || ts.isPropertyAccessExpression(root) || ts.isElementAccessExpression(root) ||
-        ts.isNonNullExpression(root) || ts.isParenthesizedExpression(root))) root = root.expression;
       const extra = Boolean(limit) && node.arguments.length <= limit.max &&
         !node.arguments.some(argument => ts.isObjectLiteralExpression(argument)) &&
-        (!limit.receiver || (root !== null && ts.isIdentifier(root) && limit.receiver(root.text)));
-      if (!name || !(READ_ONLY_CALLS.has(name) || extra)) {
+        (!limit.arguments || limit.arguments(node.arguments)) &&
+        (!limit.receiver || limit.receiver(owner));
+      const playwright = ['page', 'locator'].includes(owner) && probes.kind(node) && name !== 'waitFor';
+      if (!name || !(playwright || probes.builtin(node) || extra)) {
         found = `calls ${name ?? 'a function'}()`;
         return;
       }
@@ -499,36 +610,65 @@ export function planGateFlip(source, region, sites = null, extraReadOnly = null)
   if (inTrue.length && inFalse.length) return { unsupported: 'assertions on both branches: no single value skips them all', condition: text };
   if (list.length && !inTrue.length && !inFalse.length) return { unsupported: 'the assertions are not inside a branch of the gate', condition: text };
   const effect = conditionSideEffect(source, condition, extraReadOnly);
-  if (effect) return { unsupported: `side-effecting condition (${effect}); forcing it would drop the effect`, condition: text };
+  if (effect) return { unsupported: `condition is not proven safe to skip (${effect})`, condition: text };
   const value = inFalse.length ? 'true' : 'false';
   return { start, end, text: value, condition: text, forced: value };
 }
 
-function runSelection({ cwd, playwright, config, selection, timeout, env, grepInvert = null, project = null, noDeps = false }) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rg-flip-'));
+function runSelection({ cwd, playwright, config, selection, timeout, env, grepInvert = null, project = null, noDeps = false, sourceFile = null, evidenceDir = null, phase = 'original' }) {
+  const sourceBytes = sourceFile ? fs.readFileSync(sourceFile) : null;
+  const expectedHash = sourceBytes ? sha256(sourceBytes) : null;
+  const dir = fs.mkdtempSync(path.join(evidenceDir ?? os.tmpdir(), 'rg-flip-'));
   const out = path.join(dir, 'steps.json');
   const args = ['test', ...selection, '--workers=1', '--retries=0', '--update-snapshots=none',
     `--reporter=${REPORTER}`, ...(config ? ['--config', config] : []),
     ...(grepInvert ? ['--grep-invert', grepInvert] : []), ...(project ? ['--project', project] : []), ...(noDeps ? ['--no-deps'] : [])];
   const started = Date.now();
+  const receipt = { phase, cwd, command: [playwright, ...args], sourceFile, sourceSha256: expectedHash,
+    v8Directory: env.NODE_V8_COVERAGE ?? null, startedAt: new Date(started).toISOString(), completed: false };
+  if (evidenceDir) {
+    if (sourceBytes) fs.writeFileSync(path.join(dir, 'source.bin'), sourceBytes);
+    fs.writeFileSync(path.join(dir, 'receipt.json'), JSON.stringify(receipt, null, 1) + '\n');
+  }
   const run = spawnSync(playwright, args, { cwd, timeout: timeout * 1000, encoding: 'utf8',
-    env: { ...env, E2E_ROTTEN_GREEN_OUTPUT: out } });
+    env: { ...env, E2E_ROTTEN_GREEN_OUTPUT: out, E2E_ROTTEN_GREEN_SOURCE_FILE: sourceFile ?? '', E2E_ROTTEN_GREEN_SOURCE_ROOT: cwd } });
   const seconds = (Date.now() - started) / 1000;
   let steps = null;
   try { steps = JSON.parse(fs.readFileSync(out, 'utf8')); } catch { /* load error or timeout */ }
-  fs.rmSync(dir, { recursive: true, force: true });
+  let exitedBeforeReporter = null;
+  if (!steps) {
+    try {
+      const lines = fs.readFileSync(`${out}.partial.jsonl`, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
+      if (lines[0]?.begin) exitedBeforeReporter = { recordedTests: lines.filter(line => line.test).length };
+    } catch { /* the reporter never started */ }
+  }
+  if (evidenceDir) {
+    fs.writeFileSync(path.join(dir, 'stdout.txt'), run.stdout ?? '');
+    fs.writeFileSync(path.join(dir, 'stderr.txt'), run.stderr ?? '');
+    const hashes = Object.fromEntries(fs.readdirSync(dir).filter(name => name !== 'receipt.json')
+      .map(name => [name, sha256(fs.readFileSync(path.join(dir, name)))]));
+    const v8Hashes = receipt.v8Directory?.startsWith(evidenceDir + path.sep)
+      ? Object.fromEntries(fs.readdirSync(receipt.v8Directory).filter(name => fs.lstatSync(path.join(receipt.v8Directory, name)).isFile())
+        .map(name => [name, sha256(fs.readFileSync(path.join(receipt.v8Directory, name)))])) : null;
+    fs.writeFileSync(path.join(dir, 'receipt.json'), JSON.stringify({ ...receipt, completed: true,
+      exit: run.status, signal: run.signal, error: run.error?.code ?? null, seconds, hashes, v8Hashes }, null, 1) + '\n');
+  } else fs.rmSync(dir, { recursive: true, force: true });
   const tests = (steps?.tests ?? []).map(t => ({ ...t, file: real(t.file), steps: t.steps.map(s => ({ ...s, file: real(s.file) })) }));
-  const green = tests.length > 0 && tests.every(t => t.status === 'passed' && t.expectedStatus === 'passed');
+  const bindingIssues = sourceFile ? tests.map(test => testSourceBindingIssue(test, sourceFile, expectedHash)).filter(Boolean) : [];
+  const green = bindingIssues.length === 0 && tests.length > 0 && tests.every(t => t.status === 'passed' && t.expectedStatus === 'passed');
   const timedOut = run.error?.code === 'ETIMEDOUT';
   // A run is clean when its exit status is explained by its own test results: a non-zero exit, a
   // failed/interrupted run status or global (setup/teardown/worker) errors with no failing test
   // mean the evidence of this run cannot be trusted.
   const testFailed = tests.some(t => !['passed', 'skipped'].includes(t.status));
-  const clean = !timedOut && steps !== null && (steps.globalErrors ?? 0) === 0 && steps.runStatus !== 'interrupted' &&
+  const clean = bindingIssues.length === 0 && !timedOut && steps !== null && (steps.globalErrors ?? 0) === 0 && steps.runStatus !== 'interrupted' &&
     steps.runStatus !== 'timedout' && ((run.status === 0 && steps.runStatus === 'passed') || testFailed);
-  return { exit: run.status, timedOut, seconds, tests, green, clean, runStatus: steps?.runStatus ?? null,
+  return { exit: run.status, timedOut, seconds, tests, green, clean, bindingIssue: bindingIssues[0] ?? null, exitedBeforeReporter, runStatus: steps?.runStatus ?? null,
     globalErrors: steps?.globalErrors ?? null, stderr: (run.stderr || run.stdout || '').trim().split('\n').slice(-3).join('\n') };
 }
+
+const earlyExit = (run, label) => `the ${label} run exited before the reporter finished (globalTeardown process.exit?): ` +
+  `${run.exitedBeforeReporter.recordedTests} test result(s) recorded; inconclusive`;
 
 // Playwright treats a CLI file filter as a regular expression (`file:line` with the line split
 // off first). Escape the path so `[id].spec.ts` or `(group)/` match literally, and anchor it at a
@@ -609,9 +749,12 @@ export function resolveReportedTarget(target, listed) {
 }
 
 export function matchesTarget(target, test) {
+  const reported = test.title.split(' > ');
+  const fileIndex = reported.findIndex(part => part === path.basename(target.file) || part.endsWith(`/${path.basename(target.file)}`));
+  const titlePath = fileIndex < 0 ? test.title : reported.slice(fileIndex + 1).join(' > ');
   return target.file === test.file && (target.line === null || target.line === test.line) &&
     (!target.title || test.title === target.title) &&
-    (!target.titlePath || test.title === target.titlePath.join(' > ') || test.title.endsWith(` > ${target.titlePath.join(' > ')}`));
+    (!target.titlePath || titlePath === target.titlePath.join(' > '));
 }
 
 // ------------------------------------------------------------- static reach for helpers
@@ -736,16 +879,23 @@ export function judgeTest({ flippedStatus, failedAtSite, passedAtSite, swallowed
 // ------------------------------------------------------------- main check
 export function flip(options) {
   const cwd = real(options.cwd);
+  let evidenceDir = null;
+  if (options.evidenceDir) {
+    const requested = path.resolve(options.evidenceDir);
+    evidenceDir = path.join(fs.realpathSync(path.dirname(requested)), path.basename(requested));
+    if (evidenceDir === cwd || evidenceDir.startsWith(cwd + path.sep)) throw new FlipError('evidence directory must be outside the test project', 2);
+    fs.mkdirSync(evidenceDir, { mode: 0o700 }); // exclusive: never reuse or overwrite an earlier attempt
+  }
   acquireLock(cwd);
   try {
-    return flipLocked({ ...options, cwd });
+    return flipLocked({ ...options, cwd, evidenceDir });
   } finally {
     try { restoreActive(); } finally { releaseLock(); }
   }
 }
 
 function flipLocked({ scan, steps = null, v8Directory = null, cwd, playwright, config = null, timeout = 600, flipTimeout = null,
-  env = process.env, grepInvert = null, project = null }) {
+  env = process.env, grepInvert = null, project = null, evidenceDir = null }) {
   const evidence = steps ? match({ scan, steps, v8Directory }) : null;
   const findings = (scan.findings ?? []).filter(f => f.severity === 'P0' && Object.hasOwn(MODES, f.patternId));
   const scanFiles = [...new Set((scan.findings ?? []).map(f => real(f.file)))];
@@ -769,10 +919,21 @@ function flipLocked({ scan, steps = null, v8Directory = null, cwd, playwright, c
       return done('flip-excluded', 'file is outside the test project; product code is never modified');
     }
     const source = new SourceIndex(file);
+    const bindingIssue = sourceBindingIssue(source, scan, finding);
+    if (bindingIssue) return done('flip-error', `${bindingIssue} (nothing was flipped)`);
     const plannedHash = sha256(source.bytes); // exactly the bytes that were parsed and planned on
     const region = flaggedRegion(source, finding, MODES[finding.patternId]);
     const enclosingFn = enclosingFunction(region.node);
     const fnRange = enclosingFn ? { start: enclosingFn.getStart(source.ast), end: enclosingFn.getEnd() } : { start: 0, end: source.text.length };
+    const stepInFunction = step => {
+      if (!enclosingFn || step.file !== file) return false;
+      const offset = source.offset(step.line, step.column);
+      if (offset < fnRange.start || offset >= fnRange.end) return false;
+      const located = source.smallestContaining(offset, offset + 1);
+      // A nested closure can run after its outer helper has returned. Its step is not evidence
+      // that this test entered the helper itself, even though the source ranges overlap.
+      return Boolean(located) && enclosingFunction(located) === enclosingFn;
+    };
     const plan = planFlip(source, assertionSites(source, region));
     if (!plan.flipped.length) {
       return done('flip-excluded', plan.excluded.length ? plan.excluded.map(e => e.reason).join('; ') : 'no assertion site in the flagged region',
@@ -790,7 +951,7 @@ function flipLocked({ scan, steps = null, v8Directory = null, cwd, playwright, c
     // A target matches a test by file and reported line, and by title path when it has one (a
     // wrapper can report several tests at the same line).
     const intended = test => targets.some(t => matchesTarget(t, test));
-    const common = { cwd, playwright, config, selection, timeout, env, grepInvert, project };
+    const common = { cwd, playwright, config, selection, timeout, env, grepInvert, project, sourceFile: file, evidenceDir };
     let original;
     const reachKey = t => `${t.project ?? ''}|${real(t.file)}:${t.line}`;
     const v8Reached = new Set();
@@ -799,45 +960,48 @@ function flipLocked({ scan, steps = null, v8Directory = null, cwd, playwright, c
       // Prove reach per test: run each candidate alone with V8 coverage and keep the tests in
       // which the helper's enclosing function actually ran. These runs are also the originals.
       const singles = [];
+      const unproven = [];
       // V8 counts are per run, so a run may hold only ONE test result to attribute reach. A test
       // that runs in several projects is re-run once per project.
       const prove = (target, projectName) => {
         const proveOnce = noDeps => {
-          const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rg-flip-v8-'));
+          const dir = fs.mkdtempSync(path.join(evidenceDir ?? os.tmpdir(), 'rg-flip-v8-'));
           try {
             const run = runSelection({ ...common, project: projectName ?? project, selection: [fileSelector(cwd, target.file, target.line)],
               env: { ...env, NODE_V8_COVERAGE: dir }, noDeps });
             runs++; seconds += run.seconds;
             const own = run.tests.filter(test => matchesTarget(target, test));
             const others = run.tests.filter(test => !own.includes(test));
-            return { run, own, others, count: v8FunctionCount(dir, file, region.start) ?? 0 };
+            return { run, own, others, count: v8FunctionCount(dir, file, region.start) };
           } finally {
-            fs.rmSync(dir, { recursive: true, force: true });
+            if (!evidenceDir) fs.rmSync(dir, { recursive: true, force: true });
           }
         };
         // N6: V8 counts the whole run. If anything else ran (setup-project dependencies), attribute
         // reach from a second, attribution-only run with --no-deps; the first run stays the
         // original for the green check.
         const first = proveOnce(false);
-        let entered = !first.others.length && first.count > 0;
-        let ambiguous = first.others.length > 0;
-        if (ambiguous) {
-          const alone = proveOnce(true);
-          ambiguous = alone.others.length > 0;
-          entered = !ambiguous && alone.count > 0;
-        }
-        return { single: first.run, own: first.own, ambiguous, entered };
+        const attribution = first.others.length ? proveOnce(true) : first;
+        const located = attribution.own.length === 1 && attribution.own[0].steps.some(stepInFunction);
+        const ambiguous = !attribution.run.clean || attribution.run.exit !== 0 || attribution.run.timedOut ||
+          attribution.count === null || attribution.others.length > 0 ||
+          (attribution.count !== 0 && !located) || (attribution.count === 0 && located);
+        const entered = !ambiguous && attribution.count > 0 && located;
+        return { single: first.run, own: first.own, ambiguous, entered,
+          count: attribution.count, located };
       };
       for (const target of targets) {
         const first = prove(target, null);
         if (first.own.length <= 1) {
           singles.push(first.single);
+          if (first.ambiguous) unproven.push({ target, count: first.count, located: first.located });
           if (first.entered) for (const test of first.own) v8Reached.add(reachKey(test));
           continue;
         }
         for (const projectName of [...new Set(first.own.map(test => test.project))]) {
           const perProject = prove(target, projectName);
           singles.push(perProject.single);
+          if (perProject.ambiguous) unproven.push({ target, project: projectName, count: perProject.count, located: perProject.located });
           if (perProject.entered && perProject.own.length === 1) v8Reached.add(reachKey(perProject.own[0]));
         }
       }
@@ -848,7 +1012,19 @@ function flipLocked({ scan, steps = null, v8Directory = null, cwd, playwright, c
       original = { exit: singles.every(r => r.exit === 0) ? 0 : 1, timedOut: singles.some(r => r.timedOut),
         seconds: singles.reduce((a, r) => a + r.seconds, 0), tests: singles.flatMap(r => r.tests),
         clean: singles.every(r => r.clean), runStatus: singles.every(r => r.runStatus === 'passed') ? 'passed' : 'failed',
-        globalErrors: singles.reduce((a, r) => a + (r.globalErrors ?? 0), 0), stderr: singles.map(r => r.stderr).filter(Boolean).join('\n') };
+        globalErrors: singles.reduce((a, r) => a + (r.globalErrors ?? 0), 0), stderr: singles.map(r => r.stderr).filter(Boolean).join('\n'),
+        exitedBeforeReporter: singles.find(r => r.exitedBeforeReporter)?.exitedBeforeReporter ?? null };
+      // Check original subprocess integrity before zero coverage can remove every target.
+      if (singles.some(run => !run.clean || run.exit !== 0)) {
+        const row = done('flip-error', 'an original helper proving run failed or was unclean; reach is inconclusive',
+          { selectionSource, candidateTests, originalRuns: singles.length });
+        cache.set(key, row); return row;
+      }
+      if (unproven.length) {
+        const row = done('flip-error', 'helper reach is unproven: lifecycle/run-level V8 coverage is not per-test attribution',
+          { selectionSource, candidateTests, originalRuns: singles.length, unprovenReach: unproven });
+        cache.set(key, row); return row;
+      }
       targets = targets.filter(t => [...v8Reached].some(k => k.endsWith(`|${t.file}:${t.line}`)));
       if (!targets.length) {
         const row = done('not-reached', `none of the ${candidateTests} statically reaching test(s) entered the helper (V8)`,
@@ -866,6 +1042,21 @@ function flipLocked({ scan, steps = null, v8Directory = null, cwd, playwright, c
     const enclosing = enclosingTestCall(region.node);
     const enclosingTarget = selectionSource === 'enclosing test' ? targets[0] : null;
     const enclosingKey = enclosing ? `${file}:${enclosingTarget?.line ?? source.position(enclosing.getStart(source.ast)).line}` : null;
+    // A literal full title path pins the reported test. A dynamic title always needs a fresh
+    // step inside the callback, even when another test alone occupies its source line.
+    const officialCall = testCallbackCall(source, enclosingFn);
+    const officialLocation = officialCall ? source.position(officialCall.getStart(source.ast)) : null;
+    const officialTitles = officialCall ? staticTitlePath(officialCall) : null;
+    // A name such as test/it selects candidates but cannot prove that a wrapper invoked its callback.
+    // Re-prove the official binding even when a cached matcher supplied the selection.
+    const reportedOfficial = officialLocation && targets.find(target => target.file === file &&
+      (target.sourceLine ?? target.line) === officialLocation.line);
+    const callbackTarget = officialLocation ? { file, line: reportedOfficial?.line ?? officialLocation.line,
+      titlePath: officialTitles } : null;
+    const callbackReachedFor = test => Boolean(callbackTarget?.titlePath) &&
+      test.column === officialLocation.column && matchesTarget(callbackTarget, test);
+    const gateProofIds = new Set(original.tests.filter(test => intended(test) &&
+      (callbackReachedFor(test) || test.steps.some(stepInFunction) || v8Reached.has(reachKey(test)))).map(test => test.id));
     const touches = test => reachingKeys.has(reachKey(test)) || `${test.file}:${test.line}` === enclosingKey ||
       v8Reached.has(reachKey(test)) || test.steps.some(s => s.file === file);
     let relevant = original.tests.filter(test => intended(test) && touches(test));
@@ -884,6 +1075,12 @@ function flipLocked({ scan, steps = null, v8Directory = null, cwd, playwright, c
     // timeout), so their bound is derived from the measured original run.
     const derivedTimeout = flipTimeout ?? Math.max(120, Math.ceil(3 * original.seconds + 60));
     meta.flipTimeoutSeconds = derivedTimeout;
+    if (original.bindingIssue) {
+      const why = sha256(fs.readFileSync(file)) !== plannedHash
+        ? 'the file changed during the original run; the planned flip no longer applies (nothing was flipped)' : original.bindingIssue;
+      const row = done('flip-error', why, meta);
+      cache.set(key, row); return row;
+    }
     if (original.tests.length && !original.tests.some(intended)) {
       const row = done('not-reached', `the selected test(s) did not run (${selection.join(', ')})`, meta);
       cache.set(key, row); return row;
@@ -893,7 +1090,8 @@ function flipLocked({ scan, steps = null, v8Directory = null, cwd, playwright, c
       cache.set(key, row); return row;
     }
     if (!meta.originalRun.green) {
-      const why = !original.tests.length ? `original run loaded no test: ${original.stderr}`
+      const why = original.exitedBeforeReporter ? earlyExit(original, 'original')
+        : !original.tests.length ? `original run loaded no test: ${original.stderr}`
         : !original.clean ? `original run is not clean (exit ${original.exit}, ${original.runStatus}, global errors ${original.globalErrors})`
         : 'original run of the reaching test(s) is not green';
       const row = done('flip-error', why, meta);
@@ -907,7 +1105,7 @@ function flipLocked({ scan, steps = null, v8Directory = null, cwd, playwright, c
       const row = done('flip-error', 'the file changed during the original run; the planned flip no longer applies (nothing was flipped)', meta);
       cache.set(key, row); return row;
     }
-    const flipped = withRewrittenFile(file, applyEdits(text, plan.edits), () => runSelection({ ...common, timeout: derivedTimeout }), plannedHash);
+    const flipped = withRewrittenFile(file, applyEdits(text, plan.edits), () => runSelection({ ...common, timeout: derivedTimeout, phase: 'assertion-flip' }), plannedHash);
     runs++; seconds += flipped.seconds;
     meta.flippedRun = { green: flipped.green, clean: flipped.clean, exit: flipped.exit, runStatus: flipped.runStatus,
       seconds: flipped.seconds, timedOut: flipped.timedOut };
@@ -919,16 +1117,21 @@ function flipLocked({ scan, steps = null, v8Directory = null, cwd, playwright, c
       meta.gateFlip = { verdict: 'not-applicable', reason: gate.notApplicable };
     } else if (gate.unsupported) {
       meta.gateFlip = { verdict: 'gate-unsupported', reason: gate.unsupported, ...(gate.condition ? { condition: gate.condition } : {}) };
+    } else if (!gateProofIds.size) {
+      meta.gateFlip = { verdict: 'gate-error', reason: 'no selected test has current evidence of reaching the gated function; the gate was not changed' };
     } else {
-      const gated = withRewrittenFile(file, applyEdits(text, [gate]), () => runSelection({ ...common, timeout: derivedTimeout }), plannedHash);
+      const gated = withRewrittenFile(file, applyEdits(text, [gate]), () => runSelection({ ...common, timeout: derivedTimeout, phase: 'gate-flip' }), plannedHash);
       runs++; seconds += gated.seconds;
-      const reachingGate = gated.tests.filter(intended);
+      const reachingGate = gated.tests.filter(test => intended(test) && gateProofIds.has(test.id));
       // A skipped test is not a failure (e.g. `else { test.skip() }`): it is reported as skipped.
       const failing = reachingGate.filter(t => !['passed', 'skipped'].includes(t.status));
       const skipped = reachingGate.filter(t => t.status === 'skipped');
       meta.gateFlip = { condition: gate.condition, forced: gate.forced, seconds: gated.seconds,
         ...(gated.timedOut ? { verdict: 'gate-error', reason: `timeout: the gate run exceeded ${derivedTimeout}s; raise --flip-timeout` }
+          : gated.bindingIssue ? { verdict: 'gate-error', reason: gated.bindingIssue }
+          : gated.exitedBeforeReporter ? { verdict: 'gate-error', reason: earlyExit(gated, 'gate') }
           : !reachingGate.length ? { verdict: 'gate-error', reason: `the gate run loaded none of the selected tests: ${gated.stderr}` }
+          : [...gateProofIds].some(id => !reachingGate.some(test => test.id === id)) ? { verdict: 'gate-error', reason: 'the gate run omitted a test with proven original reach' }
           : failing.length ? { verdict: 'gate-required', reason: 'skipping the gate fails a reaching test',
             tests: failing.map(t => `${t.title} (${t.status})`) }
           : !gated.clean ? { verdict: 'gate-error', reason: 'the gate run exited non-zero or reported a global error while its tests passed' }
@@ -953,15 +1156,6 @@ function flipLocked({ scan, steps = null, v8Directory = null, cwd, playwright, c
     const originalSites = new Set(plan.flipped.map(site => site.offset));
     const flippedSites = new Set(plan.flipped.map(site => shifted(site.offset, plan.edits)));
     const siteSteps = (test, sites, toOffset) => (test?.steps ?? []).filter(s => s.file === file && s.category === 'expect' && !s.insideRetry && sites.has(toOffset(s.line, s.column)));
-    // The enclosing-test callback proves reach only for an unambiguous match: a target that was not
-    // remapped and whose reported line holds exactly one result, unless the title path pins the test.
-    // Otherwise (a remap, or a wrapper reporting several tests at one line) the test must show a
-    // step inside the enclosing function (job11 M1).
-    const callbackTarget = ['spec file', 'enclosing test'].includes(selectionSource) && isTestCallback(source, region.node) ? targets[0] : null;
-    const sharedLine = test => original.tests.filter(other => other.file === test.file && other.line === test.line &&
-      other.project === test.project).length > 1;
-    const callbackReachedFor = test => Boolean(callbackTarget) && matchesTarget(callbackTarget, test) &&
-      (callbackTarget.titlePath ? true : !callbackTarget.sourceLine && !sharedLine(test));
     // Judge reaching tests, plus any test whose outcome changed or that hit a flipped site;
     // a test that failed the same way before the flip and never touches the code is ignored.
     const judged = flipped.tests.filter(test => {
@@ -969,21 +1163,21 @@ function flipLocked({ scan, steps = null, v8Directory = null, cwd, playwright, c
       return intended(test) && (relevantIds.has(test.id) || !before || before.status !== test.status || siteSteps(test, flippedSites, flippedOffset).length);
     });
     const perTest = judged.map(test => {
-      const before = siteSteps(original.tests.find(t => t.id === test.id), originalSites, originalOffset);
+      const fresh = original.tests.find(t => t.id === test.id);
+      const before = siteSteps(fresh, originalSites, originalOffset);
       const after = siteSteps(test, flippedSites, flippedOffset);
       // Swallowed read whose fallback satisfies the reader: the assertion only checked the fallback.
-      const readSwallowed = region.fallbackRead?.fallbackSatisfiesAssertion && (rg?.classification === 'executed-failed-in-passing-run' ||
-        (original.tests.find(t => t.id === test.id)?.steps ?? []).some(s2 => s2.file === file && s2.category === 'pw:api' && s2.error &&
-          (o => o >= region.start && o < region.end)(originalOffset(s2.line, s2.column))));
+      // Cached aggregate classifications can belong to another test or an earlier run.
+      // A retry attempt that failed before succeeding is not a swallowed failure either.
+      const readSwallowed = region.fallbackRead?.fallbackSatisfiesAssertion &&
+        (fresh?.steps ?? []).some(s2 => s2.file === file && s2.category === 'pw:api' && s2.error && !s2.insideRetry &&
+          (o => o >= region.start && o < region.end)(originalOffset(s2.line, s2.column)));
       // Reach is per test: rotten-green reachingTests, the enclosing test callback, a per-test V8
       // proof, or a site step in this test's original run. Run-level evidence never counts here.
-      const fresh = original.tests.find(t => t.id === test.id);
       // P1: rotten-green reach must be re-proven in THIS run by a step inside the candidate's
       // enclosing function, not merely somewhere in the same (page-object) file.
-      const freshInFunction = (fresh?.steps ?? []).some(s2 => s2.file === file &&
-        (o => o >= fnRange.start && o < fnRange.end)(originalOffset(s2.line, s2.column)));
-      const reached = (reachingKeys.has(reachKey(test)) && freshInFunction) || callbackReachedFor(test) ||
-        (Boolean(callbackTarget) && matchesTarget(callbackTarget, test) && freshInFunction) ||
+      const freshInFunction = (fresh?.steps ?? []).some(stepInFunction);
+      const reached = freshInFunction || callbackReachedFor(test) ||
         v8Reached.has(reachKey(test)) || before.length > 0;
       const [verdict, why] = judgeTest({
         flippedStatus: test.status,
@@ -999,7 +1193,9 @@ function flipLocked({ scan, steps = null, v8Directory = null, cwd, playwright, c
     meta.perTest = perTest;
     let row;
     const first = verdict => perTest.find(entry => entry.verdict === verdict);
-    if (!flipped.tests.length) row = done('flip-error', `flipped run loaded no test (syntax or load error): ${flipped.stderr}`, meta);
+    if (flipped.bindingIssue) row = done('flip-error', flipped.bindingIssue, meta);
+    else if (flipped.exitedBeforeReporter) row = done('flip-error', earlyExit(flipped, 'flipped'), meta);
+    else if (!flipped.tests.length) row = done('flip-error', `flipped run loaded no test (syntax or load error): ${flipped.stderr}`, meta);
     else if (!judged.length) row = done('not-reached', `the selected test(s) did not run in the flipped run (${selection.join(', ')})`, meta);
     else if (first('not-live')) row = done('flipped-still-passes', `${first('not-live').test}: ${first('not-live').why}`,
       { ...meta, stillPassingTests: perTest.filter(entry => entry.verdict === 'not-live').map(entry => entry.test),
@@ -1013,20 +1209,8 @@ function flipLocked({ scan, steps = null, v8Directory = null, cwd, playwright, c
   });
   const counts = {};
   for (const row of rows) counts[row.flip] = (counts[row.flip] ?? 0) + 1;
-  return { schema: SCHEMA, scope: 'Playwright only (for Cypress, use cypress-flip.mjs); one run per candidate; evidence, not a proof about other data', cost: { runs, seconds: Math.round(seconds * 10) / 10 }, counts, candidates: rows };
-}
-
-function isTestCallback(source, node) {
-  for (let current = node.parent; current; current = current.parent) {
-    if (ts.isArrowFunction(current) || ts.isFunctionExpression(current) || ts.isFunctionDeclaration(current) || ts.isMethodDeclaration(current)) {
-      const call = current.parent;
-      if (!call || !ts.isCallExpression(call)) return false;
-      const callee = call.expression;
-      const name = ts.isIdentifier(callee) ? callee.text : ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression) ? callee.expression.text : '';
-      return name === 'test' || name === 'it';
-    }
-  }
-  return false;
+  return { schema: SCHEMA, scope: 'Playwright only (for Cypress, use cypress-flip.mjs); one run per candidate; evidence, not a proof about other data',
+    ...(evidenceDir ? { evidenceDir } : {}), cost: { runs, seconds: Math.round(seconds * 10) / 10 }, counts, candidates: rows };
 }
 
 function text(report) {
@@ -1040,7 +1224,7 @@ function text(report) {
 }
 
 function main(argv) {
-  const allowed = ['--scan', '--steps', '--v8-coverage', '--cwd', '--config', '--playwright', '--timeout', '--flip-timeout', '--format', '--output', '--typescript', '--grep-invert', '--project'];
+  const allowed = ['--scan', '--steps', '--v8-coverage', '--cwd', '--config', '--playwright', '--timeout', '--flip-timeout', '--format', '--output', '--typescript', '--grep-invert', '--project', '--evidence-dir'];
   if (argv[0] === '--recover') {
     const cwd = argv[1] === '--cwd' && argv[2];
     if (!cwd || argv.length !== 3) { process.stderr.write('usage: flip.mjs --recover --cwd <project>\n'); return 2; }
@@ -1069,6 +1253,7 @@ function main(argv) {
     flipTimeout: args['flip-timeout'] ? Number(args['flip-timeout']) : null,
     grepInvert: args['grep-invert'] ?? null,
     project: args.project ?? null,
+    evidenceDir: args['evidence-dir'] ?? null,
   });
   const body = (args.format ?? 'json') === 'text' ? text(report) : JSON.stringify(report, null, 1) + '\n';
   if (args.output) fs.writeFileSync(args.output, body); else process.stdout.write(body);

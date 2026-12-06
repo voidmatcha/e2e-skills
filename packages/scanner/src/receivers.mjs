@@ -510,6 +510,28 @@ export function createReceivers(bytes, filename, { scope } = {}) {
     }
     return result(kind);
   }
+  // The extension a fixture definition belongs to: the callback (or the
+  // first element of its `[fn, options]` tuple, or a method) is the value of
+  // a literal-keyed property of the only argument of a non-optional
+  // `<base>.extend({...})` call. Anything else is null.
+  function fixtureDefinition(callback) {
+    if (!(ts.isArrowFunction(callback) || ts.isFunctionExpression(callback) || ts.isMethodDeclaration(callback))) return null;
+    let entry = callback;
+    if (!ts.isMethodDeclaration(callback)) {
+      let value = callback;
+      if (ts.isArrayLiteralExpression(callback.parent) && callback.parent.elements[0] === callback) value = callback.parent;
+      entry = value.parent;
+      if (!ts.isPropertyAssignment(entry) || entry.initializer !== value) return null;
+    }
+    if (!entry.name || !(ts.isIdentifier(entry.name) || ts.isStringLiteral(entry.name))) return null;
+    const object = entry.parent;
+    if (!ts.isObjectLiteralExpression(object)) return null;
+    const call = object.parent;
+    if (!ts.isCallExpression(call) || call.questionDotToken || call.arguments.length !== 1 || call.arguments[0] !== object) return null;
+    const access = member(call.expression);
+    if (!access || access.name !== 'extend' || call.expression.questionDotToken) return null;
+    return { name: entry.name.text, base: access.object, call };
+  }
   // ---- `this` inside a class body ----
   // The class whose instance `this` is: the nearest non-arrow function is a
   // non-static method or accessor of a class declaration. A constructor or
@@ -863,6 +885,18 @@ export function createReceivers(bytes, filename, { scope } = {}) {
               const proof = fixtureProof(root, fixture, node, symbol);
               return proof?.kind === fixture || proof && !proof.complete ? proof : result('unknown', ['built-in fixture override is not proven']);
             }
+          }
+          // A fixture definition, `T.extend({ name: async ({ page }, use) => ... })`:
+          // its fixtures come from the same extension chain a test reads,
+          // except that a definition of `page` itself reads the base below.
+          const definition = ts.isObjectBindingPattern(pattern) && ts.isParameter(parameter) && !parameter.initializer &&
+            !declaration.dotDotDotToken && !declaration.initializer &&
+            (declaration.propertyName ? ts.isIdentifier(declaration.propertyName) || ts.isStringLiteral(declaration.propertyName) : ts.isIdentifier(declaration.name)) &&
+            callback.parameters?.[0] === parameter && fixtureDefinition(callback);
+          if (definition) {
+            const fixture = (declaration.propertyName || declaration.name).text;
+            const proof = fixtureProof(definition.name === fixture ? definition.base : definition.call, fixture, node, symbol);
+            if (proof) return proof;
           }
         }
       }

@@ -9,7 +9,7 @@
   <a href="https://claude.com/product/claude-code"><img alt="Claude Code" src="https://img.shields.io/badge/Claude_Code-compatible-D97757?style=flat-square&labelColor=black&logo=anthropic&logoColor=white"></a>
   <a href="https://github.com/openai/codex"><img alt="Codex" src="https://img.shields.io/badge/Codex-compatible-412991?style=flat-square&labelColor=black&logo=openai&logoColor=white"></a>
   <a href="https://playwright.dev"><img alt="Playwright | Cypress" src="https://img.shields.io/badge/Playwright_%7C_Cypress-supported-2EAD33?style=flat-square&labelColor=black&logo=playwright&logoColor=white"></a>
-  <a href="#merged-upstream-fixes"><img alt="Merged PRs" src="https://img.shields.io/badge/merged_PRs-15-1FC07C?style=flat-square&labelColor=black&logo=github"></a>
+  <a href="#merged-upstream-fixes"><img alt="Merged PRs" src="https://img.shields.io/badge/merged_PRs-16-1FC07C?style=flat-square&labelColor=black&logo=github"></a>
   <a href="https://github.com/vercel-labs/skills#supported-agents"><img alt="Runs in 55+ agents" src="https://img.shields.io/badge/runs_in-55%2B_agents-37B0E6?style=flat-square&labelColor=black"></a>
   <a href="https://www.skills.sh/voidmatcha/e2e-skills"><img alt="Installs on skills.sh" src="https://img.shields.io/badge/skills.sh_installs-900%2B-1FC07C?style=flat-square&labelColor=black"></a>
   <a href="https://www.kimi.ai/resources/software-testing-skills"><img alt="Listed in Kimi testing skills" src="https://img.shields.io/badge/%F0%9F%8E%89_listed_in-Kimi_testing_skills-8B5CF6?style=flat-square&labelColor=black"></a>
@@ -24,12 +24,33 @@
 
 **Your E2E test is green. Is the feature?**
 
-- 1 in 20 popular, human-maintained projects (1k+ stars) ships at least one critical false green: a test guarding sign-in, sign-up, permissions, payments, data deletion or security settings that passes while that feature is broken. We broke the feature in seven of them and the tests stayed green.
-- Catches about 8 in 10 real false greens it has never seen: 148 of 179 bugs that maintainers later fixed, across two holdouts frozen in advance (101 of 128 if you count only the ones that pass silently at runtime).
+- About 1 in 20 popular, human-maintained projects (1k+ stars) has a false-green test of a critical flow: sign-in, sign-up, permissions, payments, data deletion, or security settings. We broke seven features; their tests still passed.
+- On two sets of bugs set aside before testing, it caught about 8 in 10 (145 of 179) false greens later fixed by maintainers (100 of 128 that passed silently at runtime).
+
+Those detection numbers need two detectors, the bundled scanner and the tuned [front-door ESLint configuration](docs/eslint-front-door.md), which you add to your project yourself (the install steps below do not), then Claude Opus verification of each candidate. On the second set, the scanner alone detected 91 of 124 false greens before verification; with that ESLint configuration, 111. They were re-measured on 3.10.0: detection is unchanged from 3.9.0, and the judge result (3.9.0: 148 of 179) differs only by run-to-run noise.
 
 [Why this exists](#why-this-exists) · [Method and limits](docs/benchmarks/false-green-evidence-20261127.md)
 
+https://github.com/user-attachments/assets/4457b99a-f6f4-4023-94d3-cbf3a48387d6
+
+<p align="center">
+  <sub>A refactor drops the POST /api/like call. The UI-only Playwright test still passes because the screen says Liked; the request-aware test fails because the POST never left. Recorded from the runnable example in examples/optimistic-like-demo.<br />Download the <a href="docs/assets/demo.mp4">MP4</a> or <a href="docs/assets/demo.gif">GIF</a>, or <a href="examples/optimistic-like-demo/README.md">run it yourself</a>.</sub>
+</p>
+
 `e2e-skills` helps check whether tests prove the behavior they name. Start with [Install and try it](#install-and-try-it): add the free memo, install the skills, then run a 30-second scan.
+
+`e2e-reviewer` uses a code scanner to find possible problems, then reads the test and surrounding code to decide whether they are real.
+
+**Review needs and cost:** The test and surrounding code, plus verification by the strongest available model; batch reviews can use a cheaper first pass if every non-confirmation is rechecked. Model use has a cost.
+
+[Experimental runtime probes](#experimental-runtime-proof-opt-in) are available only on explicit request.
+
+| Need | Skill | Result | What it may do |
+| --- | --- | --- | --- |
+| Generate new Playwright coverage | [`playwright-test-generator`](skills/playwright-test-generator/SKILL.md) | Playwright tests based on the observed page, with scanner and test-execution results | Opens a browser, runs tests, writes new test files |
+| Review Playwright/Cypress tests or PR/diff changes | [`e2e-reviewer`](skills/e2e-reviewer/SKILL.md) | Problems ranked by severity, with evidence and suggested fixes; for changes, whether each problem is new, worsened, or pre-existing | Read-only by default; applies fixes only when asked |
+| Debug and fix a failing Playwright/Cypress test | [`e2e-debugger`](skills/e2e-debugger/SKILL.md) | The cause split into FLAKY, APP-REGRESSION, TEST-DEFECT-FIXED, ENV or UNCLEAR with evidence; only safe test-file fixes, never product code | Runs tests after one yes, or when you ask for the run; edits test files only |
+| Run a deterministic local scan | `e2e-skills scan` | Possible code problems without installing the target project’s packages | Read-only |
 
 <p align="center">
   <a href="https://www.kimi.ai/resources/software-testing-skills">
@@ -39,28 +60,13 @@
   <sub><a href="https://www.kimi.ai/resources/software-testing-skills">Featured on Kimi's official website: "AI Software Testing Skills for Smarter QA Automation".</a></sub>
 </p>
 
-`e2e-reviewer` uses a code scanner to find possible problems, then reads the test and surrounding code to decide whether they are real. [Experimental runtime probes](#experimental-runtime-proof-opt-in) are available only on explicit request.
-
-| Need | Skill | Result |
-| --- | --- | --- |
-| Generate new Playwright coverage | [`playwright-test-generator`](skills/playwright-test-generator/SKILL.md) | Playwright tests based on the observed page, with scanner and test-execution results |
-| Review Playwright/Cypress tests or PR/diff changes | [`e2e-reviewer`](skills/e2e-reviewer/SKILL.md) | Problems ranked by severity, with evidence and suggested fixes; for changes, whether each problem is new, worsened, or pre-existing |
-| Debug and fix a failing Playwright/Cypress test | [`e2e-debugger`](skills/e2e-debugger/SKILL.md) | The cause split into FLAKY, APP-REGRESSION, TEST-DEFECT-FIXED, ENV or UNCLEAR with evidence; only safe test-file fixes, never product code |
-| Run a deterministic local scan | `e2e-skills scan` | Possible code problems without installing the target project’s packages |
-
 Review results use P0/P1/P2 for severity: P0 means a test can pass despite a broken feature, P1 concerns reliability or diagnosis, and P2 concerns maintenance.
 
 **Test generation:** After installation, tell the agent which local project to test. It checks the required setup and guides you through anything missing.
 
-https://github.com/user-attachments/assets/4457b99a-f6f4-4023-94d3-cbf3a48387d6
-
-<p align="center">
-  <sub>A refactor drops the POST /api/like call. The UI-only Playwright test still passes because the screen says Liked; the request-aware test fails because the POST never left. Recorded from the runnable example in examples/optimistic-like-demo.<br />Download the <a href="docs/assets/demo.mp4">MP4</a> or <a href="docs/assets/demo.gif">GIF</a>, or <a href="examples/optimistic-like-demo/README.md">run it yourself</a>.</sub>
-</p>
-
 ## Why this exists
 
-A green E2E run means the tests passed. It does not mean they checked the behavior they name. An earlier static audit found 27 E2E tests in 10 open-source projects that can pass while the behavior they name is broken ([method](docs/benchmarks/oss-false-green-audit-20261126.md)). Three of the shapes, with identifiers changed:
+In a sweep of popular, human-maintained projects (1k+ stars), about 1 in 20 had a critical false-green test: it could pass while the feature it guarded was broken. A green E2E run means the tests passed, but does not prove they checked the behavior they name. Here are three code shapes, with identifiers changed.
 
 ```ts
 // A token check that runs only if the URL was captured. As written, it never is.
@@ -73,13 +79,15 @@ try { await findMail({ to: user.email }); expect(false).toBeTruthy(); } catch {}
 if (await chart.isVisible().catch(() => false)) await expect(page.getByText(/render error/i)).toHaveCount(0);
 ```
 
-**This is not legacy debt.** 4 in 5 of the critical false greens we found were written in the past year, and even in test suites older than that, 2 in 5 were. Most (84%) arrive in the same commit that creates the test file.
+An earlier static audit also found 27 such tests in 10 open-source projects ([method](docs/benchmarks/oss-false-green-audit-20261126.md)).
+
+**When they were written.** 4 in 5 of the critical false greens we found were written in the past year, but so were 74% of all E2E commits in those repositories, so this shows when tests were written, not a trend. In popular, human-maintained projects about 6 in 10 arrive in the same commit that creates the test file (84% across all repositories).
 
 **This is not an AI-only problem.** We found no evidence that AI-written tests are worse. AI-marked commits introduced 30% of the false greens and made 29% of the test commits in the same repos.
 
-**ESLint is not enough on its own.** On the two holdouts, ESLint's Playwright and Cypress plugins alone flag about half of the false greens that pass silently (70 of 128); with our scanner, 113 of 128, and 101 of 128 survive verification.
+**ESLint is not enough on its own.** On the two holdouts, ESLint's Playwright and Cypress plugins alone flag about half of the false greens that pass silently (70 of 128); with our scanner, 113 of 128, and 100 of 128 survive verification.
 
-**Findings are rarely noise.** On the first holdout, on 97 lines we had labeled clean, it flagged 20. Two independent model reviews found a real issue behind every one: 19 lower-severity problems and one critical bug our own labels had missed. Zero were noise.
+**Flags on correct lines.** Across both holdouts, the pipeline also confirmed 57 of 314 lines we had labeled correct. On the first holdout, an earlier run flagged 20 of 97, and two model reviews (no human) found a real issue behind each of those 20: 19 lower-severity problems and one critical bug our labels had missed. The second holdout's flagged correct lines were not checked this way.
 
 **Verification can be cheaper.** In one benchmark of 174 findings, a cheaper first-pass judge cut Claude spend by about 40% with the same or better results (about 65% when the first pass runs on another vendor's model, not counted in that figure).
 
@@ -91,9 +99,9 @@ The projects are not named because the cases have not been reported upstream yet
 
 ## Merged upstream fixes
 
-`e2e-reviewer` findings have led to **15 merged upstream PRs**. Every patch is linked below.
+`e2e-reviewer` findings have led to **16 merged upstream PRs**. Every patch is linked below.
 
-The repositories below had **496,650 combined GitHub stars** on 2026-10-20 (GitHub API snapshot).
+The repositories below had **502,161 combined GitHub stars** (GitHub API snapshots: 2026-10-20, ngx-bootstrap 2026-12-03).
 
 | Repository | GitHub Stars | PR | Pattern fixed |
 | --- | ---: | --- | --- |
@@ -111,6 +119,7 @@ The repositories below had **496,650 combined GitHub stars** on 2026-10-20 (GitH
 | Rancher Desktop | ★7.4k | [rancher-sandbox/rancher-desktop#10557](https://github.com/rancher-sandbox/rancher-desktop/pull/10557) | `not.toBeNull()` locator checks replaced with visible WSL integration-name assertions |
 | Apache Zeppelin | ★6.7k | [apache/zeppelin#5180](https://github.com/apache/zeppelin/pull/5180) | Always-true assertions and guarded checks that silently skipped |
 | MUI X | ★5.9k | [mui/mui-x#22982](https://github.com/mui/mui-x/pull/22982) | UI handle checks replaced with state assertions |
+| ngx-bootstrap | ★5.5k | [valor-software/ngx-bootstrap#6854](https://github.com/valor-software/ngx-bootstrap/pull/6854) | Guarded tab-presence checks replaced with real assertions; the spec now runs in CI |
 | module-federation/core | ★2.7k | [module-federation/core#4826](https://github.com/module-federation/core/pull/4826) | Redundant blanket `uncaught:exception` suppression in a Cypress spec |
 
 ## See a false-green test
@@ -140,13 +149,14 @@ test('shows the welcome message', async ({ page }) => {
 The bundled scanner catches the false-green assertions without project configuration. Here is the text report (without `--format text` the scanner prints the same result as JSON):
 
 ```console
-$ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.9.0 e2e-skills scan tests/ --format text
+$ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.0 e2e-skills scan tests/ --format text
 Node source scan (canonical report view)
 Status: COMPLETE; confirmed P0: 2, P0 candidates: 0, unresolved locations: 0.
 Next:
   - Fix 2 confirmed P0 finding(s) ([P0][CONFIRMED] below).
 Terms: https://github.com/voidmatcha/e2e-skills/blob/main/docs/scanner-cli.md#glossary
 
+Details (for reviews and tooling; the Status and Next lines above are the result):
 Coverage: BOUNDED; discovery: COMPLETE.
 Semantic review: no LLM-triage candidates or source-linked analysis tasks; compatibility contract: DEVELOPMENT.
 Review obligations: 0 unresolved location(s) covered by reviewing a retained candidate.
@@ -156,6 +166,8 @@ Configuration files: 0; unresolved configuration observations: 1.
 Project ESLint effective rule states: NOT EXECUTED; static declarations do not establish active rules.
 
 [P0][CONFIRMED] #4f Static finding (2 hits)
+  Pattern: #4 Vacuous / Retry-Weakening Assertions
+  Check: #4f truthiness assertion on a Locator or element object, which always exists
   "login.spec.ts":5: #4f
   "login.spec.ts":6: #4f
 
@@ -194,16 +206,19 @@ Because this run reports P0 findings, `e2e-skills scan` exits 1.
 Copy the [memo block](docs/test-authoring-memo.md#the-memo) into your project’s `AGENTS.md` (Codex) or `CLAUDE.md` (Claude Code), keeping existing instructions, or insert it from the project directory (Node.js 22+). Use `--host claude` for `CLAUDE.md` and `--dry-run` to preview; the command writes the memo, not skills:
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.9.0 e2e-skills guidance --host codex --project . --memo
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.0 e2e-skills guidance --host codex --project . --memo
 ```
 
 ### 2. Install the skills
 
-This one command installs the three skills globally for all [supported agents](https://github.com/vercel-labs/skills#supported-agents), including Claude Code and Codex. The CLI version is pinned. To install for one agent only, use `npx --yes skills@1.5.21 add voidmatcha/e2e-skills --skill '*' -g -a <agent>`, for example `-a claude-code` or `-a codex`. Start a new agent session, then check that `e2e-reviewer`, `e2e-debugger` and `playwright-test-generator` appear in its skill list (for example `/skills` in Claude Code).
+Run the line for your agent (or both). The CLI and the skills release (`#v3.10.0`, the same release as the scanner below) are pinned.
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills -g --all
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.0 --skill '*' -g -a claude-code   # Claude Code
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.0 --skill '*' -g -a codex         # Codex
 ```
+
+For another [supported agent](https://github.com/vercel-labs/skills#supported-agents), use the same command with `-a <agent>`. Avoid `--all` (`npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.0 -g --all`) unless you want every agent: it creates a dot-directory in your home folder for each of about 50 agents and reports failures for agents that cannot install globally. Start a new agent session, then check that `e2e-reviewer`, `e2e-debugger` and `playwright-test-generator` appear in its skill list (for example `/skills` in Claude Code).
 
 Review and debugging work right away. Test generation also needs Playwright's official test agents and their `playwright-test` MCP server, set up once per project with `npx playwright init-agents`; see [one-time project setup](#test-generation-one-time-project-setup).
 
@@ -212,7 +227,7 @@ Review and debugging work right away. Test generation also needs Playwright's of
 A static scan takes about 30 seconds on a typical test directory (Node.js 22+):
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.9.0 e2e-skills scan tests/ --format text --fail-on p0 --allow-incomplete
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.0 e2e-skills scan tests/ --format text --fail-on p0 --allow-incomplete
 ```
 
 See [scanner results and CI options](#standalone-scanner) before treating exit 0 as a clean result.
@@ -268,10 +283,10 @@ The first pair is for Claude Code, the second for Codex. Test generation still n
 If a skill does not appear or generation stays not ready, run the read-only diagnostic for installed skills, official agents and MCP configuration:
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.9.0 e2e-skills doctor --host claude --project /path/to/playwright-project
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.0 e2e-skills doctor --host claude --project /path/to/playwright-project
 ```
 
-Use `--host codex` for Codex. See the [installation guide](docs/installation.md) for prerequisites, an installer that also prepares the project setup, and manual setup.
+Use `--host codex` for Codex. The command prints a JSON report, then a short plain-language summary with numbered next steps. Exit 1 means something it checks is missing or differs; a skill reported as differing from this package (another release or a local edit) still loads. See the [installation guide](docs/installation.md) for prerequisites, an installer that also prepares the project setup, and manual setup.
 
 ## Supported environments
 
@@ -280,7 +295,7 @@ Use `--host codex` for Codex. See the [installation guide](docs/installation.md)
 
 Use the skills alongside a real application and its E2E suite. Review and failing-test fixes support Playwright and Cypress; generation supports Playwright only.
 
-The bundled shell scripts target conventional macOS/Linux layouts with `/bin/bash` and the fixed system executable paths required by their launchers. Windows users need a compatible WSL distribution and projects inside the WSL filesystem; native Windows is not supported. NixOS and Nix-, pyenv-, Conda-, or nvm-only tool installations are not universally auto-discovered. Missing trusted tools stop the affected operation; do not bypass that boundary with ambient `PATH` lookup. Resolve skill resources from the actual host-provided skill location, including plugin caches and custom installs, not a guessed home directory.
+The bundled shell scripts target conventional macOS/Linux layouts with `/bin/bash` and the fixed system executable paths required by their launchers. Windows users need a compatible WSL distribution and projects inside the WSL filesystem; native Windows is not supported. NixOS and Nix-, pyenv-, Conda-, or nvm-only tool installations are not universally auto-discovered. For the scanner, set `E2E_SKILLS_NODE_BIN` to the absolute path of a Node.js 22+ binary from such a manager; `e2e-skills doctor` checks it. Missing trusted tools stop the affected operation; do not bypass that boundary with ambient `PATH` lookup. Resolve skill resources from the actual host-provided skill location, including plugin caches and custom installs, not a guessed home directory.
 
 Generation requires approved loopback origins and isolated test data for writes; see the [generator safety rules](skills/playwright-test-generator/SKILL.md) and [trust boundaries](SECURITY.md).
 
@@ -294,11 +309,11 @@ After the official Playwright agents generate tests, the skill scans them and ru
 
 ## Evidence and limits
 
-Prevalence: Claude source review found 34/200 repositories (17.0%, 95% CI 12.4–22.8%); independent Claude/Codex agreement confirmed the same location in 32/200. The figures include a [timeout re-audit correction](CHANGELOG.md#swallowed-wait-re-audit); the linked HF snapshot retains the original figures. [Scope and method](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks/blob/770f2de79848c65b80116219ce2d03747a3ae370/raw/oss-prevalence-and-reviewer-20261106/oss-cases/summary.md) · [Results](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks/blob/770f2de79848c65b80116219ce2d03747a3ae370/raw/oss-prevalence-and-reviewer-20261106/oss-cases/CODEX-EXPANDED-REPORT.md)
+Earlier prevalence sweep (2026-11-06; a different sample and definition from the 1 in 20 above, which counts only critical false greens in popular, human-maintained projects): Claude source review found at least one confirmed finding in 34/200 repositories (17.0%, 95% CI 12.4–22.8%); independent Claude/Codex agreement confirmed the same location in 32/200. The figures include a [timeout re-audit correction](CHANGELOG.md#swallowed-wait-re-audit); the linked HF snapshot retains the original figures. [Scope and method](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks/blob/770f2de79848c65b80116219ce2d03747a3ae370/raw/oss-prevalence-and-reviewer-20261106/oss-cases/summary.md) · [Results](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks/blob/770f2de79848c65b80116219ce2d03747a3ae370/raw/oss-prevalence-and-reviewer-20261106/oss-cases/CODEX-EXPANDED-REPORT.md)
 
 Memo and healer: in a prepared 16-regression study, app-code edits fell from 10/16 with a 136-word memo to 0/16 with memo v5, separately on Claude and Codex. The measured setup requires the memo in the project instruction file. [Setup and limits](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks/blob/5ba1d3e97f9dd810cf03ebc3b01dca54b12b4c6f/raw/evidence-20261106b/healer-memo-v5/tab2-results/memov5-heal-20261106.md) Development data, not held-out. See also a [separate development replication of the failure-handling note](docs/test-authoring-memo.md#failure-handling).
 
-Review cost: roughly $1–2 per repository in the recorded Claude `claude-sonnet-5-5`, high-effort runs (expanded set: $0.58–1.96). [Cost table](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks/blob/770f2de79848c65b80116219ce2d03747a3ae370/raw/oss-prevalence-and-reviewer-20261106/reviewer-cost-table.md)
+Review cost: roughly $1–2 per repository in the recorded Claude `claude-sonnet-5-5`, high-effort runs of the 2026-11-06 skill (expanded set: $0.58–1.96). The detection figures at the top come from a different setup, Claude Opus judging each candidate separately, so this cost does not apply to them. [Cost table](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks/blob/770f2de79848c65b80116219ce2d03747a3ae370/raw/oss-prevalence-and-reviewer-20261106/reviewer-cost-table.md)
 
 These are scoped observations, not general accuracy or causal claims: source judgments are not runtime proof, the sample is not random, and review results depend on model and project. [Data and limits](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks/tree/770f2de79848c65b80116219ce2d03747a3ae370/raw/oss-prevalence-and-reviewer-20261106)
 
@@ -373,7 +388,7 @@ Weak but not wrong: addressed when refactoring.
 
 ## Failure debugging
 
-Ask in plain language ("This test is failing, fix it.") to use [`e2e-debugger`](skills/e2e-debugger/SKILL.md). It reruns the selected test three times with retries off and reports FLAKY on mixed results. It reports suspected app regressions without changing product code and repairs only proven test defects without weakening assertions. A changed spec must pass its scanner check and three reruns. See the [failure-handling memo](docs/test-authoring-memo.md#failure-handling) for the rules and evidence; use `e2e-reviewer` for a test made green by weakening it.
+Ask in plain language ("This test is failing, fix it.") to use [`e2e-debugger`](skills/e2e-debugger/SKILL.md). It shows the exact test command and asks once before running anything, unless your request already asked it to run the test. It then reruns the selected test three times with retries off and reports FLAKY on mixed results. It reports suspected app regressions without changing product code and repairs only proven test defects without weakening assertions. A changed spec must pass its scanner check and three reruns. See the [failure-handling memo](docs/test-authoring-memo.md#failure-handling) for the rules and evidence; use `e2e-reviewer` for a test made green by weakening it.
 
 ## Experimental runtime proof (opt in)
 
@@ -423,7 +438,7 @@ No. This bundle reviews test quality, generates Playwright coverage and fixes a 
 Run the scanner locally or in CI without installing the skills (Node.js 22+):
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.9.0 e2e-skills scan path/to/tests --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.0 e2e-skills scan path/to/tests --format text
 ```
 
 The reviewer includes the same scanner. It reports mechanically confirmed findings and unconfirmed candidates, does not execute tests, and cannot decide whether they prove the intended behavior. The TypeScript parser is bundled; the bundled scanner does not download tools or load project configuration by default.

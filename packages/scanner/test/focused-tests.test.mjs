@@ -118,6 +118,26 @@ test('proven destructured focus aliases remain findings with shared scope and mu
   assert.deepEqual(result.findings.map(item => [item.patternId, item.line]), [['#7', 3], ['#7', 7]]);
 });
 
+test('an unrelated parameter .only read in a const object stays complete', t => {
+  const source = 'export function f(o){ const x = { only: o.only }; return x; }\n';
+  const { root, result } = scopedFixture(t, source);
+  assert.deepEqual(result, { findings: [], diagnostics: [] });
+  const invocation = spawnSync(process.execPath, [new URL('../src/cli.mjs', import.meta.url).pathname,
+    '--bounded-static', root, '--fail-on', 'none'], { encoding: 'utf8' });
+  assert.equal(invocation.status, 0, invocation.stderr || invocation.stdout);
+  const report = JSON.parse(invocation.stdout);
+  assert.equal(report.execution.complete, true);
+  assert.deepEqual(report.findings, []);
+});
+
+test('a const object carrying test.only remains a focused alias', t => {
+  const { result } = scopedFixture(t, "import { test } from '@playwright/test';\nconst t = { only: test.only };\nt.only('x', () => {});\n");
+  assert.deepEqual(result.diagnostics, []);
+  assert.deepEqual(result.findings.map(item => [item.patternId, item.line]), [['#7', 3]]);
+  const unresolved = scopedFixture(t, 'export function f(o) { const x = { only: o.only }; x.only("x", () => {}); }\n');
+  assert.ok(unresolved.result.diagnostics.some(item => item.message === 'focus call on an unresolved test parameter'));
+});
+
 test('bounded CLI completes harmless helper destructuring and keeps unresolved focus execution errors', t => {
   for (const [source, status, focusLines, diagnostic] of [
     ["import PageObject from './missing-helper';\nconst { getPeriodName, other: renamed } = PageObject;", 0, [], false],

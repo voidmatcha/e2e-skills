@@ -39,7 +39,52 @@ test('#4a confirms an always-truthy || subject under truthiness matchers', () =>
     'expect.soft(isVisible || true).toBeTruthy();',
     'expect(isVisible ?? false).toBeDefined();',
   ].join('\n')));
-  assert.deepEqual(rows(result), [4, 5, 6, 7, 8, 9].map(line => ['#4a', 'P0', 'confirmed', line]));
+  assert.deepEqual(rows(result), [4, 5, 6, 7, 8, 9, 10].map(line => ['#4a', 'P0', 'confirmed', line]));
+});
+
+test('#4a confirms defined nullish fallbacks independently of their truthiness', () => {
+  const result = run(body([
+    "const value = await page.locator('.result').getAttribute('data-value');",
+    'expect(value ?? false).toBeDefined();',
+    'expect(value ?? 0).toBeDefined();',
+    "expect(value ?? '').toBeDefined();",
+    'expect(value ?? ``).toBeDefined();',
+    'expect(value ?? null).toBeDefined();',
+    'expect.soft(value ?? false).toBeDefined();',
+    'expect((value ?? (0))).toBeDefined();',
+  ].join('\n')));
+  assert.deepEqual(rows(result), [4, 5, 6, 7, 8, 9, 10].map(line => ['#4a', 'P0', 'confirmed', line]));
+});
+
+test('#4a nullish definedness leaves unknown values, changed matchers and modifiers alone', () => {
+  const result = run(body([
+    "const value = await page.locator('.result').getAttribute('data-value');",
+    'const fallback = value;',
+    'expect(value ?? undefined).toBeDefined();',
+    'expect(value ?? void 0).toBeDefined();',
+    'expect(value ?? fallback).toBeDefined();',
+    'expect(value ?? (() => fallback)()).toBeDefined();',
+    'expect(value ?? false).toBeTruthy();',
+    'expect(value ?? 0).toBeTruthy();',
+    'expect(value ?? null).toBeTruthy();',
+    'expect(value ?? false).not.toBeDefined();',
+    'expect(Promise.resolve(value ?? false)).resolves.toBeDefined();',
+    "expect(value ?? false)['toBeDefined']();",
+    'expect(value ?? -1).toBeDefined();',
+    'expect(value ?? -0).toBeDefined();',
+    'expect(value ?? +0).toBeDefined();',
+  ].join('\n')));
+  // Signed numeric syntax is outside this direct-literal proof slice.
+  assert.deepEqual(rows(result), []);
+});
+
+test('#4a nullish definedness requires a proven Playwright expect binding', () => {
+  const shadowed = run(body('const value = undefined;\n' +
+    '{ const expect = value => ({ toBeDefined() {} }); expect(value ?? false).toBeDefined(); }'));
+  assert.deepEqual(rows(shadowed), []);
+  const unit = run("import {test, expect} from 'vitest';\n" +
+    "test('x', () => { const value = undefined; expect(value ?? false).toBeDefined(); });\n");
+  assert.deepEqual(rows(unit), []);
 });
 
 test('#4a always-truthy guards: non-literal operand, other matchers, nesting, falsy literals', () => {

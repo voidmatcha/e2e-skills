@@ -355,9 +355,13 @@ test('a scan root under an out/, build/ or dist/ directory is analysed; zero ana
   const report = run(only);
   assert.equal(report.status, 'INCOMPLETE');
   assert.ok(report.execution.diagnostics.some(d => d.code === 'no-files-analysed'), JSON.stringify(report.execution.diagnostics));
-  // Guard: an empty project with no spec-like files stays COMPLETE.
+  // Guard: a project with no JavaScript or TypeScript file at all is a missing
+  // input (exit 2, no report), not a clean COMPLETE scan.
   const empty = path.join(base, 'empty');
   write(path.join(empty, 'package.json'), '{}');
   write(path.join(empty, 'README.md'), '# none\n');
-  assert.equal(run(empty).status, 'COMPLETE');
+  const nothing = spawnSync(process.execPath, [cli, '--scan', empty, '--format', 'json', '--fail-on', 'none'], { encoding: 'utf8' });
+  assert.equal(nothing.status, 2);
+  assert.equal(nothing.stdout, '');
+  assert.match(nothing.stderr, /^No JavaScript or TypeScript files found under /);
 });

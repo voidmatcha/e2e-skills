@@ -78,8 +78,15 @@ if [ "${PREFLIGHT_TEST_SCAN_CANDIDATE_INCREASE:-0}" = 1 ]; then
     *) total=1; triage=1; candidate=1 ;;
   esac
 fi
+hint=0
+if [ "${PREFLIGHT_TEST_SCAN_HINT:-0}" = 1 ]; then
+  hint=1
+  total=$((total + 1))
+  triage=$((triage + 1))
+fi
 echo "Node source scan (canonical report view)"
 echo "Coverage: BOUNDED; discovery: COMPLETE."
+if [ "$hint" -gt 0 ]; then echo "[P2?][REVIEW-HINT] #4a Review hint, not a P0 candidate (1 hit)"; fi
 if [ "$p0" -gt 0 ]; then echo "[P0][CONFIRMED] #7 Static finding ($p0 hit)"; fi
 if [ "$p1p2" -gt 0 ]; then echo "[P1][CONFIRMED] #9 Static finding ($p1p2 hits)"; fi
 if [ "$candidate" -gt 0 ]; then echo "[P0?][LLM-TRIAGE] #3 Static candidate ($candidate hit)"; fi
@@ -496,6 +503,16 @@ class PreflightFailClosedTests(unittest.TestCase):
                 })
                 self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
                 self.assertIn("scanner infrastructure/output failed", result.stdout)
+
+    def test_review_hint_group_is_a_valid_candidate_group(self) -> None:
+        spec = self.harness.prepare_playwright_repo()
+        result = self.harness.run(spec, extra_env={
+            "PREFLIGHT_RUN_SPECS": "0", "PREFLIGHT_SEMANTIC_ONLY": "1",
+            "PREFLIGHT_TEST_SCAN_HINT": "1",
+        })
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("scanner infrastructure/output failed", result.stdout)
+        self.assertIn("p0 1->0", result.stdout)
 
     def test_candidate_delta_is_separate_from_confirmed_p0(self) -> None:
         spec = self.harness.prepare_playwright_repo()

@@ -4,6 +4,7 @@ import { createReceivers } from './receivers.mjs';
 import { unwrap, walk, member, isWritten, objectMutationTarget, ts } from './source.mjs';
 import { gateHelper, parameterGates, helperCallSites, staticArgument } from './parameter-gates.mjs';
 import { demoteToReviewHint } from './review-hints.mjs';
+import { LOCATORS, REFINEMENTS } from './summaries.mjs';
 
 const AWAITED_CONDITION = '#5a condition dataflow from an awaited variable is outside this inline slice';
 const BOOLEAN_READS = new Set(['isVisible', 'isEnabled', 'isChecked', 'isDisabled', 'isEditable', 'isHidden']);
@@ -135,12 +136,16 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
     if (ambientExpectWritten) diagnostic(node, '#5a mutated ambient expect cannot establish Cypress assertion provenance');
     return !ambientExpectWritten;
   }
+  let gatedCallbackScan = false;
   function inlineCypressCallback(node) {
     if (!(ts.isArrowFunction(node) || ts.isFunctionExpression(node))) return false;
     const call = node.parent;
     if (!ts.isCallExpression(call) || call.questionDotToken || call.arguments.at(-1) !== node) return false;
     const access = dot(call.expression), callee = unwrap(call.expression);
-    if (access && ['then', 'should'].includes(access.name)) return cyChain(access.object);
+    // `.within()` also runs its callback inline; it is counted only for the
+    // callback a custom command gates (callbackGateCall), so other gates keep
+    // their existing deferred-callback handling.
+    if (access && (['then', 'should'].includes(access.name) || (access.name === 'within' && gatedCallbackScan))) return cyChain(access.object);
     if (!ts.isIdentifier(callee) || !['it', 'test', 'specify', 'describe', 'context'].includes(callee.text)) return false;
     const value = scope.cypressGlobal(filename, callee);
     if (!value.complete) diagnostic(callee, value.reasons.join('; '));
@@ -1497,7 +1502,7 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
         }
       }
       if (calls.some(call => [...indices].some(index => !staticArgument(call, index)) && !testCall(call, importerContext))) return false;
-      for (const call of calls) collected.push({ call, checker: model.checker, source: model.source });
+      for (const call of calls) collected.push({ call, checker: model.checker, source: model.source, file });
     }
     return true;
   }
@@ -1728,17 +1733,93 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
     if (statement.elseStatement || !onlyReturns(statement.thenStatement) || !ts.isBlock(statement.parent)) return;
     const exit = ts.isBlock(statement.thenStatement) ? statement.thenStatement.statements[0] : statement.thenStatement;
     // `return value;` hands data back; only a bare return skips what follows.
-    if (exit.expression || !testScope(statement)) return;
-    if (stateRead(statement.expression, localState) !== 'proven') return;
+    if (exit.expression) return;
+    const inTest = testScope(statement);
+    if (!inTest && !helperScope(statement)) return;
+    if (stateRead(statement.expression, localState) !== 'proven' && (inTest || !typedStateRead(statement.expression))) return;
     if (narrowingGuard(statement)) return;
     const after = statement.parent.statements.slice(statement.parent.statements.indexOf(statement) + 1);
     // A probe that finds no assertion leaves the file exactly as before:
     // its own open questions are dropped with it.
     const mark = diagnostics.length;
     if (!after.length || !after.some(item => assertionIn(item))) { diagnostics.length = mark; return; }
+    // In a helper, only a pure check tail: every later statement is an
+    // `expect(...)` assertion. A UI action after the return (open, close,
+    // dismiss, then confirm) makes it an optional setup step.
+    if (!inTest && !after.every(expectStatement)) { diagnostics.length = mark; return; }
     if (reachableStaticCondition(statement.expression) || projectGate(statement.expression) || helperParameterGate(statement)) return;
     record(statement, 'early-return-gate');
     if (configurationCondition(statement.expression)) demoteToReviewHint(findings.at(-1), 'run-configuration-gate');
+  }
+  // A top-level body statement of a module-level helper function that a
+  // proven test calls: in this file, or (for an exported helper) in a pinned
+  // importer whose every use of the helper is a direct call. A helper used as
+  // a value, re-exported through `export *` or default-exported is out of
+  // sight and keeps today's behavior.
+  function helperScope(statement) {
+    const fn = statement.parent?.parent;
+    if (!fn || fn.body !== statement.parent || !(ts.isFunctionDeclaration(fn) || ts.isArrowFunction(fn) || ts.isFunctionExpression(fn))) return false;
+    const helper = gateHelper(fn), sites = helper && helperCallSites(helper, localGates);
+    if (!sites) return false;
+    if (sites.calls.some(call => testCall(call, localGates))) return true;
+    if (!sites.exported) return false;
+    const collected = [];
+    if (!importerCallsTraced(filename, sites.names, new Set(), new Set(), collected)) return false;
+    return collected.some(item => testCall(item.call, gateContext(item.file, item.source, item.checker)));
+  }
+  // A Page/Locator state read (isVisible, count, ...) on a Locator chain
+  // built only from Locator factories and refinements over a receiver
+  // declared with Playwright's Page or Locator type, directly or through
+  // never-written same-function consts. Used only for a helper's early
+  // return, where the helper parameter is the type-only receiver.
+  function typedLocatorChain(node, depth = 0) {
+    node = unwrap(node);
+    if (depth > 12) return false;
+    const value = receivers.expression(node);
+    if (value.complete) return UI_KINDS.includes(value.kind);
+    if (ts.isIdentifier(node)) {
+      const symbol = checker.getSymbolAtLocation(node);
+      const declaration = symbol?.declarations?.length === 1 ? symbol.declarations[0] : null;
+      if (!declaration || !ts.isVariableDeclaration(declaration) || !ts.isIdentifier(declaration.name) || !declaration.initializer ||
+          !(declaration.parent.flags & ts.NodeFlags.Const) || isWritten(source, checker, symbol, { properties: true }) ||
+          ts.getContainingFunction(declaration) !== ts.getContainingFunction(node)) return false;
+      return typedLocatorChain(declaration.initializer, depth + 1);
+    }
+    if (!ts.isCallExpression(node) || node.questionDotToken || node.arguments.some(ts.isSpreadElement)) return false;
+    const access = member(unwrap(node.expression));
+    if (!access || unwrap(node.expression).questionDotToken || !(LOCATORS.has(access.name) || REFINEMENTS.has(access.name))) return false;
+    return typedLocatorChain(access.object, depth + 1);
+  }
+  // `expect(...).<matcher>(...)`, `expect.soft(...)...`, `expect(...).not...`,
+  // optionally awaited, as a whole statement, on a proven expect.
+  function expectStatement(statement) {
+    if (!ts.isExpressionStatement(statement)) return false;
+    let node = unwrap(statement.expression);
+    if (ts.isAwaitExpression(node)) node = unwrap(node.expression);
+    if (!ts.isCallExpression(node) || node.questionDotToken) return false;
+    let current = unwrap(node.expression);
+    for (let depth = 0; depth < 8; depth++) {
+      if (ts.isPropertyAccessExpression(current) && !current.questionDotToken) { current = unwrap(current.expression); continue; }
+      if (!ts.isCallExpression(current) || current.questionDotToken) return false;
+      const callee = unwrap(current.expression), access = dot(callee);
+      if (ts.isIdentifier(callee)) return quietKind(callee) === 'expect';
+      if (access && access.name === 'soft' && quietKind(access.object) === 'expect') return true;
+      return false;
+    }
+    return false;
+  }
+  function typedStateRead(condition) {
+    let found = false;
+    const visit = node => {
+      if (found || ts.isFunctionLike(node)) return;
+      if (ts.isCallExpression(node) && !node.questionDotToken) {
+        const access = member(unwrap(node.expression));
+        if (access && STATE_METHODS.has(access.name) && typedLocatorChain(access.object)) found = true;
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(condition);
+    return found;
   }
   // Parameter indices of `fn` that it calls only inside an else-less `if`
   // whose condition reads runtime state: the helper gates that callback.
@@ -1793,7 +1874,9 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
     const { gated, open } = gatedCallbacks(target.fn, target.checker, call, target.file);
     const asserting = index => {
       const argument = call.arguments[index] && unwrap(call.arguments[index]);
-      return argument && (ts.isArrowFunction(argument) || ts.isFunctionExpression(argument)) && assertionIn(argument.body);
+      if (!argument || !(ts.isArrowFunction(argument) || ts.isFunctionExpression(argument))) return false;
+      gatedCallbackScan = true;
+      try { return assertionIn(argument.body); } finally { gatedCallbackScan = false; }
     };
     for (const index of gated) if (asserting(index)) { record(call, 'callback-gate'); return; }
     // A gate whose read the scanner cannot tie to UI state stays open.

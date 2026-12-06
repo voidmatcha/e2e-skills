@@ -783,7 +783,8 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
     }
     return false;
   }
-  let commandIndex = null;
+  let commandIndex = null, commandsDynamic = false;
+  const overwritten = new Set();
   function cypressCommand(name) {
     if (!commandIndex) {
       commandIndex = new Map();
@@ -792,19 +793,37 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
         const m = model(file);
         if (!m) continue;
         walk(m.source, node => {
-          if (!ts.isCallExpression(node) || node.arguments.length < 2) return;
+          if (!ts.isCallExpression(node) || node.arguments.length < 1) return;
           const add = member(unwrap(node.expression));
           const commands = add && member(unwrap(add.object));
           const root = commands && unwrap(commands.object);
-          if (add?.name !== 'add' || commands?.name !== 'Commands' || !ts.isIdentifier(root) || root.text !== 'Cypress') return;
+          if (!['add', 'overwrite', 'addAll'].includes(add?.name) || commands?.name !== 'Commands' || !ts.isIdentifier(root) || root.text !== 'Cypress') return;
+          // `addAll({ name() {...} })` registers each literal key; a computed
+          // key, spread or non-literal argument may register any command.
+          if (add.name === 'addAll') {
+            const object = unwrap(node.arguments.at(-1));
+            if (!ts.isObjectLiteralExpression(object)) { commandsDynamic = true; return; }
+            for (const item of object.properties) {
+              const key = item.name && (ts.isIdentifier(item.name) || ts.isStringLiteralLike(item.name)) ? item.name.text : null;
+              if (key === null || !(ts.isPropertyAssignment(item) || ts.isMethodDeclaration(item))) { commandsDynamic = true; return; }
+              const fn = ts.isMethodDeclaration(item) ? null : unwrap(item.initializer);
+              const entry = fn && (ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) ? { file, fn, model: m } : null;
+              commandIndex.set(key, commandIndex.has(key) ? null : entry);
+            }
+            return;
+          }
           const key = unwrap(node.arguments[0]);
-          if (!ts.isStringLiteralLike(key)) return;
+          if (!ts.isStringLiteralLike(key)) { commandsDynamic = true; return; }
+          // An overwritten command no longer runs the registered body.
+          if (add.name === 'overwrite') { overwritten.add(key.text); return; }
+          if (node.arguments.length < 2) return;
           const fn = unwrap(node.arguments.at(-1));
           const entry = (ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) ? { file, fn, model: m } : null;
           commandIndex.set(key.text, commandIndex.has(key.text) ? null : entry);
         });
       }
     }
+    if (commandsDynamic || overwritten.has(name)) return null;
     return commandIndex.get(name) ?? null;
   }
   function importersOf(target) {
@@ -1343,8 +1362,9 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
     resolve(file, specifier) { return resolveModule(file, specifier); },
     importersOf(target) { return importersOf(target); },
     // The one pinned `Cypress.Commands.add('<name>', fn)` registration of a
-    // custom command, as { file, fn, model }, or null (none, several, or a
-    // dynamic name or implementation).
+    // custom command, as { file, fn, model }, or null (none, several, an
+    // overwrite of that name, a dynamic implementation, or any addAll() or
+    // computed-name registration that could define it).
     cypressCommand(name) { return failures.length ? null : cypressCommand(name); },
     // Whether a pinned module this file imports only for its side effects
     // (`import './setup'`, transitively) calls `<x>.use(...)` with options

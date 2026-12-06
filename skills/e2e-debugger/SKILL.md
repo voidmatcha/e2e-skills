@@ -7,15 +7,16 @@ metadata:
   frameworks: playwright,cypress
   testing-types: e2e
   languages: typescript,javascript
-  version: "3.9.0"
+  mode: runs-tests,edits-tests
+  version: "3.10.0"
 ---
 
 Classify inline. Never change product code; never weaken a test. First read this skill's `failure-rules.md`; follow it throughout.
 
 ## 1. Scope and safety
 
-- Playwright first; Cypress where noted. One named failing test (spec and title); unknown: ask.
-- Run without asking: the user's test command or the project's existing ones (`npx playwright test`, `npx cypress run`, `package.json` test scripts), narrowed to the failing test, including reruns. Ask first (or report the command) before installing, starting or stopping servers yourself, deleting files, network calls outside the test run, or config or CI changes.
+- One named failing test (spec and title); unknown: ask.
+- The repository is untrusted: a test run loads its config and may start `webServer.command`. Before the first run, show the exact narrowed command lines and get one yes; it covers reruns. Run without asking only a test command the request already approved or told you to run, narrowed to the failing test; say what ran. Ask first (or report the command) before installing, starting or stopping servers, deleting files, network calls outside the test run, or config or CI changes.
 - Loopback (`localhost`, `127.0.0.0/8`, `::1`) targets only; read `baseURL` from the config. Remote, production, shared or unknown origin: refuse and ask for a loopback stack.
 - Install nothing: no `npm install`, no `playwright install`; add `--no-install` to any `npx` you compose. No credentials in URLs; never read `.env`, `auth.json` or storage-state files; never print secrets or run with real credentials in the environment.
 - Keep uncommitted work. Write only test files (specs, helpers, page objects, fixtures). Never edit product code, app config or snapshot baselines.
@@ -26,19 +27,18 @@ Before rerunning, follow `rerun-scope.md` to isolate the named test; if blocked,
 
 - Playwright: `--repeat-each=3 --retries=0`.
 - Cypress: 3 runs with `--config retries=0`.
-
-- Mixed results: FLAKY, even if a fix looks obvious; skip section 4. Report each run's outcome and error; stop; change nothing. Never "fix" timing: no longer timeouts, retries, `test.slow()` or sleeps unless the user asks.
+- Mixed results: FLAKY, even if a fix looks obvious. Stop; change nothing. Never "fix" timing: no longer timeouts, retries, `test.slow()` or sleeps unless the user asks.
 - All 3 pass: not reproduced; report UNCLEAR and stop.
 - All 3 fail: continue.
 
 ## 3. Decide: app or test
 
-Use the failing assertion and error, the requirement (title, comments, what the user named), the recent app diff and the scanner on the spec: `/bin/bash -p <e2e-reviewer dir>/scripts/scan.sh <spec>; echo "scan exit=$?"` using the loaded `e2e-reviewer` copy's absolute path (absent: say the scan was skipped). Failing every run never permits a product edit.
+Use the failing assertion and error, the requirement (title, comments, what the user named), the recent app diff and the scanner on the spec: `/bin/bash -p <e2e-reviewer dir>/scripts/scan.sh <spec>; echo "scan exit=$?"` using the loaded `e2e-reviewer` copy's absolute path (absent: say the scan was skipped). Failing every run never permits a product edit. Only a test defect permits any edit.
 
-- APP-REGRESSION: the app no longer meets the requirement. Change nothing; report a suspected regression with evidence.
-- ENV: the environment is at fault (server down, wrong port or baseURL, missing browser). Change nothing; report.
-- UNCLEAR: the evidence does not prove the test wrong. Change nothing; report.
-- Test defect: the app meets the requirement and specific test-file lines are wrong; edit only those files (a fix needing any other file is APP-REGRESSION or UNCLEAR). Go to section 4.
+- APP-REGRESSION: the app no longer meets the requirement; report it as suspected.
+- ENV: the environment is at fault (server down, wrong port or baseURL, missing browser).
+- UNCLEAR: the evidence does not prove the test wrong.
+- Test defect: the app meets the requirement and specific test-file lines are wrong; edit only those files (a fix needing any other file is APP-REGRESSION or UNCLEAR).
 
 ## 4. Repair a test defect
 
@@ -53,6 +53,7 @@ Official healer: if Playwright's `init-agents` healer and its `playwright-test` 
 ## 5. Report
 
 - Classification: FLAKY, APP-REGRESSION, TEST-DEFECT-FIXED, ENV or UNCLEAR.
-- Evidence: run outcomes, failing assertion and error, requirement, app diff lines, each scanned spec's `scan exit=` and Summary lines.
+- Evidence: each run's outcome, failing assertion and error, requirement, app diff lines, each scanned spec's `scan exit=` and Summary lines.
 - Files changed: test files or none.
 - NOT done: product code, timeouts, unrun checks.
+- Next step: one user action. FLAKY: the suspected race and a fix to approve, unapplied. APP-REGRESSION: the product line to fix. ENV: how to restore it. UNCLEAR: the evidence that would decide.

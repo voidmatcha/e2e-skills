@@ -20,10 +20,13 @@ function withSource(text,callback) {
   } finally {fs.rmSync(root,{recursive:true,force:true});}
 }
 const body=text=>`describe('x',()=>{it('x',()=>{\n${text}\n});});\n`;
+// `to.exist` is not #4f with the ambient Cypress expect: chai-jQuery makes it
+// a DOM existence check that fails on an empty collection (live probe,
+// lanes400/cyexist-probe, Cypress 15.19.0). See cypress-exist-truthiness.test.mjs.
 test('direct Cypress jQuery truthiness with ambient expect is a P0 candidate only',()=>{
   withSource(body("expect(Cypress.$('.x')).to.exist;\nexpect(Cypress.$('.x')).to.be.ok;\nexpect(Cypress.$('.x')).toBeTruthy();"),result=>{
     assert.deepEqual(result.findings.map(item=>[item.patternId,item.severity,item.disposition,item.line]),
-      [2,3,4].map(line=>['#4f','P0','candidate',line]));
+      [3,4].map(line=>['#4f','P0','candidate',line]));
     assert.deepEqual(result.diagnostics,[]);
   });
 });
@@ -45,13 +48,13 @@ test('Cypress runtime mutations remain incomplete without promoting a candidate'
     'expect=custom;', 'globalThis.expect=custom;', 'Object.assign(expect,{custom});',
     'const alias=expect;alias.custom=1;', 'let alias;alias=expect;Reflect.set(alias,"custom",1);',
     'const {expect:alias}=globalThis;Object.assign(alias,{custom});']) {
-    withSource(body(prefix+"expect(Cypress.$('.x')).to.exist;"),result=>{
+    withSource(body(prefix+"expect(Cypress.$('.x')).to.be.ok;"),result=>{
       assert.deepEqual(result.findings,[]);assert.ok(result.diagnostics.length,prefix);
     });
   }
 });
 test('bounded CLI preserves candidate policy without claiming complete coverage',()=>{
-  withSource(body("expect(Cypress.$('.missing')).to.exist;"),(_result,file)=>{
+  withSource(body("expect(Cypress.$('.missing')).to.be.ok;"),(_result,file)=>{
     for(const [policy,status] of [['p0',0],['p0-candidate',1]]) {
       const result=spawnSync(process.execPath,[path.join(repository,'packages/scanner/src/cli.mjs'),'--bounded-static','--fail-on',policy,file],{cwd:repository,encoding:'utf8',timeout:20000});
       assert.equal(result.status,status,result.stderr);const output=JSON.parse(result.stdout);

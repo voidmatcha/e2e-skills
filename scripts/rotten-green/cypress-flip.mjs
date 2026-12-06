@@ -23,7 +23,7 @@
 //       flipped-still-passes / flipped-fails-as-expected / flip-error / not-reached / flip-excluded
 //   gate flip       (#5a) the guarding condition is forced to its skip branch:
 //       gate-skippable / gate-required / gate-error / gate-unsupported (assertions on both
-//       branches, or a condition that calls something other than a read-only probe)
+//       branches, or a condition outside the supported source-screened probe shapes)
 //   handler disable (#3b: cy.on / Cypress.on 'fail' and 'uncaught:exception') the handler is
 //     disabled by renaming its event, and the reaching tests rerun:
 //       handler-masks-failure  a test that passed now fails: the handler was hiding a real error
@@ -66,15 +66,25 @@ const DISABLED_PREFIX = 'rg-disabled:';
 const SUBSTRING_CHAINERS = new Set(['contain', 'contains', 'include', 'includes', 'contain.text', 'include.text', 'have.string', 'contain.html', 'include.html', 'contain.value', 'include.value']);
 // Read-only probes a Cypress gate condition may call, with the largest argument count that is
 // still a read: jQuery traversal and getters, Cypress.env / Cypress.config / Cypress.$.
-// The receiver must be jQuery-like by its root identifier ($body, $el, jQuery) or the Cypress
-// global: `row.find(s)` or `cy.get(a).find(s)` may queue a command, which forcing the gate would drop.
-const jqueryReceiver = root => root.startsWith('$') || root === 'jQuery' || root === 'Cypress';
-const cypressGlobal = root => root === 'Cypress';
+// Only proven query subjects/Cypress.$ results are jQuery. A $ name alone is
+// insufficient; a queued cy.get(...).find(...) is still a command.
+const jqueryReceiver = origin => origin === 'jquery';
+const cypressGlobal = origin => origin === 'cypress';
+// These overloads write when their single argument is an object, including an object held in a
+// variable. A spread can also supply setter arguments. Only literal string keys prove a read;
+// dynamic keys remain unsupported, even when they happen to contain a string at runtime.
+const literalKeys = args => args.every(argument => ts.isStringLiteralLike(argument));
+const literalQuery = args => args.every(argument => ts.isStringLiteralLike(argument) || ts.isNumericLiteral(argument));
 export const CYPRESS_READ_ONLY = new Map([
-  ...['find', 'children', 'closest', 'parent', 'parents', 'siblings', 'next', 'prev', 'is', 'hasClass', 'eq', 'not', 'index', '$', 'attr', 'prop', 'css', 'data']
-    .map(name => [name, { max: 1, receiver: jqueryReceiver }]),
+  ...['find', 'children', 'closest', 'parent', 'parents', 'siblings', 'next', 'prev', 'is', 'hasClass', 'eq', 'not', 'index']
+    .map(name => [name, { max: 1, receiver: jqueryReceiver, arguments: literalQuery }]),
+  // $(html) constructs DOM. Refuse decoded '<', including escapes and templates;
+  // this conservatively excludes selectors whose attribute value contains '<'.
+  ['$', { max: 1, receiver: cypressGlobal, arguments: args => args.every(argument => ts.isStringLiteralLike(argument) && !argument.text.includes('<')) }],
+  ...['attr', 'prop', 'css', 'data']
+    .map(name => [name, { max: 1, receiver: jqueryReceiver, arguments: literalKeys }]),
   ...['text', 'val', 'html', 'width', 'height'].map(name => [name, { max: 0, receiver: jqueryReceiver }]),
-  ...['env', 'config'].map(name => [name, { max: 1, receiver: cypressGlobal }]),
+  ...['env', 'config'].map(name => [name, { max: 1, receiver: cypressGlobal, arguments: literalKeys }]),
 ]);
 const ABSENCE_CHAINERS = new Set(['be.hidden', 'be.empty', 'be.disabled', 'be.null', 'be.undefined', 'be.false']);
 
@@ -849,23 +859,25 @@ export function cypressRecover(cwd) {
     if (stat?.isSymbolicLink()) throw new FlipError(`${dir} is a symbolic link; refusing to recover through it`, 3);
   }
   // A Cypress run whose flipper was killed keeps running in its own process group: stop it before
-  // its spec is restored. The group is killed only when its owner is dead and it still holds a
-  // process started for this state directory.
+  // its spec is restored. Hold the project lock while checking the dead owner and exact job path.
   let groupsKilled = 0;
-  for (const dir of dirs) {
-    let names = [];
-    try { names = fs.readdirSync(dir); } catch { /* no state directory */ }
-    for (const name of names.filter(entry => /^cypress-group-\d+-/.test(entry))) {
-      let record = null;
-      try { record = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')); } catch { /* unreadable */ }
-      if (!Number.isInteger(record?.pgid) || record.pgid <= 1 || !Number.isInteger(record.owner) || pidAlive(record.owner)) continue;
-      const fullCommandFlags = process.platform === 'linux' ? '-af' : '-fl';
-      const members = spawnSync('pgrep', ['-g', String(record.pgid), fullCommandFlags], { encoding: 'utf8' }).stdout ?? '';
-      if (!members.includes(STATE_DIR)) continue;
-      try { process.kill(-record.pgid, 'SIGKILL'); groupsKilled++; } catch { /* already gone */ }
+  const result = recover(cwd, () => {
+    for (const dir of dirs) {
+      let names = [];
+      try { names = fs.readdirSync(dir); } catch { /* no state directory */ }
+      for (const name of names.filter(entry => /^cypress-group-\d+-/.test(entry))) {
+        let record = null;
+        try { record = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')); } catch { /* unreadable */ }
+        const job = path.join(dir, name.replace('cypress-group-', 'cypress-job-'));
+        if (!Number.isInteger(record?.pgid) || record.pgid <= 1 || !Number.isInteger(record.owner) || pidAlive(record.owner) || record.job !== job) continue;
+        const fullCommandFlags = process.platform === 'linux' ? '-af' : '-fl';
+        const members = spawnSync('pgrep', ['-g', String(record.pgid), fullCommandFlags], { encoding: 'utf8' }).stdout ?? '';
+        const jobArgument = new RegExp(`(?:^|\\s)${job.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\s|$)`);
+        if (!members.split('\n').some(line => jobArgument.test(line))) continue;
+        try { process.kill(-record.pgid, 'SIGKILL'); groupsKilled++; } catch { /* already gone */ }
+      }
     }
-  }
-  const result = recover(cwd);
+  });
   let removed = 0;
   for (const dir of dirs) {
     try {

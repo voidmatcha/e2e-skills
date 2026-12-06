@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GUIDANCE, guidanceText, main } from '../src/setup-cli.mjs';
+import { GUIDANCE, guidanceSummary, guidanceText, main } from '../src/setup-cli.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '../../..'), shipped = path.resolve(here, '../guidance');
 const temp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-guidance-')));
@@ -102,4 +102,17 @@ test('guidance is opt-in and parses fail-closed', async () => {
   ]) await assert.rejects(main(['guidance', ...args], { runtimeRoot: '/missing' }), /requires|required|duplicate|unknown/);
   assert.deepEqual(fs.readdirSync(dir), []);
   for (const command of ['install', 'doctor']) await assert.rejects(main([command, '--host', 'claude', '--memo'], { runtimeRoot: '/missing' }), /unknown/);
+});
+test('the stderr summary says in plain words whether anything was written', async () => {
+  const dir = project(), target = path.join(dir, 'AGENTS.md');
+  const dry = (await run(['--host', 'codex', '--project', dir, '--memo', '--dry-run'])).report;
+  assert.match(guidanceSummary(dry), /^Dry run: nothing was written\. Without --dry-run this would create AGENTS\.md with the test-authoring-memo text/);
+  assert.equal(fs.existsSync(target), false);
+  const written = (await run(['--host', 'codex', '--project', dir, '--memo'])).report;
+  assert.match(guidanceSummary(written), /^Created AGENTS\.md with the test-authoring-memo text/);
+  const again = (await run(['--host', 'codex', '--project', dir, '--memo'])).report;
+  assert.match(guidanceSummary(again), /^No change: AGENTS\.md already holds the current test-authoring-memo text/);
+  const more = (await run(['--host', 'codex', '--project', dir, '--memo', '--policy'])).report;
+  assert.match(guidanceSummary(more), /^Updated AGENTS\.md with the test-failure-policy text/);
+  for (const report of [dry, written, again, more]) assert.ok(guidanceSummary(report).includes(target));
 });

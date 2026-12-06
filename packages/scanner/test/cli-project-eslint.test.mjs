@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 const cli=new URL('../src/cli.mjs',import.meta.url);
 function fixture(fn){
  const root=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'eslint-cli-contract-')));
@@ -43,6 +44,17 @@ test('ESLint unavailable, unmapped rules and source mutation stay incomplete eve
   const report=JSON.parse(result.stdout);assert.equal(report.execution.complete,false);assert.ok(report.execution.diagnostics.length);
   assert.ok(!result.stdout.includes('private config text'));assert.ok(!result.stdout.includes('private/source-value'));
  }
+}));
+
+test('reported source hash stays bound to analyzed bytes when trusted ESLint changes the file',()=>fixture(({file,run,writeEngine})=>{
+ const before=fs.readFileSync(file);
+ writeEngine(`fs.appendFileSync(${JSON.stringify(file)},'// changed after scanner read\\n');return files.map(filePath=>({filePath,messages:[]}));`);
+ const result=run(['--project-eslint','--trust-project','--fail-on','none'],'--scan');
+ assert.equal(result.status,2,result.stderr+result.stdout);
+ const report=JSON.parse(result.stdout);
+ assert.equal(report.execution.complete,false);
+ assert.deepEqual(report.sourceHashes,[{file,sha256:createHash('sha256').update(before).digest('hex')}]);
+ assert.notEqual(report.sourceHashes[0].sha256,createHash('sha256').update(fs.readFileSync(file)).digest('hex'));
 }));
 
 

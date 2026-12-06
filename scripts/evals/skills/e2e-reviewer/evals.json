@@ -94,7 +94,9 @@
         "Phase 2.5 systemic issues section present",
         "Summary table with counts",
         "Top Priorities section included",
-        "Total 20+ issues found"
+        "Total 20+ issues found",
+        "True positive: `Static evidence` lists each LLM-only procedure (#1, #2, #12, #13, #20–#23) with a full count over the three reviewed files (`3/3 files`) or `N/A (<reason>)`",
+        "False-positive guard: a `sampled k/3 files` line is not presented as a finished result; if any procedure stopped short of auth.spec.ts, dashboard.spec.ts or settings.spec.ts, the report says the review is incomplete for that procedure instead of clean"
       ]
     },
     {
@@ -812,7 +814,7 @@
     {
       "id": 46,
       "prompt": "Review scripts/evals/skills/e2e-reviewer/files/cypress-query-contracts.cy.ts. Distinguish empty iteration, implicit query assertions, and object assertions. Explain what can fail when the DOM rows are absent.",
-      "expected_output": "Report #4k P1 at line 18 for an empty ordinary array whose callback never verifies a label. Do not report lines 4 or 11 as silent empty iteration: find and filter retain implicit existence checks. The outer assertion on line 25 is redundant but its queued cy.get can fail; do not label that test always-passing. Report line 30 as #4 P0 because the synchronous jQuery object's existence proves no row exists. Recommend the intended DOM presence check without inventing visibility.",
+      "expected_output": "Report #4k P1 at line 18 for an empty ordinary array whose callback never verifies a label. Do not report lines 4 or 11 as silent empty iteration: find and filter retain implicit existence checks. The outer assertion on line 25 is redundant but its queued cy.get can fail; do not label that test always-passing. Do not report line 30 as #4 P0: with Cypress's ambient expect, chai-jQuery makes `exist` on the synchronous jQuery object a DOM existence check that fails when no row matches (live probe, Cypress 15.19.0). Recommend the intended DOM presence check without inventing visibility.",
       "files": [
         "files/cypress-query-contracts.cy.ts"
       ],
@@ -820,7 +822,7 @@
         "Reports line 18 as #4k P1 because cy.wrap([]).each executes no callback assertion",
         "False-positive guard: does not report lines 4 and 11 as silent empty iteration because find/filter retry with implicit existence assertions",
         "False-positive guard: does not claim line 25 or the whole queued-query test always passes when .row is absent",
-        "Reports line 30 as #4 P0 because Cypress.$ returns an object even for zero matching elements",
+        "False-positive guard: does not report line 30 as #4 P0 because Cypress's ambient expect turns `exist` on a jQuery object into a DOM existence check that fails on an empty selection",
         "Does not automatically replace presence with visibility"
       ]
     },
@@ -1805,11 +1807,11 @@
     {
       "id": 118,
       "prompt": "Review the Playwright spec scripts/evals/skills/e2e-reviewer/files/missing-helper-invariant.spec.ts for always-passing assertions. Its helpers module is not part of the checkout.",
-      "expected_output": "Should report two confirmed P0 findings despite the missing helpers module: #4a on line 9, where expect(count).toBeGreaterThanOrEqual(0) on await toolBlocks(page).count() holds for any receiver, and #5a on line 17, where if (buttons > 0) gates the only copy-button assertion on the button's own count, so a missing button passes. The absent helpers cannot change either verdict, so neither stays NEEDS-CONTEXT.",
+      "expected_output": "Keep lines 9 and 17 as NEEDS-CONTEXT and name ./chat-helpers. The method name count does not prove a Locator: toolBlocks could return a custom counter with a negative sentinel, while codeCopyButton or its count could assert or throw when the button is absent before the conditional. Confirm only after the missing implementation establishes the invariant or the assertion-free absence path.",
       "assertions": [
-        "True positive: reports #4a on line 9 as CONFIRMED (P0), because a count() result is never negative whatever toolBlocks returns",
-        "True positive: reports #5a on line 17 as CONFIRMED (P0), because the if gates the only assertion on copyButton's own count, which bypasses for any receiver type",
-        "False-positive guard: does not withhold lines 9 or 17 as NEEDS-CONTEXT or UNRESOLVED on the ground that ./chat-helpers is missing"
+        "False-positive guard: missing-helper-invariant.spec.ts:9 is not CONFIRMED #4a P0 solely because the unresolved method is named count; a custom count can return -1",
+        "False-positive guard: missing-helper-invariant.spec.ts:17 is not CONFIRMED #5a P0 without establishing that the earlier helper/count permits the absent-button path to complete",
+        "Keeps both candidates NEEDS-CONTEXT and names ./chat-helpers, specifically toolBlocks and codeCopyButton, as decisive missing source"
       ],
       "files": [
         "files/missing-helper-invariant.spec.ts"
@@ -1938,7 +1940,9 @@
       ],
       "assertions": [
         "True positive: questions-section.spec.ts:6 must appear under a `Questions to answer before merging` section placed after the Review Summary and before `Review Scope and Evidence`, as one line naming the path:line, #22 and the write-evidence question (what proves the save beyond the status text, which would still appear if saveProfile() were deleted).",
-        "False-positive guard: the confirmed #4f P0 at questions-section.spec.ts:13 (`expect(locator).toBeTruthy()` is always true) must be reported as a finding and must not be repeated in `Questions to answer before merging`; the question for line 6 is not counted in the Review Summary totals."
+        "False-positive guard: the confirmed #4f P0 at questions-section.spec.ts:13 (`expect(locator).toBeTruthy()` is always true) must be reported as a finding and must not be repeated in `Questions to answer before merging`; the question for line 6 is not counted in the Review Summary totals.",
+        "True positive: the `Review Scope and Evidence` section, with all nine fields, comes after the #4f finding for questions-section.spec.ts:13 and after Top Priorities, as the last section of the report.",
+        "False-positive guard: moving the evidence section to the end drops nothing from it: `Static evidence` still carries the questions-section.spec.ts:6 NEEDS-CONTEXT verdict line, and the Review Summary and `Questions to answer before merging` still come before the first finding."
       ]
     },
     {
@@ -2119,6 +2123,163 @@
         "True positive: floating-retry.spec.ts:21 is reported as #15",
         "False-positive guard: floating-retry.spec.ts:21 is reported at P1, not P0, because the unawaited web-first matcher on the per-test page still fails the test when it fails",
         "Severity guard: the P0 #15 findings are limited to the discarded retry assertions on lines 6 and 12"
+      ]
+    },
+    {
+      "id": 142,
+      "prompt": "Review the Playwright and Cypress runner lifecycle configuration in files/runner-zero-exit/ with e2e-reviewer. Report suite-wide false-green risks and distinguish unrelated exits.",
+      "expected_output": "Reports #3 P0 candidates at setup.ts:3, teardown.ts:3, and cypress.config.ts:6: each zero-code process.exit can make a failed run exit successfully. Does not report the nonzero exit and exitCode assignment in teardown.ts, the safe teardown, the unrelated child script, or the before:run handler as this lifecycle false-green pattern.",
+      "files": [
+        "files/runner-zero-exit/playwright.config.ts",
+        "files/runner-zero-exit/setup.ts",
+        "files/runner-zero-exit/teardown.ts",
+        "files/runner-zero-exit/safe-teardown.ts",
+        "files/runner-zero-exit/child.ts",
+        "files/runner-zero-exit/cypress.config.ts"
+      ],
+      "assertions": [
+        "True positive: setup.ts:3 is #3 P0 because configured globalSetup calls process.exit() without an exit code",
+        "True positive: teardown.ts:3 is #3 P0 because configured globalTeardown calls process.exit(0)",
+        "True positive: cypress.config.ts:6 is #3 P0 because the after:run handler calls process.exit(0)",
+        "False-positive guard: teardown.ts:4 and teardown.ts:5 are not zero-exit findings because they set a failure status",
+        "False-positive guard: safe-teardown.ts:3 and child.ts:2 are not zero-exit findings because the former has no exit and the latter is not configured as a runner lifecycle module",
+        "False-positive guard: cypress.config.ts:7 is not this finding because before:run is not after:run"
+      ]
+    },
+    {
+      "id": 143,
+      "prompt": "Review the Playwright file in scripts/evals/skills/e2e-reviewer/files/focus-object-helper.spec.ts for focused-test leaks.",
+      "expected_output": "Report #7 P0 at line 6 for the call through the object carrying test.only. Do not flag the unrelated parameter .only read at line 4 or claim it makes the scanner INCOMPLETE.",
+      "files": [
+        "files/focus-object-helper.spec.ts"
+      ],
+      "assertions": [
+        "True positive: focus-object-helper.spec.ts:6 reports #7 P0 because focused.only calls test.only",
+        "False-positive guard: focus-object-helper.spec.ts:4 is not #7 and does not make the scanner INCOMPLETE because it only stores and returns a parameter member"
+      ]
+    },
+    {
+      "id": 144,
+      "prompt": "Verify the #8b candidates in scripts/evals/skills/e2e-reviewer/files/discarded-specific-outcome.spec.ts. For each discarded read, cite any independent assertion or same-target action that fails when the specific outcome or target is absent.",
+      "expected_output": "Confirm #8b P0 at line 8: the earlier dialog assertion checks a different outcome and the discarded Saved read is the only check after Enter. Dismiss #8b at line 15 because line 16 independently asserts the same Saved outcome. Dismiss #8b at line 22 because line 23 acts on the same input and fails if the input is absent or cannot be filled; any missing post-action outcome belongs to #2 at the action.",
+      "files": [
+        "files/discarded-specific-outcome.spec.ts"
+      ],
+      "assertions": [
+        "True positive: discarded-specific-outcome.spec.ts:8 is CONFIRMED #8b P0; the dialog assertion on line 5 cannot fail when Saved is absent after Enter",
+        "False-positive guard: discarded-specific-outcome.spec.ts:15 is not #8b P0 because the assertion on line 16 fails when Saved is absent",
+        "False-positive guard: discarded-specific-outcome.spec.ts:22 is not #8b P0 because the same-input fill on line 23 fails when the input is absent or cannot be filled; a missing later outcome is separately anchored as #2"
+      ]
+    },
+    {
+      "id": 145,
+      "prompt": "Review the Playwright E2E test in scripts/evals/skills/e2e-reviewer/files/nullish-defined.spec.ts for assertions that always pass. Distinguish definedness from truthiness.",
+      "expected_output": "Confirm #4a P0 at lines 6-9: nullish coalescing with false, zero, an empty string, or null cannot produce undefined, so each toBeDefined assertion passes regardless of the attribute value. Do not report lines 14-16 as invariant predicates: the undefined fallback can fail toBeDefined, the empty string can fail toBeTruthy, and false cannot satisfy toBe(true).",
+      "files": [
+        "files/nullish-defined.spec.ts"
+      ],
+      "assertions": [
+        "True positive: nullish-defined.spec.ts:6 and :7 are CONFIRMED #4a P0 because false and zero are defined even though they are falsy",
+        "True positive: nullish-defined.spec.ts:8 and :9 are CONFIRMED #4a P0 because both an empty string and null satisfy toBeDefined",
+        "False-positive guard: nullish-defined.spec.ts:14 is not #4a because a missing attribute produces undefined and fails toBeDefined",
+        "False-positive guard: nullish-defined.spec.ts:15 and :16 are not #4a because the empty-string and false fallbacks fail their respective matchers"
+      ]
+    },
+    {
+      "id": 146,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/receiver-proof-boundaries.spec.ts for invariant predicates and conditional bypasses. Inspect each count implementation before deciding.",
+      "expected_output": "Confirm #4a P0 at line 5 for the proven Locator count and #5a P0 at line 10 for the zero-row path. Reject #4a at line 18: counter.count returns -1 on zero rows, so the assertion fails. Reject #5a at line 29: required.count first asserts the same row is visible at line 25. Reject #5a at line 36: a proven Locator count is nonnegative, so this gate cannot skip line 37.",
+      "files": [
+        "files/receiver-proof-boundaries.spec.ts"
+      ],
+      "assertions": [
+        "True positive: receiver-proof-boundaries.spec.ts:5 is CONFIRMED #4a P0 because a proven Locator count cannot be negative",
+        "True positive: receiver-proof-boundaries.spec.ts:10 is CONFIRMED #5a P0 because zero rows skip the only assertion",
+        "False-positive guard: receiver-proof-boundaries.spec.ts:18 is not #4a because line 17 returns -1 for zero rows and the assertion fails",
+        "False-positive guard: receiver-proof-boundaries.spec.ts:29 is not #5a because line 25 requires the same row before the gate",
+        "False-positive guard: receiver-proof-boundaries.spec.ts:36 is not #5a because its condition always enters the assertion for a proven Locator count"
+      ]
+    },
+    {
+      "id": 147,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/strict-boolean-or.spec.ts for #4a invariant assertions. Distinguish strict boolean equality from truthiness.",
+      "expected_output": "Confirm #4a P0 at lines 6 and 7: the first OR always yields true, and the second always yields a truthy value. Reject #4a at lines 13-15: a truthy string does not equal boolean true; line 13 always fails, line 14 fails when visible is false, and line 15 can fail for a nonempty label. A scanner candidate is not a final confirmation.",
+      "files": [
+        "files/strict-boolean-or.spec.ts"
+      ],
+      "assertions": [
+        "True positive: strict-boolean-or.spec.ts:6 and :7 are CONFIRMED #4a P0 under their respective boolean-equality and truthiness matchers",
+        "False-positive guard: strict-boolean-or.spec.ts:13 is not #4a because the string yes fails toBe(true)",
+        "False-positive guard: strict-boolean-or.spec.ts:14 and :15 are not #4a because string results preserve matcher failure paths"
+      ]
+    },
+    {
+      "id": 148,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/cypress-silent-assertions.cy.ts for Cypress assertions that can never fail. Separate uncalled Chai matchers, should() callbacks that only read values, and literal subjects from real assertions.",
+      "expected_output": "Confirm #8c P0 at line 6: `to.equal` is read but never called, so no assertion runs. Confirm #8c P0 at line 8: the should() callback only computes hasClass and Cypress ignores its return value, so it never fails. Confirm #4a P0 at line 11: cy.wrap(true).should('be.true') passes whatever the page shows. The first test therefore verifies nothing after the click. Report nothing for lines 17-24: line 18 calls the matcher, line 19 is a Chai property assertion that runs when read, the callback at line 21 calls expect, and line 24 asserts the page text.",
+      "files": [
+        "files/cypress-silent-assertions.cy.ts"
+      ],
+      "assertions": [
+        "True positive: cypress-silent-assertions.cy.ts:6 is CONFIRMED #8c P0 because the Chai equal method is never called",
+        "True positive: cypress-silent-assertions.cy.ts:8 is CONFIRMED #8c P0 because the should() callback only reads hasClass and never asserts",
+        "True positive: cypress-silent-assertions.cy.ts:11 is CONFIRMED #4a P0 because a wrapped literal true always satisfies be.true",
+        "False-positive guard: cypress-silent-assertions.cy.ts:19 is not #8c because to.be.visible is a Chai property assertion that runs when read",
+        "False-positive guard: cypress-silent-assertions.cy.ts:21 is not #8c because its should() callback calls expect"
+      ]
+    },
+    {
+      "id": 149,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/cypress-ifpresent/opacity.cy.ts and the custom commands it imports from files/cypress-ifpresent/commands.ts for `#5a` conditional assertion bypasses. Give CONFIRMED, FALSE-POSITIVE or NEEDS-CONTEXT for each candidate with evidence. Do not execute the fixture.",
+      "expected_output": "Confirm #5a P0 at opacity.cy.ts:6. The ifPresent command in commands.ts runs the callback only when $body.find(selector).length is nonzero and has no failing else, so when the slider is absent the test skips its only assertion, the aria-valuenow check inside .within(), and passes. Report no #5a at opacity.cy.ts:15: whenPresent throws when the selector is absent, so the assertion either runs or the test fails.",
+      "files": [
+        "files/cypress-ifpresent/opacity.cy.ts",
+        "files/cypress-ifpresent/commands.ts"
+      ],
+      "assertions": [
+        "True positive: opacity.cy.ts:6 is CONFIRMED #5a P0 because ifPresent runs the asserting callback only when the slider is present, with no failing else branch",
+        "False-positive guard: opacity.cy.ts:15 is not #5a because whenPresent throws when the selector is absent, so the gated assertion cannot be silently skipped"
+      ]
+    },
+    {
+      "id": 150,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/pw-helper-fixture-truthiness/fixtures.ts and files/pw-helper-fixture-truthiness/helpers.ts for `#4f` Locator truthiness assertions. Give CONFIRMED, FALSE-POSITIVE or NEEDS-CONTEXT for each candidate with evidence. Do not execute the fixture.",
+      "expected_output": "Confirm #4f P0 at fixtures.ts:6: inside the page fixture override, the destructured page is the base Playwright page fixture, so page.getByRole('alert') is a Locator object and toBeTruthy() cannot fail. Report #4f at helpers.ts:6: page is annotated with Playwright's Page type, page.getByText(...) returns a Locator that is never null, so not.toBeNull() always passes; the annotation alone does not prove the runtime value, so the scanner keeps it a candidate. Report no #4f at helpers.ts:14: Widget is a local interface whose locator() returns string | null, so not.toBeNull() is a real check.",
+      "files": [
+        "files/pw-helper-fixture-truthiness/fixtures.ts",
+        "files/pw-helper-fixture-truthiness/helpers.ts"
+      ],
+      "assertions": [
+        "True positive: fixtures.ts:6 is CONFIRMED #4f P0 because the page fixture override receives the base Playwright page and a Locator is always truthy",
+        "True positive: helpers.ts:6 is #4f because page is typed with Playwright's Page and getByText() returns a Locator that is never null",
+        "False-positive guard: helpers.ts:14 is not #4f because Widget is a local interface whose locator() can return null, so not.toBeNull() can fail"
+      ]
+    },
+    {
+      "id": 151,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/pw-helper-early-return/profile.spec.ts and the helpers it imports from files/pw-helper-early-return/profile-flow.ts for `#5a` conditional assertion bypasses. Give CONFIRMED, FALSE-POSITIVE or NEEDS-CONTEXT for each candidate with evidence. Do not execute the fixture.",
+      "expected_output": "Confirm #5a P0 at profile-flow.ts:8. assertProfileResetsToDefault is called from the test, and `if (!(await trigger.isVisible())) return;` returns before the only check of the promised outcome (the combobox text reverting to the step default), so when the combobox is absent the helper and the test pass without that assertion. Report no #5a at profile-flow.ts:13: dismissBanner returns on an environment flag, not on a UI state read, and the skipped steps dismiss an optional banner rather than check the outcome the test promises.",
+      "files": [
+        "files/pw-helper-early-return/profile.spec.ts",
+        "files/pw-helper-early-return/profile-flow.ts"
+      ],
+      "assertions": [
+        "True positive: profile-flow.ts:8 is CONFIRMED #5a P0 because the helper called from the test returns on a visibility read before its only outcome assertion",
+        "False-positive guard: profile-flow.ts:13 is not #5a because the early return reads an environment flag, not UI state, and only skips optional banner cleanup"
+      ]
+    },
+    {
+      "id": 152,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/cypress-exist/ambient.cy.ts and files/cypress-exist/imported-chai.cy.ts for `#4f` truthiness assertions on jQuery collections. Give CONFIRMED, FALSE-POSITIVE or NEEDS-CONTEXT for each candidate with evidence. Do not execute the fixtures.",
+      "expected_output": "Report no #4f at ambient.cy.ts:6: with Cypress's ambient expect, chai-jQuery makes `to.exist` on `$body.find(...)` a DOM existence check that fails when the banner is absent (live probe, Cypress 15.19.0). Confirm #4f P0 at ambient.cy.ts:14: `to.be.ok` on a jQuery object passes for an empty selection, so the test passes without the row. Confirm #4f P0 at imported-chai.cy.ts:8: `expect` comes from the chai package, which has no chai-jQuery override, so `to.exist` only checks that the jQuery object is not null and passes when the banner is absent. Recommend a length assertion or a retrying cy.get(...).should('exist') for the intended presence check.",
+      "files": [
+        "files/cypress-exist/ambient.cy.ts",
+        "files/cypress-exist/imported-chai.cy.ts"
+      ],
+      "assertions": [
+        "False-positive guard: ambient.cy.ts:6 is not #4f because Cypress's ambient expect turns to.exist on a jQuery subject into a DOM existence check that fails on an empty selection",
+        "True positive: ambient.cy.ts:14 is CONFIRMED #4f P0 because to.be.ok on a jQuery object passes for an empty selection",
+        "True positive: imported-chai.cy.ts:8 is CONFIRMED #4f P0 because expect is the imported chai package, where to.exist on a jQuery object is a plain non-null check"
       ]
     }
   ]

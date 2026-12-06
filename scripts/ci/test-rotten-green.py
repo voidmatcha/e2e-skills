@@ -98,30 +98,75 @@ def test_reporter(node: str) -> None:
     script = f'''
 import Reporter from {json.dumps(REPORTER.as_uri())};
 const out = process.argv[1];
+const fs = await import('node:fs');
+const file = out + '.spec.mjs'; fs.writeFileSync(file, '// owned source\\n');
 const r = new Reporter({{ outputFile: out }});
 r.onBegin({{ rootDir: "/", version: "1.62.0" }});
-const loc = (line, column) => ({{ file: "/p/a.spec.mjs", line, column }});
+const loc = (line, column) => ({{ file, line, column }});
 const test = {{ id: "t1", titlePath: () => ["", "chromium", "a.spec.mjs", "t"], parent: {{ project: () => ({{ name: "chromium" }}) }},
   location: loc(3, 1), expectedStatus: "passed" }};
-r.onTestEnd(test, {{ retry: 0, status: "passed", steps: [
+const result = {{ retry: 0, status: "passed", steps: [
   {{ category: "fixture", title: "page", steps: [] }},
   {{ category: "expect", title: 'Expect "toPass"', location: loc(9, 80), steps: [
     {{ category: "expect", title: 'Expect "toHaveText"', location: loc(9, 40), error: {{ message: "x" }}, steps: [] }}] }},
   {{ category: "expect", title: 'Expect "toBe"', location: loc(10, 5), error: {{ message: "y" }}, steps: [] }},
   {{ category: "expect", title: 'Expect "toBe"', steps: [] }},
-] }});
-r.onEnd({{ status: "passed" }});
+] }};
+r.onTestBegin(test, result);
+r.onTestEnd(test, result);
+if (process.argv[2] !== "no-end") r.onEnd({{ status: "passed" }});
 '''
     with tempfile.TemporaryDirectory() as temporary:
         out = Path(temporary) / "steps.json"
         subprocess.run([node, "--input-type=module", "-e", script, str(out)], check=True, timeout=60)
         report = json.loads(out.read_text())
     check(report["schema"] == "e2e-skills-rotten-green-playwright-v1", "reporter schema")
+    check(len(report["tests"][0]["sourceHashes"]) == 1 and not report["tests"][0]["sourceHashErrors"], "reporter retains verified observed source hash")
     steps = report["tests"][0]["steps"]
     check([s["line"] for s in steps] == [9, 9, 10], f"located expect steps only: {steps}")
     check(steps[1]["insideRetry"] and steps[1]["error"], "inner toPass attempt is marked insideRetry")
     check(not steps[2]["insideRetry"] and steps[2]["error"], "top-level failed expect is not a retry")
     check(report["tests"][0]["project"] == "chromium" and report["tests"][0]["status"] == "passed", "test status")
+    with tempfile.TemporaryDirectory() as temporary:
+        out = Path(temporary) / "steps.json"
+        subprocess.run([node, "--input-type=module", "-e", script, str(out), "no-end"], check=True, timeout=60)
+        partial = Path(f"{out}.partial.jsonl")
+        lines = [json.loads(line) for line in partial.read_text().splitlines()]
+        check(not out.exists() and lines[0].get("begin") and len([line for line in lines if "test" in line]) == 1,
+              f"partial reporter log survives a missing onEnd: {lines}")
+        subprocess.run([node, "--input-type=module", "-e", script, str(out)], check=True, timeout=60)
+        check(out.exists() and not partial.exists(), "onEnd publishes final report and removes partial log")
+
+
+def test_reporter_source_binding(node: str) -> None:
+    script = r'''
+import fs from 'node:fs';
+import path from 'node:path';
+import Reporter from REPORTER_URI;
+const root=process.argv[1], file=path.join(root,'owned.spec.mjs'), helper=path.join(root,'helper.mjs');
+const check=(ok,label)=>{if(!ok)throw new Error(label);};
+for(const when of ['unchanged','during-test','after-test','helper-changed','unsupported-explicit']) {
+ fs.writeFileSync(file,'// owned source');fs.writeFileSync(helper,'// helper');
+ const out=path.join(root,when+'.json'),r=new Reporter({outputFile:out});r.onBegin({rootDir:root});
+ const test={id:when,location:{file,line:1,column:1},titlePath:()=>[when],expectedStatus:'passed'};
+ const step={category:'test.step',title:'helper',location:{file:helper,line:1,column:1},steps:[]};
+ const result={status:'passed',retry:0,steps:[step]};
+ if(when==='unsupported-explicit') process.env.E2E_ROTTEN_GREEN_SOURCE_FILE=path.join(root,'secret.json');
+ r.onTestBegin(test,result);r.onStepBegin(test,result,step);
+ if(when==='during-test')fs.appendFileSync(file,' changed');
+ if(when==='helper-changed')fs.appendFileSync(helper,' changed');
+ r.onTestEnd(test,result);
+ if(when==='after-test')fs.appendFileSync(file,' changed');
+ r.onEnd({status:'passed'});delete process.env.E2E_ROTTEN_GREEN_SOURCE_FILE;
+ const record=JSON.parse(fs.readFileSync(out)).tests[0];
+ if(when==='unchanged')check(record.sourceHashes.length===2&&!record.sourceHashErrors.length,'unchanged source control');
+ else check(record.sourceHashErrors.length>0,'drift/unsupported source refusal '+when);
+ if(['during-test','after-test'].includes(when))check(!record.sourceHashes.some(entry=>entry.file===file),'changed test source is not retained');
+ if(when==='helper-changed')check(!record.sourceHashes.some(entry=>entry.file===helper),'changed helper source is not retained');
+}
+'''.replace('REPORTER_URI', json.dumps(REPORTER.as_uri()))
+    with tempfile.TemporaryDirectory() as temporary:
+        subprocess.run([node, '--input-type=module', '-e', script, temporary], check=True, timeout=60)
 
 
 def test_matcher(node: str) -> None:
@@ -143,6 +188,8 @@ def test_matcher(node: str) -> None:
               f"scanner flags the fixture shapes: {sorted(flagged)}")
 
         def run(tests: list[dict]) -> dict:
+            for record in tests:
+                record["sourceHashes"] = [{"file": str(spec), "sha256": hashlib.sha256(spec.read_bytes()).hexdigest()}]
             steps = {"schema": "e2e-skills-rotten-green-playwright-v1", "tests": tests}
             (root / "steps.json").write_text(json.dumps(steps), encoding="utf-8")
             done = subprocess.run([node, str(MATCHER), "--scan", str(root / "scan.json"), "--steps", str(root / "steps.json")],
@@ -199,6 +246,53 @@ def test_matcher(node: str) -> None:
               "an entered test that never ran the reader assertion is proven")
 
 
+def test_matcher_attribution(node: str) -> None:
+    script = r'''
+import fs from 'node:fs';
+import path from 'node:path';
+import {match, SourceIndex, sourceHash} from MATCHER_URI;
+const root=process.argv[1];
+const test=(file,extra={})=>({file,line:1,column:1,title:'owned',status:'passed',expectedStatus:'passed',steps:[],...extra});
+const pos=(text,needle)=>{const at=text.indexOf(needle);return {line:text.slice(0,at).split('\n').length,column:at-text.lastIndexOf('\n',at-1)};};
+function check(name,text,needle,makeTests,expected,options={}) {
+ const file=path.join(root,name+'.mjs');fs.writeFileSync(file,text);
+ const start=text.indexOf(needle), source=new SourceIndex(file), end=source.smallestContaining(start,start+2).getEnd();
+ const hashes=[{file,sha256:sourceHash(source.bytes)}], finding={file,patternId:options.pattern??'#5a',severity:'P0',start,end,...pos(text,needle)};
+ const steps={schema:'e2e-skills-rotten-green-playwright-v1',runStatus:'passed',globalErrors:0,tests:makeTests(file).map(test=>({...test,sourceHashes:hashes})),...options.run};
+ let v8Directory=null;
+ if(options.coverage) {
+  v8Directory=path.join(root,name+'-coverage');fs.mkdirSync(v8Directory);
+  const ranges=[{startOffset:0,endOffset:text.length,count:1}];
+  if(options.coverage==='skipped') ranges.push({startOffset:start,endOffset:text.length-2,count:0});
+  fs.writeFileSync(path.join(v8Directory,'coverage-owned.json'),JSON.stringify({result:[{url:new URL('file://'+file).href,functions:[{functionName:'owned',ranges}]}]}));
+ }
+ const result=match({scan:{schema:'e2e-skills-node-scan-v1',sourceHashes:hashes,findings:[finding]},steps,v8Directory});
+ const actual=result.candidates[0].classification;
+ if(actual!==expected) throw new Error(name+': '+actual+'; '+result.candidates[0].reason);
+}
+const helper='export function helper(enabled) { if (enabled) expect(1).toBe(1); }\n';
+check('v8-only-skipped',helper,'if (enabled)',file=>[test(file)],'not-covered',{coverage:'skipped'});
+check('v8-only-executed',helper,'if (enabled)',file=>[test(file)],'not-covered',{coverage:'executed'});
+check('v8-only-handler','export function helper() { try { throw 1; } catch {} }\n','catch',file=>[test(file)],'not-covered',{pattern:'#3',coverage:'executed'});
+const nested="export function outer(enabled) { if (enabled) expect(1).toBe(1); return function inner(){ test.step('inner',()=>{}); }; }\n";
+check('nested-step',nested,'if (enabled)',file=>[test(file,{steps:[{file,...pos(nested,'test.step'),category:'test.step'}]})],'not-covered');
+const arbitrary="helper(()=>{if(false) expect(1).toBe(1)}); test('actual',()=>{});\n";
+check('same-line-arbitrary-callback',arbitrary,'if(false)',file=>[test(file)],'not-covered');
+const official="import {test,expect} from '@playwright/test';\ntest('actual',()=>{if(false) expect(1).toBe(1)});\n";
+check('official-callback',official,'if(false)',file=>[test(file,pos(official,"test('actual'"))],'never-executed-in-passing-run');
+check('global-error',official,'if(false)',file=>[test(file,pos(official,"test('actual'"))],'not-covered',{run:{globalErrors:1,runStatus:'failed'}});
+check('reported-assertion',official,'if(false)',file=>[test(file,{steps:[{file,...pos(official,'toBe'),category:'expect'}]})],'executed');
+const other="import {test,expect} from '@playwright/test';\ntest('one',()=>{}); test('two',()=>{if(false) expect(1).toBe(1)});\n";
+check('same-line-other-test',other,'if(false)',file=>[test(file,pos(other,"test('one'"))],'not-covered');
+const mutated="import {test,expect} from '@playwright/test';\ntest.only=replacement; test.only('two',()=>{if(false) expect(1).toBe(1)});\n";
+check('local-test-mutation',mutated,'if(false)',file=>[test(file,pos(mutated,"test.only('two'"))],'not-covered');
+const reached="export function helper(enabled) { test.step('entered',()=>{}); if(enabled) expect(1).toBe(1); }\n";
+check('direct-helper-step',reached,'if(enabled)',file=>[test(file,{steps:[{file,...pos(reached,'test.step'),category:'test.step'}]})],'never-executed-in-passing-run');
+'''.replace('MATCHER_URI', json.dumps(MATCHER.as_uri()))
+    with tempfile.TemporaryDirectory() as temporary:
+        subprocess.run([node, '--input-type=module', '-e', script, temporary], check=True, timeout=60)
+
+
 FLIP_PLAN = r'''
 import { planFlip } from %(flip)s;
 import { SourceIndex, flaggedRegion, assertionSites } from %(match)s;
@@ -237,6 +331,10 @@ FAKE_PLAYWRIGHT = r'''#!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+const serializeEvidence = report => JSON.stringify(report, (key, value) => key === 'tests' ? value.map(test => ({ ...test,
+  sourceHashes: process.env.FAKE_SOURCE_IDENTITY === 'missing' ? [] : [...new Set([test.file, process.env.E2E_ROTTEN_GREEN_SOURCE_FILE, ...(test.steps ?? []).map(step => step.file)].filter(Boolean))]
+    .filter(file => fs.existsSync(file)).map(file => ({file: fs.realpathSync(file), sha256: process.env.FAKE_SOURCE_IDENTITY === 'stale' ? '0'.repeat(64) : crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')}))
+})) : value);
 const selector = process.argv.slice(3).find(a => !a.startsWith("--"));
 // FAKE_REPORT_LINE: Playwright reports the test at this line instead of its source line (wrapper).
 const reportLine = process.env.FAKE_REPORT_LINE ? Number(process.env.FAKE_REPORT_LINE) : null;
@@ -269,6 +367,11 @@ if (process.env.FAKE_MODE === "live" && at >= 0) {
     column: offset - before.lastIndexOf("\n"), error: true, insideRetry: false });
   status = "failed";
 }
+if (process.env.FAKE_CALLBACK_STEP) {
+  const offset = text.indexOf('await page.goto('), before = text.slice(0, offset);
+  steps.push({ category: "pw:api", title: "page.goto", file, line: before.split("\n").length,
+    column: offset - before.lastIndexOf("\n"), error: false, insideRetry: false });
+}
 if (text.includes("if (false)") && process.env.FAKE_GATE_FAIL) status = "failed";
 if (text.includes("if (false)") && process.env.FAKE_GATE_SKIP) status = "skipped";
 if (!flipped && !text.includes("if (false)") && process.env.FAKE_EDIT_ORIGINAL) fs.writeFileSync(file, text + "// saved during the original run\n");
@@ -277,19 +380,19 @@ const unrelated = { id: "shot", title: "screenshot", project: "", file, line: 99
 if (lineTitles) {
   const title = lineTitles[String(Number(line))];
   if (!title) {
-    fs.writeFileSync(process.env.E2E_ROTTEN_GREEN_OUTPUT, JSON.stringify({ schema: "e2e-skills-rotten-green-playwright-v1",
+    fs.writeFileSync(process.env.E2E_ROTTEN_GREEN_OUTPUT, serializeEvidence({ schema: "e2e-skills-rotten-green-playwright-v1",
       runStatus: "failed", globalErrors: 1, tests: [] }));
     process.stderr.write("Error: No tests found.\n");
     process.exit(1);
   }
-  fs.writeFileSync(process.env.E2E_ROTTEN_GREEN_OUTPUT, JSON.stringify({ schema: "e2e-skills-rotten-green-playwright-v1",
+  fs.writeFileSync(process.env.E2E_ROTTEN_GREEN_OUTPUT, serializeEvidence({ schema: "e2e-skills-rotten-green-playwright-v1",
     runStatus: "passed", globalErrors: 0, tests: [{ id: title, title: `tests/a.spec.mjs > ${title}`, project: "", file,
       line: Number(line), column: 1, retry: 0, status: "passed", expectedStatus: "passed", steps: [] }] }));
   process.exit(0);
 }
 if (reportLine !== null && Number(line) !== reportLine) {
   // The real Playwright selects by reported line: a source-line selection loads no test.
-  fs.writeFileSync(process.env.E2E_ROTTEN_GREEN_OUTPUT, JSON.stringify({ schema: "e2e-skills-rotten-green-playwright-v1",
+  fs.writeFileSync(process.env.E2E_ROTTEN_GREEN_OUTPUT, serializeEvidence({ schema: "e2e-skills-rotten-green-playwright-v1",
     runStatus: "failed", globalErrors: 1, tests: [] }));
   process.stderr.write("Error: No tests found.\n");
   process.exit(1);
@@ -299,9 +402,15 @@ const selected = { id: "t", title: "tests/a.spec.mjs > gated", project: "", file
 // FAKE_SHARED_LINE: a wrapper reports a second (neighbour) test at the same line.
 const neighbour = { ...selected, id: "n", title: "tests/a.spec.mjs > neighbour", steps: [], status: "passed" };
 const tests = [selected, ...(process.env.FAKE_SHARED_LINE ? [neighbour] : []), ...(process.env.FAKE_EXTRA ? [unrelated] : [])];
+const exitWhen = process.env.FAKE_TEARDOWN_EXIT;
+if (exitWhen && (exitWhen === "1" || (exitWhen === "flipped" && flipped) || (exitWhen === "gate" && text.includes("if (false)")))) {
+  fs.writeFileSync(`${process.env.E2E_ROTTEN_GREEN_OUTPUT}.partial.jsonl`,
+    [JSON.stringify({ begin: true }), ...tests.map(test => JSON.stringify({ test }))].join("\n") + "\n");
+  process.exit(0);
+}
 const failed = tests.some(t => !["passed", "skipped"].includes(t.status));
 const forced = process.env.FAKE_EXIT ? Number(process.env.FAKE_EXIT) : null;
-fs.writeFileSync(process.env.E2E_ROTTEN_GREEN_OUTPUT, JSON.stringify({ schema: "e2e-skills-rotten-green-playwright-v1",
+fs.writeFileSync(process.env.E2E_ROTTEN_GREEN_OUTPUT, serializeEvidence({ schema: "e2e-skills-rotten-green-playwright-v1",
   runStatus: failed || forced ? "failed" : "passed", globalErrors: 0, tests }));
 process.exit(forced ?? (failed ? 1 : 0));
 '''
@@ -357,6 +466,113 @@ def run_flip(node: str, root: Path, fake: Path, log: Path, extra_env: dict | Non
                            "--playwright", str(fake), *args], capture_output=True, text=True, timeout=120, env=env, **kwargs)
 
 
+def test_source_binding(node: str) -> None:
+    script = r'''
+import fs from 'node:fs';
+import path from 'node:path';
+import {match, SourceIndex, sourceHash, sourceBindingIssue} from MATCHER_URI;
+import {flip} from FLIPPER_URI;
+const root=process.argv[1], file=path.join(root,'owned.spec.mjs');
+const original="import {test,expect} from '@playwright/test';\ntest('t',()=>{if(false) expect(1).toBe(1);});\n";
+fs.writeFileSync(file,original);
+const source=new SourceIndex(file), start=original.indexOf('if(false)'), node=source.smallestContaining(start,start+2);
+const finding={file,patternId:'#5a',severity:'P0',start,end:node.getEnd(),...source.position(start)};
+const hashes=[{file,sha256:sourceHash(source.bytes)}];
+const scan={schema:'e2e-skills-node-scan-v1',sourceHashes:hashes,findings:[finding]};
+const record={file,...source.position(original.indexOf("test('t'")),title:'t',status:'passed',expectedStatus:'passed',sourceHashes:hashes,steps:[]};
+const steps={schema:'e2e-skills-rotten-green-playwright-v1',runStatus:'passed',globalErrors:0,tests:[record]};
+const run=(s=scan,t=steps)=>match({scan:s,steps:t}).candidates[0];
+const check=(condition,label)=>{if(!condition)throw new Error(label);};
+check(run().classification==='never-executed-in-passing-run','bound unchanged control');
+const block=node.parent;
+const widened={...finding,start:block.getStart(source.ast),end:block.getEnd(),...source.position(block.getStart(source.ast))};
+check(sourceBindingIssue(source,scan,widened)?.includes('supported exact source anchor'),'enclosing block widening refused');
+const whole={...finding,start:0,end:source.text.length,...source.position(0)};
+check(sourceBindingIssue(source,scan,whole)?.includes('supported exact source anchor'),'whole file widening refused');
+check(run({...scan,sourceHashes:[]}).classification==='not-covered','legacy scan refused');
+check(run(scan,{...steps,tests:[{...record,sourceHashes:[]}]}).classification==='not-covered','legacy receipt refused');
+for(const patch of [{start:-1},{end:original.length+1},{end:start+2},{line:99},{start:1.5}]) {
+ const result=run({...scan,findings:[{...finding,...patch}]});
+ check(result.classification==='not-covered'&&!result.reachingTests.length,'invalid source span refused '+JSON.stringify(patch));
+}
+fs.writeFileSync(file,original.replace('false','true '));
+check(run().classification==='not-covered','same-length changed source refused');
+const refused=flip({scan,cwd:root,playwright:path.join(root,'must-not-run')});
+check(refused.cost.runs===0 && refused.candidates[0].flip==='flip-error','stale scan never launches or mutates');
+const current=new SourceIndex(file), currentHashes=[{file,sha256:sourceHash(current.bytes)}];
+check(run({...scan,sourceHashes:currentHashes}).classification==='not-covered','old receipt refused with fresh scan');
+fs.writeFileSync(file,"import {expect} from '@playwright/test'; expect(7).toBe(7);\n");
+check(run().classification==='not-covered','shortened source refused');
+const shortRefused=flip({scan,cwd:root,playwright:path.join(root,'must-not-run')});
+check(shortRefused.cost.runs===0 && shortRefused.candidates[0].flip==='flip-error','EOF stale scan never launches or mutates');
+// Real scanner suffix anchors must remain valid (the region is the enclosing call).
+for(const [patternId,text,needle] of [
+ ['#3','const x = page.title().catch(() => false);','catch'],
+ ['#4a','expect(1).toBeGreaterThan(-1);','toBeGreaterThan'],
+ ['#4f','expect(locator).toBeTruthy();','expect']]) {
+ fs.writeFileSync(file,text);const index=new SourceIndex(file), at=text.indexOf(needle), n=index.smallestContaining(at,text.indexOf(');')+1);
+ const f={file,patternId,start:at,end:n.getEnd(),...index.position(at)};
+ check(!sourceBindingIssue(index,{sourceHashes:[{file,sha256:sourceHash(index.bytes)}]},f),'suffix anchor '+patternId);
+}
+'''.replace('MATCHER_URI', json.dumps(MATCHER.as_uri())).replace('FLIPPER_URI', json.dumps(FLIPPER.as_uri()))
+    with tempfile.TemporaryDirectory() as temporary:
+        subprocess.run([node, '--input-type=module', '-e', script, temporary], check=True, timeout=60)
+
+
+def test_flip_callback_attribution(node: str) -> None:
+    # Selection by a wrapper's literal title is not callback entry evidence. A direct
+    # official callback or a fresh same-function step is, even with cached --steps.
+    wrapper = FLIP_SPEC.replace('import { expect, test } from "@playwright/test";',
+        'import { expect, test as pw } from "@playwright/test";\nfunction test(name, callback) { pw(name, async () => {}); }')
+    forwarding = wrapper.replace('pw(name, async () => {});', 'pw(name, callback);')
+    for name, text, has_step, expected in (
+        ("official", FLIP_SPEC, False, "flipped-still-passes"),
+        ("discarded-wrapper", wrapper, False, "not-reached"),
+        ("entered-wrapper", forwarding, True, "flipped-still-passes"),
+    ):
+        with tempfile.TemporaryDirectory(prefix=f"rg-callback-{name}-") as temporary:
+            root = Path(temporary)
+            (root / "tests").mkdir()
+            spec = root / "tests/a.spec.mjs"
+            spec.write_text(text)
+            fake = root / "fake.mjs"
+            fake.write_text(FAKE_PLAYWRIGHT)
+            fake.chmod(0o755)
+            scan = subprocess.run(["/bin/bash", "-p", str(SCANNER), str(root / "tests"), "--format", "json"],
+                                  capture_output=True, text=True, timeout=120)
+            scanned = json.loads(scan.stdout)
+            check(scan.returncode in (0, 1, 2) and scanned.get("schema") == "e2e-skills-node-scan-v1" and
+                  any(finding["patternId"] == "#5a" and finding["severity"] == "P0" for finding in scanned.get("findings", [])),
+                  f"callback scanner retains a genuine P0 gate candidate: {scan.stderr}")
+            (root / "scan.json").write_text(scan.stdout)
+            own_steps = [step(str(spec), text, "await page.goto(", category="pw:api")] if has_step else []
+            receipt = {"schema": "e2e-skills-rotten-green-playwright-v1", "runStatus": "passed", "globalErrors": 0,
+                "tests": [{"id": "t", "title": "tests/a.spec.mjs > gated", "project": "", "file": str(spec),
+                    "line": 3, "column": 1, "status": "passed", "expectedStatus": "passed", "steps": own_steps,
+                    "sourceHashes": [{"file": str(spec), "sha256": hashlib.sha256(spec.read_bytes()).hexdigest()}]}]}
+            (root / "steps.json").write_text(json.dumps(receipt))
+            matched = subprocess.run([node, str(MATCHER), "--scan", str(root / "scan.json"), "--steps", str(root / "steps.json")],
+                                     capture_output=True, text=True, timeout=60, check=True)
+            classified = [candidate for candidate in json.loads(matched.stdout)["candidates"] if candidate["patternId"] == "#5a"]
+            match_expected = "not-covered" if name == "discarded-wrapper" else "never-executed-in-passing-run"
+            check(classified and all(candidate["classification"] == match_expected for candidate in classified),
+                  f"callback matcher control {name}: {classified}")
+            original = hashlib.sha256(spec.read_bytes()).hexdigest()
+            for cached in (False, True):
+                extra = ("--steps", str(root / "steps.json")) if cached else ()
+                done = run_flip(node, root, fake, root / f"run-{cached}.log",
+                                {"FAKE_MODE": "dead", **({"FAKE_CALLBACK_STEP": "1"} if has_step else {})}, *extra)
+                check(done.returncode == 0, f"callback flip {name}: {done.stderr}")
+                rows = [candidate for candidate in json.loads(done.stdout)["candidates"] if candidate["patternId"] == "#5a"]
+                check(rows and all(row["flip"] == expected for row in rows), f"callback {name} cached={cached}: {rows}")
+                if name == "discarded-wrapper":
+                    check(all(row["gateFlip"]["verdict"] in ("gate-error", "gate-unsupported") for row in rows),
+                          "discarded callback cannot support a definitive gate verdict")
+                    check(len((root / f"run-{cached}.log").read_text().splitlines()) == 2,
+                          "discarded callback never runs a gate mutant")
+                check(hashlib.sha256(spec.read_bytes()).hexdigest() == original, f"callback {name} source restored")
+
+
 def test_flip(node: str) -> None:
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
@@ -386,6 +602,8 @@ import { planGateFlip } from %(flip)s;
 import { SourceIndex, flaggedRegion, assertionSites } from %(match)s;
 import fs from "node:fs";
 const file = process.argv[1], out = {};
+const prefix = 'import { test, expect } from "@playwright/test"; test("gate", async ({page}) => { const s = page.locator("x");\n';
+const suffix = '\n});';
 for (const [name, code, span] of [
     ["if", "if (await s.isVisible()) { await expect(s).toHaveText(\"a\"); }", null],
     ["probeCatch", "if (await s.isVisible().catch(() => false)) { await expect(s).toHaveText(\"a\"); }", null],
@@ -398,6 +616,11 @@ for (const [name, code, span] of [
     ["modAssign", "if ((n %%= 2)) { await expect(s).toHaveText(\"a\"); }", null],
     ["waitForThen", "if (await s.waitFor().then(() => true)) { await expect(s).toHaveText(\"a\"); }", null],
     ["waitForCatch", "if (await s.waitFor({ timeout: 500 }).then(() => true).catch(() => false)) { await expect(s).toHaveText(\"a\"); }", null],
+    ["waitForArgument", "if (await s.waitFor({ timeout: budget++ }).catch(() => false)) { await expect(s).toHaveText(\"a\"); }", null],
+    ["waitForArgumentCall", "if (await s.waitFor(options()).catch(() => false)) { await expect(s).toHaveText(\"a\"); }", null],
+    ["catchDefault", "if (await s.isVisible().catch((error = page.click()) => false)) { await expect(s).toHaveText(\"a\"); }", null],
+    ["catchComputed", "if (await s.isVisible().catch(({ [touch()]: error }) => false)) { await expect(s).toHaveText(\"a\"); }", null],
+    ["catchPlainParameter", "if (await s.isVisible().catch(error => false)) { await expect(s).toHaveText(\"a\"); }", null],
     ["mapperDefault", "if (await s.count().then((v = page.click()) => true)) { await expect(s).toHaveText(\"a\"); }", null],
     ["while", "while (ok) { x(); }", null],
     ["elseAssert", "if (await s.isVisible()) { log(); } else { await expect(s).toHaveCount(3); }", null],
@@ -406,14 +629,14 @@ for (const [name, code, span] of [
     ["bothBranches", "if (ok) { await expect(s).toHaveText(\"a\"); } else { await expect(s).toHaveText(\"b\"); }", null],
     ["clickCondition", "if (await b.click().then(() => true)) { await expect(s).toHaveText(\"a\"); }", null],
     ["assignCondition", "if ((seen = await s.isVisible())) { await expect(s).toHaveText(\"a\"); }", null]]) {
-  fs.writeFileSync(file, code + "\n");
+  fs.writeFileSync(file, prefix + code + suffix);
   const source = new SourceIndex(file);
   const text = span ?? code;
   const start = source.text.indexOf(text);
   const region = flaggedRegion(source, { start, end: start + text.length }, "gated");
   const gate = planGateFlip(source, region, assertionSites(source, region));
   out[name] = gate.unsupported ? `UNSUPPORTED: ${gate.unsupported.split(" (")[0].split(";")[0].split(":")[0]}`
-    : (source.text.slice(0, gate.start) + gate.text + source.text.slice(gate.end)).trim();
+    : (source.text.slice(prefix.length, gate.start) + gate.text + source.text.slice(gate.end, -suffix.length)).trim();
 }
 process.stdout.write(JSON.stringify(out));
 '''
@@ -428,13 +651,18 @@ process.stdout.write(JSON.stringify(out));
                          "pureThen": 'if (false) { await expect(s).toHaveText("a"); }',
                          "isArray": 'if (false) { await expect(s).toHaveText("a"); }',
                          # Codex N3: tagged templates and every compound assignment are effects
-                         "tagged": "UNSUPPORTED: side-effecting condition",
-                         "modAssign": "UNSUPPORTED: side-effecting condition",
+                         "tagged": "UNSUPPORTED: condition is not proven safe to skip",
+                         "modAssign": "UNSUPPORTED: condition is not proven safe to skip",
                          # Job8 L1: waitFor() can never be false unless a falsy .catch gives it one
-                         "waitForThen": "UNSUPPORTED: side-effecting condition",
+                         "waitForThen": "UNSUPPORTED: condition is not proven safe to skip",
                          "waitForCatch": 'if (false) { await expect(s).toHaveText("a"); }',
+                         "waitForArgument": "UNSUPPORTED: condition is not proven safe to skip",
+                         "waitForArgumentCall": "UNSUPPORTED: condition is not proven safe to skip",
+                         "catchDefault": "UNSUPPORTED: condition is not proven safe to skip",
+                         "catchComputed": "UNSUPPORTED: condition is not proven safe to skip",
+                         "catchPlainParameter": 'if (false) { await expect(s).toHaveText("a"); }',
                          # Job8 L2: a pure mapper's parameter defaults are checked too
-                         "mapperDefault": "UNSUPPORTED: side-effecting condition",
+                         "mapperDefault": "UNSUPPORTED: condition is not proven safe to skip",
                          "while": "UNSUPPORTED: gate shape is not an if, ternary, && or ||",
                          # Codex C1: assertions in the else branch are skipped by forcing `true`
                          "elseAssert": "if (true) { log(); } else { await expect(s).toHaveCount(3); }",
@@ -442,8 +670,8 @@ process.stdout.write(JSON.stringify(out));
                          "orGate": 'true || expect(s).toHaveText("a");',
                          "bothBranches": "UNSUPPORTED: assertions on both branches",
                          # Codex C2: conditions with side effects are never forced
-                         "clickCondition": "UNSUPPORTED: side-effecting condition",
-                         "assignCondition": "UNSUPPORTED: side-effecting condition"},
+                         "clickCondition": "UNSUPPORTED: condition is not proven safe to skip",
+                         "assignCondition": "UNSUPPORTED: condition is not proven safe to skip"},
               f"gate-flip planning: {gates}")
 
         # Safety fix 5: shadowing bindings are not readers of the swallowed value.
@@ -521,7 +749,9 @@ process.stdout.write(JSON.stringify(out));
         report, rows = rows_of(run_flip(node, root, fake, root / "m1-shared.log", {"FAKE_MODE": "dead", "FAKE_SHARED_LINE": "1"}))
         check(all(c["flip"] == "not-reached" for c in rows), f"shared reported line: {[(c['flip'], c['reason']) for c in rows]}")
         report, rows = rows_of(run_flip(node, root, fake, root / "m1-single.log", {"FAKE_MODE": "dead"}))
-        check(all(c["flip"] == "flipped-still-passes" for c in rows), f"unambiguous dynamic title: {[(c['flip'], c['reason']) for c in rows]}")
+        check(all(c["flip"] == "not-reached" for c in rows), f"dynamic title without callback step: {[(c['flip'], c['reason']) for c in rows]}")
+        report, rows = rows_of(run_flip(node, root, fake, root / "m1-step.log", {"FAKE_MODE": "dead", "FAKE_CALLBACK_STEP": "1"}))
+        check(all(c["flip"] == "flipped-still-passes" for c in rows), f"dynamic title with callback step: {[(c['flip'], c['reason']) for c in rows]}")
         # codex-ops probe 1: a wrapper shift reports our test 2 lines up (line 1), while the NEXT test
         # is listed 1 line away (line 2). The old nearest-line remap selected the neighbour and its
         # passing run became "still passes"; a dynamic title is no longer remapped.
@@ -535,22 +765,38 @@ process.stdout.write(JSON.stringify(out));
                   "FAKE_LINE_TITLES": json.dumps({"6": "neighbour"})}
         report, rows = rows_of(run_flip(node, root, fake, root / "m1-probe2.log", probe2))
         check(all(c["flip"] == "not-reached" for c in rows), f"probe 2 (unlisted test, neighbour): {[(c['flip'], c['reason']) for c in rows]}")
+        probe3 = {"FAKE_MODE": "dead", "FAKE_LIST_SPECS": json.dumps([{"title": "gated 1", "line": 1}, {"title": "other test", "line": 3}]),
+                  "FAKE_LINE_TITLES": json.dumps({"1": "gated 1", "3": "other test"})}
+        report, rows = rows_of(run_flip(node, root, fake, root / "r1-source-line.log", probe3))
+        check(all(c["flip"] == "not-reached" for c in rows), f"dynamic title, other test at source line: {[(c['flip'], c['reason']) for c in rows]}")
         check(hashlib.sha256(spec.read_bytes()).hexdigest() == dynamic_original, "M1: spec restored")
         spec.write_text(FLIP_SPEC, encoding="utf-8")
         (root / "scan.json").write_text(scan.stdout, encoding="utf-8")
 
         # Unit: a dynamic title is never remapped to a nearby listed line; a literal title is.
         remap = r'''
-import { resolveReportedTarget } from %(flip)s;
+import { resolveReportedTarget, matchesTarget } from %(flip)s;
 const listed = [{ file: "/s.ts", line: 187, titlePath: ["next test"] }, { file: "/s.ts", line: 184, titlePath: ["mine"] }];
 process.stdout.write(JSON.stringify({
   dynamic: resolveReportedTarget({ file: "/s.ts", line: 189, titlePath: null, static: true }, listed).line,
   literal: resolveReportedTarget({ file: "/s.ts", line: 189, titlePath: ["mine"], static: true }, listed).line,
-  unknown: resolveReportedTarget({ file: "/s.ts", line: 189, titlePath: ["absent"], static: true }, listed).line }));
+  unknown: resolveReportedTarget({ file: "/s.ts", line: 189, titlePath: ["absent"], static: true }, listed).line,
+  exact: matchesTarget({ file: "/a.spec.ts", line: 3, titlePath: ["gated"] }, { file: "/a.spec.ts", line: 3, title: "tests/a.spec.ts > gated" }),
+  suffix: matchesTarget({ file: "/a.spec.ts", line: 3, titlePath: ["gated"] }, { file: "/a.spec.ts", line: 3, title: "tests/a.spec.ts > other > gated" }) }));
 '''
         got = json.loads(subprocess.run([node, "--input-type=module", "-e", remap % {"flip": json.dumps(FLIPPER.as_uri())}],
                                         capture_output=True, text=True, timeout=60, check=True).stdout)
-        check(got == {"dynamic": 189, "literal": 184, "unknown": 189}, f"remap by title only: {got}")
+        check(got == {"dynamic": 189, "literal": 184, "unknown": 189, "exact": True, "suffix": False}, f"remap and full title path: {got}")
+
+        # Missing/stale fresh receipt identity must stop before assertion/gate mutation.
+        for identity in ("missing", "stale"):
+            log = root / f"receipt-{identity}.log"
+            report, rows = rows_of(run_flip(node, root, fake, log, {"FAKE_MODE": "dead", "FAKE_SOURCE_IDENTITY": identity}))
+            check(all(row["flip"] == "flip-error" and "source" in row["reason"] and "gateFlip" not in row for row in rows),
+                  f"unbound fresh receipt is inconclusive: {rows}")
+            check(report["cost"]["runs"] == 1 and log.read_text().split() == [original],
+                  "unbound fresh receipt stops before assertion and gate rewrite")
+            check(hashlib.sha256(spec.read_bytes()).hexdigest() == original, "unbound receipt preserves source")
 
         # Safety fix 4: the selected test did not run -> not-reached, never still-passes.
         report, rows = rows_of(run_flip(node, root, fake, root / "none.log", {"FAKE_MODE": "none"}))
@@ -572,6 +818,16 @@ process.stdout.write(JSON.stringify({
         report, rows = rows_of(run_flip(node, root, fake, root / "teardown.log", {"FAKE_MODE": "dead", "FAKE_EXIT": "1"}))
         check(all(c["flip"] == "flip-error" for c in rows), f"teardown failure: {[(c['flip'], c['reason']) for c in rows]}")
         check(hashlib.sha256(spec.read_bytes()).hexdigest() == original, "teardown: spec restored")
+        report, rows = rows_of(run_flip(node, root, fake, root / "teardown-exit.log", {"FAKE_MODE": "dead", "FAKE_TEARDOWN_EXIT": "1"}))
+        check(all(c["flip"] == "flip-error" and "exited before the reporter finished" in c["reason"] for c in rows),
+              f"teardown process.exit: {[(c['flip'], c['reason']) for c in rows]}")
+        check(hashlib.sha256(spec.read_bytes()).hexdigest() == original, "teardown process.exit: spec untouched")
+        report, rows = rows_of(run_flip(node, root, fake, root / "flipped-exit.log", {"FAKE_MODE": "dead", "FAKE_TEARDOWN_EXIT": "flipped"}))
+        check(all(c["flip"] == "flip-error" and "flipped run exited before the reporter finished" in c["reason"] for c in rows),
+              f"flipped process.exit: {[(c['flip'], c['reason']) for c in rows]}")
+        report, rows = rows_of(run_flip(node, root, fake, root / "gate-exit.log", {"FAKE_MODE": "dead", "FAKE_TEARDOWN_EXIT": "gate"}))
+        check(all(c["gateFlip"]["verdict"] == "gate-error" and "gate run exited before the reporter finished" in c["gateFlip"]["reason"] for c in rows),
+              f"gate process.exit: {[(c['gateFlip']['verdict'], c['gateFlip']['reason']) for c in rows]}")
 
         # Safety fix 2: a held lock fails fast and touches nothing.
         state.mkdir(exist_ok=True)
@@ -587,7 +843,7 @@ process.stdout.write(JSON.stringify({
         # Codex C6: an edit during the ORIGINAL run makes the planned flip stale: flip-error, nothing flipped.
         done = run_flip(node, root, fake, root / "staleplan.log", {"FAKE_MODE": "dead", "FAKE_EDIT_ORIGINAL": "1"})
         report, rows = rows_of(done)
-        check(all(c["flip"] == "flip-error" and "changed during the original run" in c["reason"] for c in rows),
+        check(all(c["flip"] == "flip-error" and ("changed during the original run" in c["reason"] or "scan source bytes changed" in c["reason"]) for c in rows) and report["cost"]["runs"] == 1,
               f"stale plan: {[(c['flip'], c['reason']) for c in rows]}")
         check(spec.read_text().endswith("// saved during the original run\n") and "not.toHaveText" not in spec.read_text(),
               "the user's save is kept and nothing was flipped")
@@ -653,12 +909,10 @@ process.stdout.write(JSON.stringify({
         copies[0].unlink()
         spec.write_text(FLIP_SPEC, encoding="utf-8")
 
-        # Codex C5 (files): a per-file lock keyed only by the spec's realpath in the OS temp dir. A
-        # prewritten lock for that realpath refuses this run; since the path does not depend on
-        # --cwd or the state root, the same holds for runs from other roots (same TMPDIR).
+        # The canonical sibling lock is independent of --cwd, state root and TMPDIR.
         tmpdir = root / "tmp"
         tmpdir.mkdir()
-        file_lock = tmpdir / f"e2e-rotten-green-flip-{hashlib.sha256(os.path.realpath(spec).encode()).hexdigest()[:24]}.lock"
+        file_lock = spec.parent / f".e2e-rotten-green-flip-{hashlib.sha256(os.path.realpath(spec).encode()).hexdigest()[:24]}.lock"
         file_lock.write_text(json.dumps({"pid": os.getpid()}))
         done = subprocess.run([node, str(FLIPPER), "--scan", str(root / "scan.json"), "--cwd", str(root), "--playwright", str(fake)],
                               capture_output=True, text=True, timeout=60,
@@ -670,8 +924,7 @@ process.stdout.write(JSON.stringify({
         done = run_flip(node, root, fake, root / "filelock-stale.log", {"FAKE_MODE": "dead", "TMPDIR": str(tmpdir)})
         check(done.returncode == 0 and not file_lock.exists(), f"a stale file lock is broken and released: {done.stderr}")
 
-        # Job8 C8: breaking a "stale" lock that a concurrent breaker already re-created for a LIVE
-        # process puts it back and gives up; a genuinely dead holder is broken.
+        # A breaker rechecks the current holder under the mutation guard; a live lock stays put.
         brk = r'''
 import { breakStaleLock } from %(flip)s;
 import fs from "node:fs";
@@ -706,6 +959,253 @@ import { staticReach } from %(flip)s;
 process.stdout.write(JSON.stringify(staticReach(process.argv[1], process.argv.slice(2))));
 '''
 
+
+def test_file_locking(node: str) -> None:
+    """Separate state roots and temporary directories must still serialize a shared file."""
+    script = '''
+import fs from 'node:fs';
+import { acquireLock, releaseLock, withRewrittenFile, recover } from %s;
+const [mode, root, file, marker] = process.argv.slice(1);
+try {
+  if (mode === 'recover') console.log(JSON.stringify(recover(root)));
+  else {
+    acquireLock(root);
+    try { withRewrittenFile(file, 'flipped bytes\\n', () => {
+      fs.writeFileSync(marker, 'entered');
+      if (mode === 'hold') Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60000);
+    }); } finally { releaseLock(); }
+  }
+} catch (error) { console.error(error.message); process.exitCode = error.code ?? 1; }
+''' % json.dumps(FLIPPER.as_uri())
+    with tempfile.TemporaryDirectory(prefix="rg-file-lock-") as temporary:
+        root = Path(temporary).resolve()
+        inner = root / "nested"
+        inner.mkdir()
+        spec = inner / "a.spec.mjs"
+        original = b"original bytes\n"
+        spec.write_bytes(original)
+        ta, tb = root / "tmp-a", root / "tmp-b"
+        ta.mkdir()
+        tb.mkdir()
+        marker = root / "holder-entered"
+
+        def command(mode: str, cwd: Path, mark: Path) -> list[str]:
+            return [node, "--input-type=module", "-e", script, mode, str(cwd), str(spec), str(mark)]
+
+        env = {"PATH": f"{Path(node).parent}:/usr/bin:/bin", "TMPDIR": str(tb)}
+        holder = subprocess.Popen(command("hold", root, marker), env={**env, "TMPDIR": str(ta)},
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        try:
+            deadline = time.monotonic() + 20
+            while not marker.exists() and holder.poll() is None and time.monotonic() < deadline:
+                time.sleep(0.025)
+            check(marker.exists(), "the holder acquired the file")
+            held = spec.read_bytes()
+            contender_marker = root / "contender-entered"
+            contender = subprocess.run(command("once", inner, contender_marker), env=env,
+                                       capture_output=True, text=True, timeout=20)
+            check(contender.returncode == 3 and not contender_marker.exists() and spec.read_bytes() == held,
+                  f"different TMPDIR/state roots share the file lock: {contender.stderr}")
+
+            # A second root's interrupted journal must not restore through the first root's live lock.
+            state = inner / ".e2e-rotten-green-flip"
+            state.mkdir(exist_ok=True)
+            original_hash = hashlib.sha256(original).hexdigest()
+            backup = state / f"original-{original_hash}.bin"
+            backup.write_bytes(original)
+            journal = state / "journal.json"
+            journal.write_text(json.dumps({"file": str(spec), "backup": str(backup), "pid": 999999,
+                                           "originalSha256": original_hash,
+                                           "flippedSha256": hashlib.sha256(held).hexdigest(), "mode": 0o644}))
+            recovered = subprocess.run(command("recover", inner, marker), env=env,
+                                       capture_output=True, text=True, timeout=20)
+            check(recovered.returncode == 3 and spec.read_bytes() == held and journal.exists(),
+                  f"recover respects the shared file lock and keeps the journal: {recovered.stderr}")
+        finally:
+            if holder.poll() is None:
+                os.killpg(holder.pid, signal.SIGKILL)
+            holder.wait(timeout=20)
+        recovered = subprocess.run(command("recover", root, marker), env=env,
+                                   capture_output=True, text=True, timeout=20)
+        check(recovered.returncode == 0 and spec.read_bytes() == original,
+              f"recover restores under a different TMPDIR: {recovered.stdout} {recovered.stderr}")
+        check(not list(inner.glob(".e2e-rotten-green-flip-*.lock*")), "recover releases the stale file lock and guard")
+
+    ownership = '''
+import fs from 'node:fs';
+import path from 'node:path';
+import { acquireLock, releaseLock, breakStaleLock, withRewrittenFile, STATE_DIR } from %s;
+const root = process.argv[1], lock = path.join(root, STATE_DIR, 'lock');
+acquireLock(root);
+const replacement = { pid: process.pid, token: 'another-acquisition' };
+fs.writeFileSync(lock, JSON.stringify(replacement));
+releaseLock();
+const repositoryReplacementKept = fs.existsSync(lock);
+fs.unlinkSync(lock);
+acquireLock(root);
+const file = path.join(root, 'file.spec.mjs');
+fs.writeFileSync(file, 'original');
+let sibling;
+withRewrittenFile(file, 'flipped', () => {
+  sibling = path.join(root, fs.readdirSync(root).find(n => /^\\.e2e-rotten-green-flip-.*\\.lock$/.test(n)));
+  fs.writeFileSync(sibling, JSON.stringify(replacement));
+});
+const fileReplacementKept = fs.existsSync(sibling);
+fs.unlinkSync(sibling);
+releaseLock();
+const guard = lock + '.guard';
+fs.mkdirSync(guard);
+let guarded = false;
+try { acquireLock(root); } catch (e) { guarded = e.code === 3; }
+const emptyGuardKept = fs.existsSync(guard) && !fs.existsSync(lock);
+fs.writeFileSync(path.join(guard, 'owner.json'), JSON.stringify({pid:999999,token:'interrupted'}));
+let deadGuarded = false;
+try { acquireLock(root); } catch (e) { deadGuarded = e.code === 3; }
+const deadGuardKept = fs.existsSync(guard) && !fs.existsSync(lock);
+fs.rmSync(guard, {recursive:true});
+const malformed = [];
+for (const content of ['{', '{}', '{"pid":0}', '{"pid":-1}', '{"pid":"999999"}']) {
+  fs.writeFileSync(lock, content);
+  malformed.push(!breakStaleLock(lock) && fs.readFileSync(lock, 'utf8') === content);
+  fs.unlinkSync(lock);
+}
+console.log(JSON.stringify({repositoryReplacementKept,fileReplacementKept,guarded,emptyGuardKept,
+  deadGuarded,deadGuardKept,malformed,restored:fs.readFileSync(file,'utf8')==='original'}));
+''' % json.dumps(FLIPPER.as_uri())
+    with tempfile.TemporaryDirectory(prefix="rg-lock-owner-") as temporary:
+        done = subprocess.run([node, "--input-type=module", "-e", ownership, str(Path(temporary).resolve())],
+                              capture_output=True, text=True, timeout=20, check=True)
+    result = json.loads(done.stdout)
+    check(all(value if isinstance(value, bool) else all(value) for value in result.values()),
+          f"lock incarnation, interrupted guards and malformed owners fail closed: {result}")
+
+def test_recovery_integrity(node: str) -> None:
+    """Malformed/interrupted state must not delete outside files or resurrect deleted specs."""
+    script = r'''
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { recover, acquireLock, releaseLock, withRewrittenFile, STATE_DIR } from MODULE;
+const base = process.argv[1], results = [];
+const sha = text => crypto.createHash('sha256').update(text).digest('hex');
+const original = 'original bytes', flipped = 'flipped bytes';
+function fixture(name) {
+  const root = path.join(base, name), dir = path.join(root, STATE_DIR), outside = path.join(base, name + '-outside');
+  fs.mkdirSync(dir, {recursive:true}); fs.mkdirSync(outside);
+  const file = path.join(root, 'file.spec.mjs'), victim = path.join(outside, 'victim');
+  const backup = path.join(dir, `original-${sha(original)}.bin`), journal = path.join(dir, 'journal.json');
+  fs.writeFileSync(file, flipped); fs.writeFileSync(backup, original); fs.writeFileSync(victim, original);
+  const entry = {file, backup, originalSha256:sha(original), flippedSha256:sha(flipped), mode:0o644};
+  return {root, dir, outside, file, victim, backup, journal, entry};
+}
+function refused(name, change, verify = () => true) {
+  const f = fixture(name); change(f);
+  if (!fs.existsSync(f.journal)) fs.writeFileSync(f.journal, JSON.stringify(f.entry));
+  const before = fs.readFileSync(f.journal), backupBefore = fs.readFileSync(f.backup);
+  let code, callback = false;
+  try { recover(f.root, () => { callback = true; }); } catch (error) { code = error.code; }
+  results.push({name, pass:code === 4 && !callback && fs.readFileSync(f.victim, 'utf8') === original &&
+    fs.readFileSync(f.journal).equals(before) && fs.readFileSync(f.backup).equals(backupBefore) && verify(f)});
+}
+refused('null-flipped-sha-deleted-file', f => { f.entry.flippedSha256 = null; fs.unlinkSync(f.file); }, f => !fs.existsSync(f.file));
+refused('invalid-original-sha', f => { f.entry.originalSha256 = []; });
+refused('mode-special-bits', f => { f.entry.mode = 0o7777; });
+refused('mode-string', f => { f.entry.mode = '420'; });
+refused('outside-backup', f => { f.entry.backup = f.victim; fs.writeFileSync(f.file, original); });
+refused('outside-target', f => { f.entry.file = f.victim; });
+refused('relative-target', f => { f.entry.file = 'file.spec.mjs'; });
+for (const [index, protectedName] of ['.git', '.GIT', 'node_modules', 'NODE_MODULES', STATE_DIR.toUpperCase()].entries()) {
+  refused('protected-' + index, f => {
+    const blocked = path.join(f.root, protectedName);
+    fs.mkdirSync(blocked, {recursive:true}); f.entry.file = path.join(blocked, 'metadata'); fs.writeFileSync(f.entry.file, flipped);
+  }, f => fs.readFileSync(f.entry.file, 'utf8') === flipped);
+}
+refused('target-symlink', f => { fs.unlinkSync(f.file); fs.symlinkSync(f.victim, f.file); }, f => fs.lstatSync(f.file).isSymbolicLink());
+refused('target-hardlink', f => { fs.linkSync(f.file, path.join(f.root, 'alias.spec.mjs')); }, f =>
+  fs.statSync(f.file).nlink === 2 && fs.statSync(f.file).ino === fs.statSync(path.join(f.root, 'alias.spec.mjs')).ino &&
+  fs.readFileSync(f.file, 'utf8') === flipped);
+refused('parent-symlink', f => {
+  const link = path.join(f.root, 'linked'); fs.symlinkSync(f.outside, link); f.entry.file = path.join(link, 'victim');
+});
+refused('backup-symlink', f => { fs.unlinkSync(f.backup); fs.symlinkSync(f.victim, f.backup); }, f => fs.lstatSync(f.backup).isSymbolicLink());
+refused('malformed-json', f => { fs.writeFileSync(f.journal, '{'); });
+refused('null-json', f => { fs.writeFileSync(f.journal, 'null'); });
+refused('journal-symlink', f => {
+  const other = path.join(f.outside, 'journal'); fs.writeFileSync(other, JSON.stringify(f.entry)); fs.symlinkSync(other, f.journal);
+}, f => fs.lstatSync(f.journal).isSymbolicLink());
+refused('missing-parent', f => { f.entry.file = path.join(f.root, 'gone', 'file.spec.mjs'); });
+for (const operation of ['recover', 'acquire']) {
+  const f = fixture('state-symlink-' + operation);
+  fs.rmSync(f.dir, {recursive:true}); fs.symlinkSync(f.outside, f.dir);
+  const before = fs.readdirSync(f.outside); let code;
+  try { if (operation === 'recover') recover(f.root); else acquireLock(f.root); } catch (e) { code = e.code; }
+  finally { releaseLock(); }
+  results.push({name:'state-symlink-' + operation, pass:code === 3 &&
+    JSON.stringify(fs.readdirSync(f.outside)) === JSON.stringify(before) && fs.readFileSync(f.victim, 'utf8') === original});
+}
+{
+  const f = fixture('outside-flipped-target'); fs.writeFileSync(f.victim, flipped);
+  f.entry.file = f.victim; fs.writeFileSync(f.journal, JSON.stringify(f.entry)); let code;
+  try { recover(f.root); } catch (e) { code = e.code; }
+  results.push({name:'outside-flipped-target', pass:code === 4 && fs.readFileSync(f.victim, 'utf8') === flipped});
+}
+{
+  const f = fixture('deleted-positive'); fs.unlinkSync(f.file); fs.writeFileSync(f.journal, JSON.stringify(f.entry));
+  const result = recover(f.root);
+  results.push({name:'deleted-positive', pass:result.status === 'conflict' && !fs.existsSync(f.file) &&
+    fs.readFileSync(result.conflictCopy, 'utf8') === original && fs.existsSync(f.backup) && !fs.existsSync(f.journal)});
+}
+{
+  const f = fixture('valid-positive'); fs.writeFileSync(f.journal, JSON.stringify(f.entry));
+  const result = recover(f.root);
+  results.push({name:'valid-positive', pass:result.status === 'restored' && fs.readFileSync(f.file, 'utf8') === original &&
+    !fs.existsSync(f.backup) && !fs.existsSync(f.journal)});
+}
+{
+  const f = fixture('rewrite-hardlink'); fs.writeFileSync(f.file, original);
+  fs.unlinkSync(f.victim); fs.linkSync(f.file, f.victim);
+  // A refused initial rewrite must not create recovery state or run the selection.
+  fs.unlinkSync(f.backup); let code, ran = false;
+  acquireLock(f.root);
+  try { withRewrittenFile(f.file, flipped, () => { ran = true; }); } catch (error) { code = error.code; }
+  finally { releaseLock(); }
+  results.push({name:'rewrite-hardlink', pass:code === 4 && !ran && !fs.existsSync(f.journal) &&
+    !fs.existsSync(f.backup) && fs.readFileSync(f.file, 'utf8') === original &&
+    fs.statSync(f.file).nlink === 2 && fs.statSync(f.file).ino === fs.statSync(f.victim).ino});
+}
+{
+  const f = fixture('hardlink-created-during-run'); fs.writeFileSync(f.file, original);
+  fs.unlinkSync(f.victim); let code;
+  acquireLock(f.root);
+  try { withRewrittenFile(f.file, flipped, () => { fs.linkSync(f.file, f.victim); }); }
+  catch (error) { code = error.code; } finally { releaseLock(); }
+  const preserved = code === 4 && fs.existsSync(f.journal) && fs.existsSync(f.backup) &&
+    fs.readFileSync(f.file, 'utf8') === flipped && fs.readFileSync(f.victim, 'utf8') === flipped &&
+    fs.statSync(f.file).nlink === 2 && fs.statSync(f.file).ino === fs.statSync(f.victim).ino;
+  // Once the owned alias is removed, the retained original still supports normal recovery.
+  fs.unlinkSync(f.victim); const result = recover(f.root);
+  results.push({name:'hardlink-created-during-run', pass:preserved && result.status === 'restored' &&
+    fs.readFileSync(f.file, 'utf8') === original && !fs.existsSync(f.journal) && !fs.existsSync(f.backup)});
+}
+{
+  const f = fixture('old-temp-symlink'); fs.writeFileSync(f.file, original);
+  const oldTemp = path.join(f.root, `.file.spec.mjs.rg-flip-${process.pid}.tmp`);
+  fs.symlinkSync(f.victim, oldTemp);
+  acquireLock(f.root);
+  try { withRewrittenFile(f.file, flipped, () => {}); } finally { releaseLock(); }
+  results.push({name:'old-temp-symlink', pass:fs.lstatSync(oldTemp).isSymbolicLink() &&
+    fs.readFileSync(f.victim, 'utf8') === original && fs.readFileSync(f.file, 'utf8') === original});
+}
+console.log(JSON.stringify(results));
+'''.replace('from MODULE;', 'from ' + json.dumps(FLIPPER.as_uri()) + ';')
+    with tempfile.TemporaryDirectory(prefix="rg-recovery-integrity-") as temporary:
+        done = subprocess.run([node, "--input-type=module", "-e", script, str(Path(temporary).resolve())],
+                              capture_output=True, text=True, timeout=30)
+    check(done.returncode == 0, f"recovery integrity harness: {done.stderr}")
+    results = json.loads(done.stdout)
+    check(all(item["pass"] for item in results), f"recovery integrity: {results}")
+
+
 HELPER_FAKE = r'''#!/usr/bin/env node
 // Fake playwright for the helper path: one test per selector (and per project in FAKE_PROJECTS
 // unless --project narrows it). With NODE_V8_COVERAGE set it writes a coverage file in which the
@@ -713,6 +1213,11 @@ HELPER_FAKE = r'''#!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import crypto from "node:crypto";
+const serializeEvidence = report => JSON.stringify(report, (key, value) => key === 'tests' ? value.map(test => ({ ...test,
+  sourceHashes: process.env.FAKE_SOURCE_IDENTITY === 'missing' ? [] : [...new Set([test.file, process.env.E2E_ROTTEN_GREEN_SOURCE_FILE, ...(test.steps ?? []).map(step => step.file)].filter(Boolean))]
+    .filter(file => fs.existsSync(file)).map(file => ({file: fs.realpathSync(file), sha256: process.env.FAKE_SOURCE_IDENTITY === 'stale' ? '0'.repeat(64) : crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')}))
+})) : value);
 const selectors = process.argv.slice(3).filter(a => a.startsWith("[")).map(s => s.replace(/^\[\\\\\/\]/, "").replace(/\\(.)/g, "$1"));
 const projectArg = process.argv.includes("--project") ? process.argv[process.argv.indexOf("--project") + 1] : null;
 const projects = projectArg ? [projectArg] : (process.env.FAKE_PROJECTS ? process.env.FAKE_PROJECTS.split(",") : [""]);
@@ -739,6 +1244,11 @@ const tests = selectors.flatMap(sel => projects.map(project => {
   const [rel, line] = sel.split(":");
   const steps = [];
   let status = "passed";
+  if (enters(Number(line), project) && !process.env.FAKE_NO_STEP) {
+    const at = text.indexOf(process.env.FAKE_NESTED_STEP ? 'test.step("deferred helper"' : 'test.step("entered helper"'), before = text.slice(0, at);
+    steps.push({ category: "test.step", title: "entered helper", file: helper, line: before.split("\n").length,
+      column: at - before.lastIndexOf("\n"), error: false, insideRetry: false });
+  }
   if (flipped && enters(Number(line), project) && process.env.FAKE_MODE === "live") {
     const at = text.indexOf("toHaveText"), before = text.slice(0, at);
     steps.push({ category: "expect", title: "Expect", file: helper, line: before.split("\n").length,
@@ -750,23 +1260,25 @@ const tests = selectors.flatMap(sel => projects.map(project => {
   return { id: `${project}:${sel}`, title: `a.spec.ts > ${titles[Number(line)] ?? `t${line}`}`, project, file: path.resolve(rel), line: Number(line), column: 1, retry: 0,
     status, expectedStatus: "passed", steps };
 })).concat(extra);
-if (process.env.NODE_V8_COVERAGE) {
-  const count = tests.some(t => enters(t.line, t.project)) || extra.length ? 1 : 0;
+if (process.env.NODE_V8_COVERAGE && !process.env.FAKE_NO_COVERAGE) {
+  const count = process.env.FAKE_ZERO_COUNT ? 0 : tests.some(t => enters(t.line, t.project)) || extra.length || process.env.FAKE_LIFECYCLE ? 1 : 0;
   fs.mkdirSync(process.env.NODE_V8_COVERAGE, { recursive: true });
   fs.writeFileSync(path.join(process.env.NODE_V8_COVERAGE, `coverage-${process.pid}.json`), JSON.stringify({ result: [{
     url: pathToFileURL(helper).href, functions: [
       { functionName: "", ranges: [{ startOffset: 0, endOffset: text.length, count: 1 }] },
       { functionName: "check", ranges: [{ startOffset: text.indexOf("export async"), endOffset: text.length, count }] }] }] }));
 }
-const failed = tests.some(t => t.status !== "passed");
-fs.writeFileSync(process.env.E2E_ROTTEN_GREEN_OUTPUT, JSON.stringify({ schema: "e2e-skills-rotten-green-playwright-v1",
-  runStatus: failed ? "failed" : "passed", globalErrors: 0, tests }));
+const globalFailure = Boolean(process.env.FAKE_FAILED_ORIGINAL) || Boolean(noDeps && process.env.FAKE_FAILED_ATTRIBUTION);
+const failed = tests.some(t => t.status !== "passed") || globalFailure;
+fs.writeFileSync(process.env.E2E_ROTTEN_GREEN_OUTPUT, serializeEvidence({ schema: "e2e-skills-rotten-green-playwright-v1",
+  runStatus: failed ? "failed" : "passed", globalErrors: globalFailure ? 1 : 0,
+  tests: process.env.FAKE_NO_TESTS ? [] : tests }));
 process.exit(failed ? 1 : 0);
 '''
 
-HELPER_SRC = '''import { expect } from "@playwright/test";
+HELPER_SRC = '''import { expect, test } from "@playwright/test";
 
-export async function check(page, enabled) {
+export async function check(page, enabled) { await test.step("entered helper", async () => {}); const deferred = () => test.step("deferred helper", async () => {});
   if (enabled) {
     await expect(page.getByRole("status")).toHaveText("Count: 0");
   }
@@ -796,7 +1308,8 @@ def real_path(path: Path) -> str:
 
 def test_helper_flip(node: str) -> None:
     with tempfile.TemporaryDirectory() as temporary:
-        root = Path(temporary)
+        root = Path(temporary) / "project"
+        root.mkdir()
         (root / "pages").mkdir()
         (root / "tests").mkdir()
         (root / "pages/check.ts").write_text(HELPER_SRC)
@@ -825,7 +1338,7 @@ def test_helper_flip(node: str) -> None:
         # synthetic: the flip only needs the gate's span.
         start = HELPER_SRC.index("if (enabled)")
         end = HELPER_SRC.index("  }\n}") + 3
-        (root / "scan.json").write_text(json.dumps({"schema": "e2e-skills-node-scan-v1", "findings": [
+        (root / "scan.json").write_text(json.dumps({"schema": "e2e-skills-node-scan-v1", "sourceHashes": [{"file": str(root / "pages/check.ts"), "sha256": hashlib.sha256((root / "pages/check.ts").read_bytes()).hexdigest()}], "findings": [
             {"patternId": "#5a", "severity": "P0", "file": str(root / "pages/check.ts"), "line": 4, "column": 3,
              "start": start, "end": end}]}))
         fake = root / "fake.mjs"
@@ -838,9 +1351,25 @@ def test_helper_flip(node: str) -> None:
             log = root / f"helper-{mode}-{enter}.log"
             env = {"PATH": f"{Path(node).parent}:/usr/bin:/bin", "FAKE_LOG": str(log), "FAKE_HELPER": str(root / "pages/check.ts"),
                    "FAKE_ENTER": enter, "FAKE_MODE": mode}
-            done = subprocess.run([node, str(FLIPPER), "--scan", str(root / "scan.json"), "--cwd", str(root), "--playwright", str(fake)],
+            evidence_dir = Path(temporary) / f"evidence-{mode}-{enter or 'none'}"
+            done = subprocess.run([node, str(FLIPPER), "--scan", str(root / "scan.json"), "--cwd", str(root), "--playwright", str(fake),
+                                   "--evidence-dir", str(evidence_dir)],
                                   capture_output=True, text=True, timeout=120, env=env)
             check(done.returncode == 0, f"helper flip ran: {done.stderr}")
+            check(evidence_dir.is_dir() and list(evidence_dir.glob("rg-flip-v8-*/*.json")), "raw helper V8 retained")
+            receipts = [json.loads(p.read_text()) for p in evidence_dir.glob("rg-flip-*/receipt.json")]
+            check(len(receipts) == (2 if expected == "not-reached" else 4), f"every helper run retained: {receipts}")
+            for receipt_path in evidence_dir.glob("rg-flip-*/receipt.json"):
+                receipt = json.loads(receipt_path.read_text())
+                check(receipt["completed"] and receipt["sourceSha256"] == receipt["hashes"]["source.bin"], "source bytes bound to receipt")
+                check(receipt["command"][0] == str(fake) and receipt["cwd"] == real_path(root), "exact command and cwd retained")
+                for name, digest in receipt["hashes"].items():
+                    check(hashlib.sha256((receipt_path.parent / name).read_bytes()).hexdigest() == digest, "retained raw hash matches")
+                for name, digest in (receipt["v8Hashes"] or {}).items():
+                    check(hashlib.sha256((Path(receipt["v8Directory"]) / name).read_bytes()).hexdigest() == digest, "retained V8 hash matches")
+                check(receipt["phase"] != "original" or receipt["v8Hashes"], "helper original coverage bound to its command receipt")
+            check({r["phase"] for r in receipts} == ({"original"} if expected == "not-reached" else {"original", "assertion-flip", "gate-flip"}),
+                  "original and mutated evidence are distinct")
             rows = [c for c in json.loads(done.stdout)["candidates"] if c["file"].endswith("check.ts")]
             check(all(c["flip"] == expected for c in rows), f"helper {enter}/{mode}: {[(c['flip'], c['reason']) for c in rows]}")
             runs = [json.loads(line) for line in log.read_text().splitlines()]
@@ -883,6 +1412,35 @@ def test_helper_flip(node: str) -> None:
         check(all(c["flip"] == "flipped-still-passes" for c in rows) and rows[0]["stillPassingTests"] == ["a.spec.ts > calls the helper"],
               f"setup project no longer blocks reach: {[(c['flip'], c['reason']) for c in rows]}")
 
+        # Run-level coverage can come from globalSetup or module loading. Missing coverage,
+        # contradictory located steps and a failed original also cannot establish test reach.
+        for name, extra in (
+            ("failed-attribution", {"FAKE_ENTER": "4", "FAKE_SETUP": "1", "FAKE_FAILED_ATTRIBUTION": "1"}),
+            ("lifecycle-only", {"FAKE_ENTER": "", "FAKE_LIFECYCLE": "1"}),
+            ("v8-only", {"FAKE_ENTER": "4", "FAKE_NO_STEP": "1"}),
+            ("nested-step-only", {"FAKE_ENTER": "4", "FAKE_NESTED_STEP": "1"}),
+            ("missing-with-step", {"FAKE_ENTER": "4", "FAKE_NO_COVERAGE": "1"}),
+            ("missing-without-step", {"FAKE_ENTER": "", "FAKE_NO_COVERAGE": "1"}),
+            ("zero-with-step", {"FAKE_ENTER": "4", "FAKE_ZERO_COUNT": "1"}),
+            ("failed-with-zero", {"FAKE_ENTER": "", "FAKE_FAILED_ORIGINAL": "1"}),
+            ("failed-no-test", {"FAKE_ENTER": "", "FAKE_FAILED_ORIGINAL": "1", "FAKE_NO_TESTS": "1"}),
+        ):
+            log = root / f"helper-{name}.log"
+            env = {"PATH": f"{Path(node).parent}:/usr/bin:/bin", "FAKE_LOG": str(log),
+                   "FAKE_HELPER": str(root / "pages/check.ts"), "FAKE_MODE": "dead", **extra}
+            done = subprocess.run([node, str(FLIPPER), "--scan", str(root / "scan.json"), "--cwd", str(root), "--playwright", str(fake)],
+                                  capture_output=True, text=True, timeout=120, env=env)
+            check(done.returncode == 0, f"{name} helper run: {done.stderr}")
+            rows = json.loads(done.stdout)["candidates"]
+            check(rows and all(c["flip"] == "flip-error" for c in rows),
+                  f"{name} is inconclusive: {[(c['flip'], c['reason']) for c in rows]}")
+            expected_runs = 4 if extra.get("FAKE_SETUP") else 2
+            flags = [json.loads(line) for line in Path(f"{log}.flags").read_text().splitlines()]
+            check(len(log.read_text().splitlines()) == expected_runs and all(flag["v8"] for flag in flags),
+                  f"{name} stops after proving runs, before rewriting: {flags}")
+            check(hashlib.sha256((root / "pages/check.ts").read_bytes()).hexdigest() == original,
+                  f"{name} preserved the helper")
+
         # Codex P1: rotten-green says t4 reached the helper, but the fresh run only steps in ANOTHER
         # function of the same file: that is not reach, so a passing flip is not "still passes".
         helper_text = HELPER_SRC
@@ -890,7 +1448,7 @@ def test_helper_flip(node: str) -> None:
         steps_file = root / "steps.json"
         steps_file.write_text(json.dumps({"schema": "e2e-skills-rotten-green-playwright-v1", "tests": [
             {"id": "t", "title": "a.spec.ts > calls the helper", "project": "", "file": str(spec), "line": 4, "column": 1, "retry": 0, "status": "passed",
-             "expectedStatus": "passed", "steps": [{"category": "pw:api", "title": "inside", "file": str(root / "pages/check.ts"),
+             "expectedStatus": "passed", "sourceHashes": [{"file": str(root / "pages/check.ts"), "sha256": hashlib.sha256((root / "pages/check.ts").read_bytes()).hexdigest()}], "steps": [{"category": "pw:api", "title": "inside", "file": str(root / "pages/check.ts"),
                                                     "line": inside, "column": 3, "error": False, "insideRetry": False}]}]}))
         env = {"PATH": f"{Path(node).parent}:/usr/bin:/bin", "FAKE_LOG": str(root / "helper-p1.log"), "FAKE_HELPER": str(root / "pages/check.ts"),
                "FAKE_ENTER": "", "FAKE_MODE": "dead", "FAKE_OTHER_STEP": "1"}
@@ -899,6 +1457,17 @@ def test_helper_flip(node: str) -> None:
         check(done.returncode == 0, f"P1 run: {done.stderr}")
         rows = [c for c in json.loads(done.stdout)["candidates"] if c["file"].endswith("check.ts")]
         check(all(c["flip"] == "not-reached" for c in rows), f"stale reach is not re-proven: {[(c['flip'], c['reason']) for c in rows]}")
+        env = {**env, "FAKE_LOG": str(root / "helper-nested.log"), "FAKE_ENTER": "4", "FAKE_NESTED_STEP": "1"}
+        done = subprocess.run([node, str(FLIPPER), "--scan", str(root / "scan.json"), "--steps", str(steps_file), "--cwd", str(root),
+                               "--playwright", str(fake)], capture_output=True, text=True, timeout=120, env=env)
+        check(done.returncode == 0, f"nested callback run: {done.stderr}")
+        rows = json.loads(done.stdout)["candidates"]
+        check(rows and all(c["flip"] == "not-reached" for c in rows),
+              f"a nested callback step is not fresh outer-helper reach: {[(c['flip'], c['reason']) for c in rows]}")
+        check(all(c["gateFlip"]["verdict"] == "gate-error" for c in rows),
+              f"a nested step must not support a gate verdict: {[c['gateFlip'] for c in rows]}")
+        check(len((root / "helper-nested.log").read_text().splitlines()) == 2,
+              "an unproven helper gate is not rewritten or run")
 
 
 def test_portable_typescript(node: str) -> None:
@@ -931,6 +1500,99 @@ def test_portable_typescript(node: str) -> None:
         check(home.returncode == 0, f"an installed e2e-reviewer skill's parser is found: {home.stderr}")
 
 
+def test_probe_receivers(node: str) -> None:
+    # A method's spelling is not evidence that dropping it preserves effects.
+    script = r'''
+import fs from 'node:fs';
+import { conditionSideEffect } from %(flip)s;
+import { SourceIndex, ts } from %(match)s;
+import { CYPRESS_READ_ONLY } from %(cypress)s;
+const file = process.argv[1];
+const pw = body => 'import { test, expect } from "@playwright/test"; test("x", async ({page}) => {' + body + '});';
+const cy = body => 'cy.get("body").then($el => {' + body + '});';
+const rows = [
+  ['customCount', 'const model = { count() { record(); return 1; } }; if (model.count()) {}', false],
+  ['unknownLocator', 'if (s.isVisible()) {}', false],
+  ['customThen', 'if (model.then(() => true)) {}', false],
+  ['customCatch', 'if (model.catch(() => false)) {}', false],
+  ['customWait', 'if (model.waitFor().catch(() => false)) {}', false],
+  ['regexGlobal', 'const r = /x/g; if (r.test("x")) {}', false],
+  ['regexSticky', 'if (/x/y.test("x")) {}', false],
+  ['customIncludes', 'if (model.includes("x")) {}', false],
+  ['customArray', 'const Array = model; if (Array.isArray(rows)) {}', false],
+  ['shadowBoolean', 'function Boolean(v) { record(); return v; } if (Boolean(1)) {}', false],
+  ['coercion', 'if (String(model)) {}', false],
+  ['pwProbe', pw('if (await page.locator("x").isVisible()) {}'), true],
+  ['pwAlias', pw('const s = page.locator("x"); if (await s.count()) {}'), true],
+  ['pwPromise', pw('if (await page.locator("x").count().then(n => n > 0).catch(() => false)) {}'), true],
+  ['pwWait', pw('if (await page.locator("x").waitFor().catch(() => false)) {}'), true],
+  ['fakePage', 'test("x", async ({page}) => { if (await page.locator("x").count()) {} });', false],
+  ['shadowPage', pw('{ const page = fake; if (page.locator("x").count()) {} }'), false],
+  ['overwrite', pw('const s = page.locator("x"); s.count = record; if (s.count()) {}'), false],
+  ['reflectiveGetter', pw('const s = page.locator("x"); s.__defineGetter__("count", () => record); if (s.count()) {}'), false],
+  ['reflectivePageGetter', pw('page.__defineGetter__("locator", () => record); if (page.locator("x").count()) {}'), false],
+  ['reflectiveAliasGetter', pw('const s = page.locator("x"); const alias = s; alias.__defineGetter__("count", () => record); if (s.count()) {}'), false],
+  ['reflectiveSetter', pw('const s = page.locator("x"); s.__defineSetter__("count", record); if (s.count()) {}'), false],
+  ['identityEscape', pw('const s = page.locator("x"); const other = s.valueOf(); other.count = record; if (s.count()) {}'), false],
+  ['identityAliasEscape', pw('const s = page.locator("x"); const alias = s; const other = alias.valueOf(); other.count = record; if (s.count()) {}'), false],
+  ['unrelatedReflection', pw('const other = {}; other.__defineGetter__("count", () => record); other.valueOf(); const s = page.locator("x"); if (s.count()) {}'), true],
+  ['escape', pw('const s = page.locator("x"); customize(s); if (s.count()) {}'), false],
+  ['fixtureOverride', 'import {test} from "@playwright/test"; test.use({page: fake}); test("x", async ({page}) => { if (page.locator("x").count()) {} });', false],
+  ['computedFixture', 'import {test} from "@playwright/test"; test[key]({page: fake}); test("x", async ({page}) => { if (page.locator("x").count()) {} });', false],
+  ['cyProbe', cy('if ($el.find("x").text()) {}'), true],
+  ['cyAlias', cy('const $copy = $el; if ($copy.attr("id")) {}'), true],
+  ['cyGlobal', 'if (Cypress.$("x").find("b").length) {}', true],
+  ['cyHtml', 'if (Cypress.$("<x-widget>").length) {}', false],
+  ['cyWhitespaceHtml', 'if (Cypress.$("  <img src=x>").length) {}', false],
+  ['cyEscapedHtml', String.raw`if (Cypress.$("\u003cx-widget>").length) {}`, false],
+  ['cyTemplateHtml', 'if (Cypress.$(`<x-widget>`).length) {}', false],
+  ['cySelector', 'if (Cypress.$("button").length) {}', true],
+  ['cyEnv', 'if (Cypress.env("strict")) {}', true],
+  ['fakeJquery', 'const $el = fake; if ($el.find("x")) {}', false],
+  ['fakeCypress', 'const Cypress = fake; if (Cypress.env("strict")) {}', false],
+  ['fakeCy', 'const cy = fake; cy.get("x").then($el => { if ($el.find("x")) {} });', false],
+  ['cyOverwrite', cy('$el.find = record; if ($el.find("x")) {}'), false],
+  ['cyReflectiveGetter', cy('$el.__defineGetter__("find", () => record); if ($el.find("x")) {}'), false],
+  ['cyIdentityEscape', cy('const other = $el.valueOf(); other.find = record; if ($el.find("x")) {}'), false],
+  ['cyExtendOverride', cy('$el.extend({find: record}); if ($el.find("x")) {}'), false],
+  ['cyAliasExtendOverride', cy('const alias = $el; alias.extend({find: record}); if ($el.find("x")) {}'), false],
+  ['cyUnrelatedExtend', cy('const other = {}; other.extend({find: record}); if ($el.find("x")) {}'), true],
+  ['cyUnknownThen', 'other.then($el => { if ($el.find("x")) {} });', false],
+  ['cyAliasSubject', 'cy.wrap({ attr() { record(); } }).as("subject"); cy.get("@subject").then($el => { if ($el.attr("id")) {} });', false],
+  ['cyDynamicSubject', 'cy.get(selector).then($el => { if ($el.attr("id")) {} });', false],
+  ['cyCallbackIs', cy('const predicate = () => record(); if ($el.is(predicate)) {}'), false],
+  ['cyCallbackNot', cy('const predicate = () => record(); if ($el.not(predicate)) {}'), false],
+  ['cyEmptyGet', 'cy.get().then($el => { if ($el.attr("id")) {} });', false],
+  ['cyOverwriteQuery', 'Cypress.Commands.overwriteQuery("get", replacement);' + cy('if ($el.attr("id")) {}'), false],
+  ['cyGlobalWrite', 'globalThis["Cypress"] = fake; if (Cypress.env("strict")) {}', false],
+  ['builtinGlobalWrite', 'globalThis["Boolean"] = record; if (Boolean(flag)) {}', false],
+  ['builtinPrototypeWrite', 'String.prototype.includes = record; if ("abc".includes("b")) {}', false],
+  ['stringLiteral', 'if ("abc".includes("b")) {}', true],
+  ['regexLiteral', 'if (/x/.test("x")) {}', true],
+  ['arrayBuiltin', 'if (Array.isArray(rows)) {}', true],
+  ['booleanBuiltin', 'if (Boolean(rows)) {}', true],
+];
+const results = [];
+for (const [id, code, expected] of rows) {
+  fs.writeFileSync(file, code);
+  const source = new SourceIndex(file);
+  let condition;
+  function visit(n) { if (ts.isIfStatement(n)) condition = n.expression; ts.forEachChild(n, visit); }
+  visit(source.ast);
+  const reason = conditionSideEffect(source, condition, CYPRESS_READ_ONLY);
+  results.push({id, expected, actual: reason === null, reason});
+}
+console.log(JSON.stringify(results));
+'''
+    with tempfile.TemporaryDirectory(prefix="rg-probes-") as temporary:
+        done = subprocess.run([node, "--input-type=module", "-e", script % {
+            "flip": json.dumps(FLIPPER.as_uri()), "match": json.dumps(MATCHER.as_uri()),
+            "cypress": json.dumps((FLIPPER.parent / "cypress-flip.mjs").as_uri())
+        }, str(Path(temporary) / "probes.spec.mjs")], capture_output=True, text=True, timeout=60, check=True)
+    results = json.loads(done.stdout)
+    check(all(row["actual"] == row["expected"] for row in results), f"receiver proofs: {results}")
+
+
 def test_cases() -> None:
     done = subprocess.run([sys.executable, str(RUNNER), "--validate-only"], capture_output=True, text=True, timeout=60)
     check(done.returncode == 0, f"fixture cases validate: {done.stderr}")
@@ -941,13 +1603,203 @@ def test_cases() -> None:
     broken = [dict(case) for case in module.load_cases()]
     broken[0] = dict(broken[0], expect=[dict(broken[0]["expect"][0], at="no such text")])
     check(module.validate(broken), "validation rejects a missing anchor")
+    invalid = subprocess.run([sys.executable, str(RUNNER), "--only", "does-not-exist"], capture_output=True, text=True, timeout=30)
+    check(invalid.returncode == 2 and "unknown --only" in invalid.stderr, "empty selection cannot pass silently")
+    with tempfile.TemporaryDirectory() as temporary:
+        retained = Path(temporary) / "retained"
+        try:
+            with module.workspace(retained) as target:
+                (target / "raw.json").write_text("evidence")
+                raise RuntimeError("failed run")
+        except RuntimeError:
+            pass
+        check((retained / "raw.json").read_text() == "evidence", "unsuccessful runs retain raw artifacts")
+        try:
+            module.run_logged([sys.executable, "-c", 'import time; print("before timeout", flush=True); time.sleep(5)'],
+                              retained, "timeout", 1)
+        except subprocess.TimeoutExpired:
+            pass
+        check((retained / "timeout.stdout").read_text() == "before timeout\n", "timed out command retains partial output")
+        check(json.loads((retained / "timeout.receipt.json").read_text())["timedOut"], "timeout is recorded as incomplete")
+        try:
+            with module.workspace(retained):
+                raise AssertionError("prior attempt reused")
+        except FileExistsError:
+            pass
+        with module.workspace(None) as target:
+            temporary_target = target
+        check(not temporary_target.exists(), "default workspace is still temporary")
+
+    # A deliberate P2 configuration hint is scanner output, but is not an input
+    # to the P0-only matcher. Keep it distinct from an absent finding.
+    case = {"id": "selection-accounting", "kind": "tp",
+            "files": {"tests/a.spec.mjs": "if (flag) check();\n"},
+            "expect": [{"patternId": "#5a", "file": "tests/a.spec.mjs", "at": "if (flag)",
+                        "classification": "never-executed-in-passing-run"}]}
+    empty = {label: {"candidates": []} for label in ("with_v8", "without_v8")}
+    with tempfile.TemporaryDirectory() as temporary:
+        base = Path(temporary)
+        report = base / "scan.json"
+        finding = {"patternId": "#5a", "file": str(base / "tests/a.spec.mjs"), "line": 1,
+                   "severity": "P2", "disposition": "candidate",
+                   "reviewHint": {"rule": "run-configuration-gate"}}
+        report.write_text(json.dumps({"findings": [finding]}))
+        hinted = module.judge(case, base, report, empty)[0]
+        check(not hinted["scanner_flagged"] and hinted["scanner_at_target"][0]["reviewHint"] == finding["reviewHint"],
+              "P2 hint retained separately from P0 selection")
+        report.write_text(json.dumps({"findings": []}))
+        absent = module.judge(case, base, report, empty)[0]
+        check(not absent["scanner_flagged"] and not absent["scanner_at_target"], "absence stays distinct from P2")
+        summary = module.summarize([hinted], "with_v8")
+        check(summary["scanner_not_selected"] == [case["id"]] and "scanner_missed" not in summary,
+              "P0 selection exclusion is not reported as a scanner miss")
+
+
+SWALLOW_HELPER = '''import { expect } from "@playwright/test";
+export async function readStatus(page) {
+  const text = await page.getByRole("alert").textContent().catch(() => "");
+  expect(text).toBe("");
+}
+'''
+SWALLOW_SPEC = '''import { test } from "@playwright/test";
+import { readStatus } from "../helpers/status.mjs";
+test("fallback", async ({ page }) => { await readStatus(page); });
+test("successful empty read", async ({ page }) => { await readStatus(page); });
+'''
+SWALLOW_FAKE = r'''#!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+const helper = path.resolve("helpers/status.mjs"), file = path.resolve("tests/a.spec.mjs");
+const text = fs.readFileSync(helper, "utf8");
+const flipped = text.includes('expect(text).not.toBe("")');
+const location = offset => ({ file: helper, line: text.slice(0, offset).split("\n").length,
+  column: offset - text.lastIndexOf("\n", offset - 1) });
+const readOffset = text.indexOf('page.getByRole("alert").textContent()');
+const siteOffset = text.indexOf('toBe("")');
+const modes = JSON.parse(process.env.FAKE_READ_MODES);
+const hashes = [file, helper].map(file => ({ file, sha256: crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex") }));
+const tests = modes.map((mode, index) => ({ id: `t${index + 1}`,
+  title: `tests/a.spec.mjs > ${index ? "successful empty read" : "fallback"}`,
+  project: "", file, line: index + 3, column: 1, retry: 0,
+  status: flipped ? "failed" : "passed", expectedStatus: "passed", sourceHashes: hashes,
+  steps: [
+    { ...location(readOffset), category: "pw:api", title: "locator.textContent", error: mode !== "success", insideRetry: mode === "retry" },
+    { ...location(siteOffset), category: "expect", title: "Expect", error: flipped, insideRetry: false }
+  ] }));
+fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify({ flipped, tests }) + "\n");
+fs.writeFileSync(process.env.E2E_ROTTEN_GREEN_OUTPUT, JSON.stringify({
+  schema: "e2e-skills-rotten-green-playwright-v1", runStatus: flipped ? "failed" : "passed", globalErrors: 0, tests }));
+process.exit(flipped ? 1 : 0);
+'''
+
+
+def test_flip_swallowed_attribution(node: str) -> None:
+    failures = []
+    with tempfile.TemporaryDirectory(prefix="rg-swallow-attribution-") as temporary:
+        root = Path(temporary) / "project"
+        root.mkdir()
+        helper = root / "helpers/status.mjs"
+        spec = root / "tests/a.spec.mjs"
+        helper.parent.mkdir()
+        spec.parent.mkdir()
+        helper.write_text(SWALLOW_HELPER)
+        spec.write_text(SWALLOW_SPEC)
+        fake = root / "fake-playwright.mjs"
+        fake.write_text(SWALLOW_FAKE)
+        fake.chmod(0o755)
+        scanned = subprocess.run(["/bin/bash", "-p", str(SCANNER), str(root), "--format", "json"],
+                                 capture_output=True, text=True, timeout=120)
+        scan = json.loads(scanned.stdout)
+        check(scanned.returncode in (0, 1, 2), f"swallow scanner ran: {scanned.stderr}")
+        scan["findings"] = [f for f in scan["findings"] if f["patternId"] == "#3" and f["severity"] == "P0"]
+        check(len(scan["findings"]) == 1, f"one genuine catch finding: {scan['findings']}")
+        (root / "scan.json").write_text(json.dumps(scan))
+        source_hash = hashlib.sha256(helper.read_bytes()).hexdigest()
+
+        def at(needle):
+            offset = SWALLOW_HELPER.index(needle)
+            return {"file": str(helper), "line": SWALLOW_HELPER[:offset].count("\n") + 1,
+                    "column": offset - SWALLOW_HELPER.rfind("\n", 0, offset)}
+
+        hashes = [{"file": str(p), "sha256": hashlib.sha256(p.read_bytes()).hexdigest()} for p in (helper, spec)]
+
+        def cached_tests(modes):
+            return [{"id": f"t{i + 1}", "title": f"tests/a.spec.mjs > {title}", "project": "", "file": str(spec),
+                     "line": i + 3, "column": 1, "retry": 0, "status": "passed", "expectedStatus": "passed",
+                     "sourceHashes": hashes, "steps": [
+                         {**at('page.getByRole("alert").textContent()'), "category": "pw:api", "title": "locator.textContent",
+                          "error": mode != "success", "insideRetry": mode == "retry"},
+                         {**at('toBe("")'), "category": "expect", "title": "Expect", "error": False, "insideRetry": False} ]}
+                    for i, (title, mode) in enumerate(zip(("fallback", "successful empty read"), modes))]
+
+        # Cached reports keep valid source hashes. They deliberately differ in time or
+        # per-test failure attribution; no hash mismatch can explain these controls.
+        cases = [
+            ("cross-test", ["failure", "success"], ["failure", "success"], [True, False]),
+            ("stale-cached-failure", ["failure", "failure"], ["success", "success"], [False, False]),
+            ("retry-internal", ["success", "success"], ["success", "retry"], [False, False]),
+            ("fresh-failure-positive", ["success", "success"], ["success", "failure"], [False, True]),
+        ]
+        for name, cached, fresh, expected in cases:
+            receipt = {"schema": "e2e-skills-rotten-green-playwright-v1", "runStatus": "passed", "globalErrors": 0,
+                       "tests": cached_tests(cached)}
+            (root / "cached.json").write_text(json.dumps(receipt))
+            # Establish the real matcher's candidate aggregate, rather than inventing
+            # a classification or bypassing its source binding requirements.
+            matched = subprocess.run([node, str(MATCHER), "--scan", str(root / "scan.json"), "--steps", str(root / "cached.json")],
+                                     capture_output=True, text=True, timeout=60)
+            check(matched.returncode == 0, f"{name} matcher ran: {matched.stderr}")
+            candidates = json.loads(matched.stdout)["candidates"]
+            check(len(candidates) == 1, f"{name} one matched candidate")
+            wanted = "executed-failed-in-passing-run" if "failure" in cached else "executed"
+            check(candidates[0]["classification"] == wanted, f"{name} cached aggregate: {candidates}")
+            env = {"PATH": f"{Path(node).parent}:/usr/bin:/bin", "FAKE_READ_MODES": json.dumps(fresh),
+                   "FAKE_LOG": str(root / f"{name}.jsonl")}
+            done = subprocess.run([node, str(FLIPPER), "--scan", str(root / "scan.json"), "--steps", str(root / "cached.json"),
+                                   "--cwd", str(root), "--playwright", str(fake)], capture_output=True, text=True, timeout=120, env=env)
+            check(done.returncode == 0, f"{name} flip ran: {done.stderr}")
+            rows = json.loads(done.stdout)["candidates"]
+            check(len(rows) == 1 and rows[0]["flip"] == "flipped-fails-as-expected", f"{name} live reader unchanged: {rows}")
+            results = rows[0]["perTest"]
+            check([r["test"] for r in results] == [t["title"] for t in receipt["tests"]], f"{name} exact two tests: {results}")
+            check(all(r["verdict"] == "live" for r in results), f"{name} exact inverted failure remains live")
+            actual = ["vacuity" in r for r in results]
+            if actual != expected:
+                failures.append({"case": name, "expected_vacuity": expected, "actual_vacuity": actual, "perTest": results})
+            check(hashlib.sha256(helper.read_bytes()).hexdigest() == source_hash, f"{name} helper restored")
+            trace = [json.loads(line) for line in (root / f"{name}.jsonl").read_text().splitlines()]
+            check(len(trace) == 2 and [r["flipped"] for r in trace] == [False, True], f"{name} original then mutant only")
+            print(json.dumps({"case": name, "expected_vacuity": expected, "actual_vacuity": actual}))
+
+        sentinel = Path(temporary) / "existing-evidence"
+        sentinel.mkdir()
+        (sentinel / "keep.txt").write_text("original")
+        link = Path(temporary) / "linked-evidence"
+        link.symlink_to(sentinel, target_is_directory=True)
+        for dest in (sentinel, link, root / "inside"):
+            blocked = subprocess.run([node, str(FLIPPER), "--scan", str(root / "scan.json"), "--cwd", str(root),
+                                      "--playwright", str(root / "must-not-run"), "--evidence-dir", str(dest)],
+                                     capture_output=True, text=True, timeout=30)
+            check(blocked.returncode != 0, f"evidence destination refused: {dest}")
+        check((sentinel / "keep.txt").read_text() == "original" and not (root / "inside").exists(), "prior evidence and project preserved")
+
+    check(not failures, f"swallowed evidence must be current, per-test, outside retry: {json.dumps(failures)}")
 
 
 def main() -> None:
     node = node_binary()
     test_reporter(node)
+    test_reporter_source_binding(node)
     test_matcher(node)
+    test_matcher_attribution(node)
+    test_source_binding(node)
+    test_flip_callback_attribution(node)
     test_flip(node)
+    test_flip_swallowed_attribution(node)
+    test_file_locking(node)
+    test_recovery_integrity(node)
+    test_probe_receivers(node)
     test_helper_flip(node)
     test_portable_typescript(node)
     test_cases()

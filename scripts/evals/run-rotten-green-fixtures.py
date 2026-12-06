@@ -7,23 +7,27 @@ Playwright project in a fresh temporary directory, runs the bundled scanner on
 it, runs Playwright once with scripts/rotten-green/playwright-reporter.mjs and
 NODE_V8_COVERAGE, then runs scripts/rotten-green/match.mjs twice (with and
 without V8 evidence) and compares the result with the labeled expectation.
-A final "suite" run puts every case into one project, so run-level V8 evidence
-is disabled by the failing case and only per-test evidence remains.
+A final "suite" run puts every case into one project. V8 counts remain run-level
+evidence; classifications require attributable per-test evidence.
 
   npm ci --prefix <deps>        # same pinned package.json as scripts/evals/fixtures
   python3 scripts/evals/run-rotten-green-fixtures.py --dependency-root <deps> \
-      [--browsers-path <PLAYWRIGHT_BROWSERS_PATH>] [--flip] [--output report.json]
+      [--browsers-path <PLAYWRIGHT_BROWSERS_PATH>] [--flip] [--output report.json] \
+      [--artifacts <new external directory>]
 
 --flip also runs scripts/rotten-green/flip.mjs per isolated case (original run, then one run
 with the flagged assertions inverted) and scores it against liveness ground truth.
   python3 scripts/evals/run-rotten-green-fixtures.py --validate-only
 
 Runs use one worker under `nice`; nothing is downloaded.
+--artifacts keeps the fixture projects, raw reporter/V8 files and command logs,
+including unsuccessful attempts. Existing destinations are refused.
 """
 
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 import hashlib
 import importlib.util
 import json
@@ -105,6 +109,38 @@ def environment(extra: dict[str, str]) -> dict[str, str]:
     return env
 
 
+def run_logged(command: list[str], logs: Path, name: str, timeout: int, **kwargs):
+    receipt = {"command": command, "cwd": str(kwargs.get("cwd", Path.cwd())), "completed": False}
+    (logs / f"{name}.receipt.json").write_text(json.dumps(receipt) + "\n")
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=timeout, **kwargs)
+    except subprocess.TimeoutExpired as error:
+        for stream in ("stdout", "stderr"):
+            data = getattr(error, stream) or ""
+            (logs / f"{name}.{stream}").write_text(data.decode(errors="replace") if isinstance(data, bytes) else data)
+        (logs / f"{name}.receipt.json").write_text(json.dumps({**receipt, "timedOut": True}) + "\n")
+        raise
+    for stream in ("stdout", "stderr"):
+        (logs / f"{name}.{stream}").write_text(getattr(result, stream))
+    (logs / f"{name}.receipt.json").write_text(json.dumps({**receipt, "completed": True, "exit": result.returncode}) + "\n")
+    return result
+
+
+@contextmanager
+def workspace(artifacts: Path | None):
+    if artifacts is None:
+        with tempfile.TemporaryDirectory(prefix="rotten-green-") as temporary:
+            yield Path(temporary)
+    else:
+        target = artifacts.resolve()
+        if target == ROOT or ROOT in target.parents:
+            raise ValueError("--artifacts must be outside the source checkout")
+        if artifacts.is_symlink():
+            raise ValueError("--artifacts must be a new directory, not a symlink")
+        target.mkdir(mode=0o700)  # fail if present; preserve prior evidence
+        yield target
+
+
 def start_server(node: str, root: Path) -> tuple[subprocess.Popen, str]:
     process = subprocess.Popen(
         [node, str(SERVER), "--root", str(root), "--port", "0"],
@@ -143,7 +179,7 @@ def tree_digest(directory: Path) -> str:
     digest = hashlib.sha256()
     for path in sorted(directory.rglob("*")):
         relative = path.relative_to(directory)
-        if relative.parts[0] in {"node_modules", "v8", "test-results", "playwright-report"} or not path.is_file():
+        if relative.parts[0] in {"node_modules", "v8", "test-results", "playwright-report", ".run-evidence"} or not path.is_file():
             continue
         if relative.name in {"scan.json", "rotten-green-steps.json"}:
             continue
@@ -152,9 +188,10 @@ def tree_digest(directory: Path) -> str:
 
 
 def run_case_project(directory: Path, cases: list[dict], node: str, browsers: str | None,
-                     timeout: int, with_flip: bool = False) -> dict:
-    scan = subprocess.run(["/bin/bash", "-p", str(SCANNER), str(directory), "--format", "json"],
-                          capture_output=True, text=True, timeout=timeout)
+                     timeout: int, with_flip: bool = False, evidence_dir: Path | None = None) -> dict:
+    logs = directory / ".run-evidence"
+    logs.mkdir()
+    scan = run_logged(["/bin/bash", "-p", str(SCANNER), str(directory), "--format", "json"], logs, "scan", timeout)
     (directory / "scan.json").write_text(scan.stdout, encoding="utf-8")
     server, base_url = start_server(node, directory / "app")
     reports = {}
@@ -165,37 +202,40 @@ def run_case_project(directory: Path, cases: list[dict], node: str, browsers: st
         for case in cases:
             extra.update(case.get("env", {}))
         started = time.monotonic()
-        run = subprocess.run(
+        run = run_logged(
             ["nice", "-n", "10", str(directory / "node_modules/.bin/playwright"), "test"],
-            cwd=directory, capture_output=True, text=True, timeout=timeout,
+            logs, "playwright", timeout, cwd=directory,
             env=environment({**extra, "NODE_V8_COVERAGE": str(directory / "v8")}),
         )
         elapsed = round(time.monotonic() - started, 2)
         for label, args in (("with_v8", ["--v8-coverage", str(directory / "v8")]), ("without_v8", [])):
-            matched = subprocess.run(
+            matched = run_logged(
                 [node, str(MATCHER), "--scan", str(directory / "scan.json"),
                  "--steps", str(directory / "rotten-green-steps.json"), *args],
-                capture_output=True, text=True, timeout=timeout,
+                logs, f"match-{label}", timeout,
             )
             if matched.returncode != 0:
                 raise RuntimeError(f"matcher failed: {matched.stderr.strip()}")
+            (logs / f"match-{label}.json").write_text(matched.stdout, encoding="utf-8")
             reports[label] = json.loads(matched.stdout)
         if with_flip:
             before = tree_digest(directory)
             started = time.monotonic()
             evidence = [] if any(case.get("flip_no_steps") for case in cases) else [
                 "--steps", str(directory / "rotten-green-steps.json"), "--v8-coverage", str(directory / "v8")]
-            flipped = subprocess.run(
+            flipped = run_logged(
                 ["nice", "-n", "10", node, str(FLIPPER), "--scan", str(directory / "scan.json"), *evidence,
-                 "--cwd", str(directory), "--timeout", str(timeout)],
-                capture_output=True, text=True, timeout=timeout * 20, env=environment(extra),
+                 "--cwd", str(directory), "--timeout", str(timeout),
+                 *(["--evidence-dir", str(evidence_dir)] if evidence_dir else [])],
+                logs, "flip", timeout * 20, env=environment(extra),
             )
             flip_seconds = round(time.monotonic() - started, 2)
+            restored = tree_digest(directory) == before
             if flipped.returncode != 0:
                 raise RuntimeError(f"flip failed: {flipped.stderr.strip()}")
             reports["flip"] = json.loads(flipped.stdout)
             reports["flip"]["wall_seconds"] = flip_seconds
-            reports["flip"]["tree_restored"] = tree_digest(directory) == before
+            reports["flip"]["tree_restored"] = restored
     finally:
         server.terminate()
         server.wait(timeout=10)
@@ -209,17 +249,20 @@ def judge(case: dict, base: Path, scan_path: Path, outcome: dict) -> list[dict]:
     for item in case["expect"]:
         target = (base / item["file"]).resolve()
         line = line_of(case["files"][item["file"]], item["at"])
-        flagged = [f for f in scan.get("findings", []) if f["patternId"] == item["patternId"]
-                   and f["severity"] == "P0" and Path(f["file"]).resolve() == target and f["line"] == line]
+        at_target = [f for f in scan.get("findings", []) if f["patternId"] == item["patternId"]
+                     and Path(f["file"]).resolve() == target and f["line"] == line]
+        flagged = [f for f in at_target if f["severity"] == "P0"]
         row = {"case": case["id"], "kind": case["kind"], "patternId": item["patternId"],
-               "file": item["file"], "line": line, "scanner_flagged": bool(flagged)}
+               "file": item["file"], "line": line, "scanner_flagged": bool(flagged),
+               "scanner_at_target": [{key: f[key] for key in ("severity", "disposition", "reviewHint") if key in f}
+                                     for f in at_target]}
         for label in ("with_v8", "without_v8"):
             expected = item["classification"] if label == "with_v8" else item.get("without_v8", item["classification"])
             got = [c for c in outcome[label]["candidates"] if c["patternId"] == item["patternId"]
                    and Path(c["file"]).resolve() == target and c["line"] == line]
             actual = got[0]["classification"] if got else None
             row[label] = {"expected": expected, "actual": actual, "ok": actual == expected,
-                          "reason": got[0]["reason"] if got else "no matcher candidate (scanner did not flag)"}
+                          "reason": got[0]["reason"] if got else "no matcher candidate selected by the exact-location P0 filter"}
         if "flip" in outcome:
             got = [c for c in outcome["flip"]["candidates"] if c["patternId"] == item["patternId"]
                    and Path(c["file"]).resolve() == target and c["line"] == line]
@@ -299,7 +342,10 @@ def summarize(rows: list[dict], label: str) -> dict:
         "fp_guard_false_proofs": f"{sum(row[label]['actual'] in proven for row in fp)}/{len(fp)}",
         "fp_guard_executed": f"{sum(row[label]['actual'] == 'executed' for row in fp)}/{len(fp)}",
         "nc_false_proofs": f"{sum(row[label]['actual'] in proven for row in nc)}/{len(nc)}",
-        "scanner_missed": [row["case"] for row in rows if not row["scanner_flagged"]],
+        # This filter also excludes intentional P2 hints and literal-data guards.
+        # Absence from its input is not evidence of a scanner recall defect.
+        "scanner_selection": "exact-location P0 findings",
+        "scanner_not_selected": [row["case"] for row in rows if not row["scanner_flagged"]],
     }
 
 
@@ -313,6 +359,7 @@ def main() -> int:
     parser.add_argument("--no-suite", action="store_true")
     parser.add_argument("--flip", action="store_true", help="also run scripts/rotten-green/flip.mjs per case")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--artifacts", type=Path, help="retain raw evidence in a new directory outside the checkout")
     parser.add_argument("--validate-only", action="store_true")
     args = parser.parse_args()
 
@@ -324,6 +371,9 @@ def main() -> int:
     if args.validate_only:
         print(f"rotten-green fixtures: {len(cases)} cases valid")
         return 0
+    unknown = sorted(set(args.only) - {case["id"] for case in cases})
+    if unknown:
+        parser.error(f"unknown --only case(s): {', '.join(unknown)}")
     if not args.dependency_root or not (args.dependency_root / "node_modules/.bin/playwright").exists():
         print("--dependency-root must contain node_modules/.bin/playwright", file=sys.stderr)
         return 2
@@ -331,12 +381,12 @@ def main() -> int:
     dependency_root = args.dependency_root.resolve()
 
     isolated_rows, runs = [], {}
-    with tempfile.TemporaryDirectory(prefix="rotten-green-") as temporary:
-        temp = Path(temporary)
+    with workspace(args.artifacts) as temp:
         for case in selected:
             directory = temp / case["id"]
             write_project(directory, [case], dependency_root, prefix_dirs=False)
-            outcome = run_case_project(directory, [case], args.node, args.browsers_path, args.timeout, args.flip)
+            outcome = run_case_project(directory, [case], args.node, args.browsers_path, args.timeout, args.flip,
+                                       temp / f"flip-{case['id']}" if args.artifacts and args.flip else None)
             runs[case["id"]] = {key: outcome[key] for key in ("scan_exit", "playwright_exit", "playwright_tail", "seconds")}
             if "flip" in outcome:
                 runs[case["id"]]["flip"] = {key: outcome["flip"][key] for key in ("cost", "counts", "wall_seconds", "tree_restored")}
@@ -371,6 +421,7 @@ def main() -> int:
     report = {
         "schema": "e2e-skills-rotten-green-fixture-report-v1",
         "cases": len(selected),
+        **({"artifacts": str(args.artifacts.resolve())} if args.artifacts else {}),
         "isolated": {"runs": runs, "rows": isolated_rows,
                      "summary_with_v8": summarize(isolated_rows, "with_v8"),
                      "summary_without_v8": summarize(isolated_rows, "without_v8"),

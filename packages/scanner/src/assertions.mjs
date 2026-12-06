@@ -330,8 +330,94 @@ export function assertions(bytes, filename, { scope } = {}) {
     const owner = receivers.expression(access.object);
     return owner.complete && ['locator', 'locator-type'].includes(owner.kind);
   }
+  // `await <Locator>.isVisible()` (or another boolean state read): a
+  // boolean, never null or undefined, so only a nullness matcher is vacuous.
+  function awaitedLocatorBoolean(node) {
+    node = unwrap(node);
+    if (!ts.isAwaitExpression(node)) return false;
+    const call = unwrap(node.expression);
+    if (!ts.isCallExpression(call) || call.questionDotToken || call.arguments.length > 1 || call.arguments.some(ts.isSpreadElement)) return false;
+    const access = dot(call.expression);
+    if (!access || !BOOLEAN_STATE.has(access.name)) return false;
+    const owner = receivers.expression(access.object);
+    return owner.complete && ['locator', 'locator-type'].includes(owner.kind);
+  }
+  // A const, never-written binding's declaration, else the node itself.
+  function constBinding(node) {
+    node = unwrap(node);
+    if (!ts.isIdentifier(node)) return { node };
+    const symbol = receivers.checker.getSymbolAtLocation(node);
+    const declaration = symbol?.declarations?.length === 1 ? symbol.declarations[0] : null;
+    if (!declaration || !(ts.isVariableDeclaration(declaration) || ts.isBindingElement(declaration))) return null;
+    let list = declaration.parent;
+    while (list && !ts.isVariableDeclarationList(list)) list = list.parent;
+    if (!list || !(list.flags & ts.NodeFlags.Const) || isWritten(source, receivers.checker, symbol, { properties: true })) return null;
+    return { declaration };
+  }
+  // `<Page or BrowserContext>.waitForEvent(...)`, unawaited and unoptional.
+  function eventWait(node) {
+    node = unwrap(node);
+    if (!ts.isCallExpression(node) || node.questionDotToken || !node.arguments.length || node.arguments.length > 2 ||
+        node.arguments.some(ts.isSpreadElement)) return false;
+    const access = dot(node.expression);
+    if (!access || access.name !== 'waitForEvent') return false;
+    const owner = receivers.expression(access.object);
+    return owner.complete && ['page', 'context'].includes(owner.kind);
+  }
+  // The awaited result of a Page or BrowserContext waitForEvent: an event
+  // object (a popup Page, a Download, ...). The await rejects when the event
+  // never comes, so a truthiness or nullness check on it adds nothing and
+  // misses nothing. Only const bindings of `await <wait>`, of `await p` for a
+  // const `p = <wait>`, or of an element of `await Promise.all([...])` count.
+  function awaitedEvent(node) {
+    const bound = constBinding(node);
+    if (!bound?.declaration) return false;
+    const { declaration } = bound;
+    const awaited = value => {
+      value = unwrap(value);
+      if (!value || !ts.isAwaitExpression(value)) return null;
+      return unwrap(value.expression);
+    };
+    const waited = value => {
+      if (eventWait(value)) return true;
+      const inner = constBinding(value);
+      return Boolean(inner?.declaration && ts.isVariableDeclaration(inner.declaration) &&
+        ts.isIdentifier(inner.declaration.name) && inner.declaration.initializer && eventWait(inner.declaration.initializer));
+    };
+    if (ts.isVariableDeclaration(declaration)) {
+      const value = ts.isIdentifier(declaration.name) && declaration.initializer && awaited(declaration.initializer);
+      return Boolean(value && waited(value));
+    }
+    // `const [popup] = await Promise.all([page.waitForEvent('popup'), ...])`
+    const pattern = declaration.parent;
+    if (!ts.isArrayBindingPattern(pattern) || declaration.dotDotDotToken || declaration.initializer ||
+        !ts.isIdentifier(declaration.name) || !ts.isVariableDeclaration(pattern.parent) || !pattern.parent.initializer) return false;
+    const all = awaited(pattern.parent.initializer);
+    const access = all && ts.isCallExpression(all) && !all.questionDotToken && all.arguments.length === 1 && dot(all.expression);
+    if (!access || access.name !== 'all' || !ts.isIdentifier(unwrap(access.object)) || unwrap(access.object).text !== 'Promise' ||
+        !ambient(unwrap(access.object), 'Promise')) return false;
+    const list = unwrap(all.arguments[0]);
+    const index = pattern.elements.indexOf(declaration);
+    if (!ts.isArrayLiteralExpression(list) || list.elements.slice(0, index + 1).some(ts.isSpreadElement)) return false;
+    return Boolean(list.elements[index] && waited(list.elements[index]));
+  }
+  // `<Page>.frame(nameOrOptions)`: a Frame or null, never undefined.
+  function frameLookup(node) {
+    let value = unwrap(node);
+    const bound = constBinding(value);
+    if (!bound) return false;
+    if (bound.declaration) {
+      if (!ts.isVariableDeclaration(bound.declaration) || !ts.isIdentifier(bound.declaration.name) || !bound.declaration.initializer) return false;
+      value = unwrap(bound.declaration.initializer);
+    }
+    if (!ts.isCallExpression(value) || value.questionDotToken || value.arguments.length !== 1 || ts.isSpreadElement(value.arguments[0])) return false;
+    const access = dot(value.expression);
+    if (!access || access.name !== 'frame') return false;
+    const owner = receivers.expression(access.object);
+    return owner.complete && owner.kind === 'page';
+  }
   function truthiness(node) {
-    let base, chain = [], trueMatcher = false;
+    let base, chain = [], trueMatcher = false, nullnessOnly = false, undefinedOnly = false;
     if (ts.isCallExpression(node) && !node.questionDotToken) {
       const matcher = dot(node.expression);
       if (!matcher) return null;
@@ -348,6 +434,10 @@ export function assertions(bytes, filename, { scope } = {}) {
         ts.isIdentifier(argument) && argument.text === 'undefined' && !localBinding(argument, 'undefined'));
       trueMatcher = Boolean(argument && argument.kind === ts.SyntaxKind.TrueKeyword &&
         ['toBe', 'toEqual', 'toStrictEqual'].includes(name));
+      nullnessOnly = (noArguments && ['toBeDefined', 'not.toBeNull', 'not.toBeUndefined'].includes(name)) ||
+        Boolean(nullish && ['not.toBe', 'not.toEqual', 'not.toStrictEqual'].includes(name));
+      undefinedOnly = (noArguments && ['toBeDefined', 'not.toBeUndefined'].includes(name)) ||
+        Boolean(nullish && argument.kind !== ts.SyntaxKind.NullKeyword && ['not.toBe', 'not.toEqual', 'not.toStrictEqual'].includes(name));
       if (!((noArguments && ['toBeTruthy', 'toBeDefined', 'not.toBeNull', 'not.toBeUndefined', 'not.toBeFalsy'].includes(name)) ||
           (nullish && ['not.toBe', 'not.toEqual', 'not.toStrictEqual'].includes(name)) || trueMatcher ||
           (name === 'not.to.equal' && node.arguments.length === 1 && unwrap(node.arguments[0]).kind === ts.SyntaxKind.NullKeyword))) return null;
@@ -364,6 +454,7 @@ export function assertions(bytes, filename, { scope } = {}) {
     // `toBe(true)` on anything but a boolean coercion is a real comparison.
     if (trueMatcher) return null;
     if (awaitedLocatorList(call.arguments[0])) return { call, disposition: 'candidate' };
+    if (nullnessOnly && awaitedLocatorBoolean(call.arguments[0])) return { call, disposition: 'candidate' };
     // `expect(x.isVisible()).toBeTruthy()`: the subject is a Promise, which
     // is always truthy and never null.
     const promised = stateReadCall(call.arguments[0]);
@@ -374,6 +465,10 @@ export function assertions(bytes, filename, { scope } = {}) {
     if (literalDestructuredScalar(call.arguments[0])) return null;
     const choice = locatorChoice(call.arguments[0]);
     if (choice) return { call, disposition: choice };
+    // `page.frame()` is null when no frame matches: a null or truthiness
+    // check is real, and only an undefined check always passes.
+    if (frameLookup(call.arguments[0])) return undefinedOnly ? { call, disposition: 'candidate' } : null;
+    if (awaitedEvent(call.arguments[0])) return null;
     const before = diagnostics.length;
     if (proven(call.arguments[0], 'locator')) return { call, disposition: 'confirmed' };
     // A value only declared Locator (a typed parameter, or a page-object
@@ -536,11 +631,17 @@ export function assertions(bytes, filename, { scope } = {}) {
     if (!ts.isCallExpression(node) || node.questionDotToken || !node.arguments.length || node.arguments.some(ts.isSpreadElement)) return false;
     const access = dot(node.expression);
     if (!access || !LOCATOR_FACTORIES.has(access.name) || syncUserMethod(node)) return false;
-    // Only an unresolved receiver; a mutated one (`page.locator = custom`,
-    // Object.assign, an alias write) can return anything.
+    // Only an unresolved receiver, or one only declared Page/Locator (a typed
+    // helper, fixture or page-object parameter); a mutated one
+    // (`page.locator = custom`, Object.assign, an alias write) can return
+    // anything.
     const owner = receivers.expression(access.object), value = receivers.expression(node);
-    if (owner.complete || [...owner.reasons, ...value.reasons].some(reason => /mutab|mutat|written/i.test(reason))) return false;
+    if (owner.complete && !['page-type', 'locator-type'].includes(owner.kind)) return false;
+    if ([...(owner.reasons ?? []), ...(value.reasons ?? [])].some(reason => /mutab|mutat|written/i.test(reason))) return false;
     if (unknownFactoryQuery(node)) return false;
+    // A receiver annotated with Playwright's own Page or Locator type names
+    // Playwright already; only an unresolved one needs the file's runner.
+    if (owner.complete) return true;
     const context = scope.framework(filename);
     return !(context.complete && !context.frameworks.includes('playwright'));
   }
@@ -952,6 +1053,15 @@ export function assertions(bytes, filename, { scope } = {}) {
     if (ts.isNumericLiteral(node)) { const value = Number(node.text); return Number.isFinite(value) && value !== 0; }
     return (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && node.text.length > 0;
   }
+  // Definedness includes falsy literals: `x ?? false` can never be undefined.
+  // Keep this separate from truthiness so `||` and other matchers retain their
+  // existing proof boundary. Identifiers, calls and unary expressions stay out.
+  function definedLiteral(node) {
+    node = unwrap(node);
+    if ([ts.SyntaxKind.TrueKeyword, ts.SyntaxKind.FalseKeyword, ts.SyntaxKind.NullKeyword].includes(node.kind)) return true;
+    if (ts.isNumericLiteral(node)) return Number.isFinite(Number(node.text));
+    return ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node);
+  }
   // A value that is always a boolean: a boolean literal, a negation, a
   // comparison, an awaited state read on a proven Page/Locator, or a
   // never-written same-function const bound to one of these.
@@ -1022,7 +1132,7 @@ export function assertions(bytes, filename, { scope } = {}) {
     const vacuous = operator === ts.SyntaxKind.BarBarToken
       ? name === 'toBe' ? isTrue(subject.left) || isTrue(subject.right) && booleanValue(subject.left)
         : truthyLiteral(subject.right) || truthyLiteral(subject.left)
-      : operator === ts.SyntaxKind.QuestionQuestionToken && name === 'toBeDefined' && truthyLiteral(subject.right);
+      : operator === ts.SyntaxKind.QuestionQuestionToken && name === 'toBeDefined' && definedLiteral(subject.right);
     // `x || true` under toBe(true) with x not provably boolean passes for
     // every boolean or falsy x: a review candidate, not a confirmed defect.
     const likely = !vacuous && operator === ts.SyntaxKind.BarBarToken && name === 'toBe' && isTrue(subject.right);
@@ -1099,7 +1209,11 @@ export function assertions(bytes, filename, { scope } = {}) {
     while ((access = dot(base))) {
       chain.unshift(access.name); base = unwrap(access.object);
     }
-    if (!['to.exist', 'to.be.ok', 'toBeTruthy'].includes(chain.join('.')) ||
+    // `to.exist` is not here: with the ambient Cypress expect, chai-jQuery
+    // turns it into a DOM existence check that fails on an empty collection
+    // (live probe, Cypress 15.19.0). Only an imported chai keeps plain
+    // `exist` (see chaiStatement).
+    if (!['to.be.ok', 'toBeTruthy'].includes(chain.join('.')) ||
         !ts.isCallExpression(base) || base.questionDotToken || base.arguments.length !== 1) return;
     const expect = unwrap(base.expression);
     if (!ts.isIdentifier(expect) || expect.text !== 'expect') return;
@@ -1265,6 +1379,20 @@ export function assertions(bytes, filename, { scope } = {}) {
   function cypressCandidate(patternId, node) {
     record(patternId, node, node.end, 'candidate');
   }
+  // A literal subject counts only inside an it/specify/test or hook callback:
+  // type-definition tests compile top-level chains that Cypress never runs.
+  const CYPRESS_RUNNABLE = new Set(['it', 'specify', 'test', 'before', 'beforeEach', 'after', 'afterEach']);
+  function cypressRunnable(node) {
+    for (let fn = node.parent; fn; fn = fn.parent) {
+      if (!(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn))) continue;
+      const call = fn.parent;
+      if (!ts.isCallExpression(call) || call.arguments.at(-1) !== fn) continue;
+      let root = unwrap(call.expression), access;
+      while ((access = dot(root)) && ['only', 'skip'].includes(access.name)) root = unwrap(access.object);
+      if (ts.isIdentifier(root) && CYPRESS_RUNNABLE.has(root.text)) return true;
+    }
+    return false;
+  }
   // `cy...should('have.length.gte', 0)`, `.its('length').should('be.gte', 0)`
   // and `cy.wrap(<jQuery>).should('be.ok')` on a proven cy chain.
   function cypressShould(node) {
@@ -1282,6 +1410,11 @@ export function assertions(bytes, filename, { scope } = {}) {
       return;
     }
     const previous = unwrap(access.object), step = ts.isCallExpression(previous) && dot(previous.expression);
+    // `cy.wrap(true).should('be.true')`: a literal subject decides the result.
+    if (step?.name === 'wrap' && ts.isIdentifier(unwrap(step.object)) && previous.arguments.length >= 1 &&
+        literalPasses(previous.arguments[0], tokens, node.arguments.length === 2 ? [node.arguments[1]] : null) && cypressRunnable(node)) {
+      cypressCandidate('#4a', node); return;
+    }
     const itsLength = step?.name === 'its' && previous.arguments.length === 1 && literalString(previous.arguments[0]) === 'length';
     if (node.arguments.length === 2) {
       const lengthChain = tokens[0] === 'length' || tokens[0] === 'lengthOf';
@@ -1297,9 +1430,30 @@ export function assertions(bytes, filename, { scope } = {}) {
   }
   // Chai `expect(...)` statements in a Cypress file: invariant length
   // bounds, always-true booleans and jQuery truthiness.
+  // `expect` bound by `import { expect } from 'chai'` (a value import, never
+  // written): the chai package itself, without Cypress's chai-jQuery
+  // overrides, so `exist` is plain non-null on a jQuery object.
+  function chaiPackageExpect(callee) {
+    const symbol = receivers.checker.getSymbolAtLocation(callee);
+    const declaration = symbol?.declarations?.length === 1 ? symbol.declarations[0] : null;
+    if (!declaration || !ts.isImportSpecifier(declaration) || declaration.isTypeOnly ||
+        (declaration.propertyName || declaration.name).text !== 'expect') return false;
+    const statement = declaration.parent.parent.parent;
+    return Boolean(ts.isImportDeclaration(statement) && !statement.importClause?.isTypeOnly &&
+      ts.isStringLiteral(statement.moduleSpecifier) && statement.moduleSpecifier.text === 'chai' &&
+      !isWritten(source, receivers.checker, symbol, { properties: true }));
+  }
   function chaiStatement(node) {
     const chain = chaiChain(node);
-    if (!chain || !cypressContext() || !ambient(chain.callee, 'expect')) return;
+    if (!chain || !cypressContext()) return;
+    if (!ambient(chain.callee, 'expect')) {
+      // The imported chai package: only jQuery truthiness/nullness, where
+      // `exist` is plain non-null too (live probe, Cypress 15.19.0).
+      if (!chaiPackageExpect(chain.callee) || chain.args) return;
+      if (['ok', 'exist', 'not.null', 'not.undefined'].includes(chain.tokens.join('.')) && jqueryValue(chain.subject))
+        cypressCandidate('#4f', node);
+      return;
+    }
     const { subject, tokens, args } = chain;
     const bound = args?.length === 1 ? numberValue(args[0]) : null;
     // `expect(x.length).to.be.at.least(0)` / `expect(list).to.have.length.gte(0)`.
@@ -1321,12 +1475,118 @@ export function assertions(bytes, filename, { scope } = {}) {
       if (orTrue || (comparison && comparison.value === truthy) ||
           (lengthComparison(subject) === truthy)) { cypressCandidate('#4a', node); return; }
     }
-    // Plain Chai truthiness/nullness of a jQuery collection. `exist` stays
-    // with the direct `Cypress.$` lane: Cypress overrides it for DOM subjects.
+    // `expect(true).to.be.true`, `expect(1).to.equal(1)`: literal subject.
+    if (literalPasses(subject, tokens, args) && cypressRunnable(node)) { cypressCandidate('#4a', node); return; }
+    // Plain Chai truthiness/nullness of a jQuery collection. `exist` is not
+    // here: Cypress's ambient expect overrides it for DOM subjects, so it
+    // fails on an empty collection (live probe, Cypress 15.19.0).
     const name = tokens.join('.');
     const nullCheck = ['ok', 'not.null', 'not.undefined'].includes(name) && !args ||
       (['not.equal', 'not.eq', 'not.equals'].includes(name) && args?.length === 1 && unwrap(args[0]).kind === ts.SyntaxKind.NullKeyword);
     if (nullCheck && !(cypressQuery(subject) && name === 'ok') && jqueryValue(subject)) cypressCandidate('#4f', node);
+  }
+  // A literal Chai subject (`true`, `false`, `null`, a number or a string)
+  // whose assertion passes for that literal whatever the product does.
+  function literalValue(node) {
+    node = unwrap(node);
+    const K = ts.SyntaxKind;
+    if (node.kind === K.TrueKeyword) return { value: true };
+    if (node.kind === K.FalseKeyword) return { value: false };
+    if (node.kind === K.NullKeyword) return { value: null };
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return { value: node.text };
+    if (ts.isNumericLiteral(node)) return { value: Number(node.text) };
+    if (ts.isPrefixUnaryExpression(node) && node.operator === K.MinusToken && ts.isNumericLiteral(unwrap(node.operand)))
+      return { value: -Number(unwrap(node.operand).text) };
+    return null;
+  }
+  function literalPasses(subjectNode, tokens, args) {
+    const subject = literalValue(subjectNode);
+    if (!subject) return false;
+    const value = subject.value;
+    let name = tokens.join('.');
+    const negated = name.startsWith('not.');
+    if (negated) name = name.slice(4);
+    if (name.startsWith('deep.')) name = name.slice(5);
+    let result;
+    if (!args) {
+      const checks = { true: value === true, false: value === false, null: value === null, ok: Boolean(value), exist: value !== null };
+      if (!Object.hasOwn(checks, name)) return false;
+      result = checks[name];
+    } else {
+      if (args.length !== 1 || !['equal', 'equals', 'eq', 'eql', 'eqls', 'strictEqual'].includes(name)) return false;
+      const expected = literalValue(args[0]);
+      if (!expected) return false;
+      result = Object.is(value, expected.value) || value === expected.value;
+    }
+    return negated ? !result : result;
+  }
+  // Chai method assertions and chainable words. Reading one without calling
+  // it asserts nothing; a property assertion (`ok`, `true`, `visible`,
+  // `exist`, sinon-chai `called`, ...) asserts when read and is excluded.
+  const CHAI_UNCALLED = new Set([...CHAI_FILLER, 'not', 'deep', 'nested', 'own', 'ordered', 'any', 'all',
+    'include', 'includes', 'contain', 'contains', 'length', 'lengthOf', 'equal', 'equals', 'eq', 'eql', 'eqls',
+    'above', 'gt', 'greaterThan', 'least', 'gte', 'greaterThanOrEqual', 'below', 'lt', 'lessThan', 'most', 'lte',
+    'lessThanOrEqual', 'within', 'instanceof', 'instanceOf', 'property', 'ownProperty', 'haveOwnProperty',
+    'ownPropertyDescriptor', 'match', 'matches', 'string', 'keys', 'key', 'throw', 'throws', 'Throw', 'respondTo',
+    'respondsTo', 'satisfy', 'satisfies', 'closeTo', 'approximately', 'members', 'oneOf', 'change', 'changes',
+    'increase', 'increases', 'decrease', 'decreases', 'by', 'attr', 'css', 'data', 'class', 'id', 'html', 'text',
+    'value', 'descendants', 'prop']);
+  // `expect(x).to.equal;` / `expect($el).to.have.class;` as a statement in a
+  // Cypress file: every word after `expect(...)` is a chain word or an
+  // uncalled method, so no assertion runs.
+  function chaiUncalled(node) {
+    let current = unwrap(node), access;
+    const names = [];
+    while ((access = dot(current))) { names.unshift(access.name); current = unwrap(access.object); }
+    if (!names.length || !names.every(name => CHAI_UNCALLED.has(name)) || !ts.isCallExpression(current) ||
+        current.questionDotToken || current.arguments.length < 1 || current.arguments.length > 2) return false;
+    const callee = unwrap(current.expression);
+    return ts.isIdentifier(callee) && callee.text === 'expect' && cypressContext() && ambient(callee, 'expect');
+  }
+  // `.should(($el) => { $el.text() === 'x'; })`: Cypress ignores the
+  // callback's return value, so a callback that only reads and compares can
+  // never fail. Reads are property accesses and a closed set of jQuery and
+  // string read methods; any other call, assignment, throw or `expect` bails.
+  const INERT_READS = new Set(['text', 'val', 'attr', 'prop', 'hasClass', 'is', 'html', 'css', 'data', 'trim', 'includes',
+    'startsWith', 'endsWith', 'indexOf', 'toLowerCase', 'toUpperCase', 'find', 'eq', 'first', 'last', 'get', 'toString',
+    'children', 'parent', 'closest', 'filter', 'match', 'test', 'replace', 'split', 'join', 'slice', 'toArray']);
+  const INERT_OPERATORS = new Set([ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken,
+    ts.SyntaxKind.EqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsToken, ts.SyntaxKind.LessThanToken,
+    ts.SyntaxKind.LessThanEqualsToken, ts.SyntaxKind.GreaterThanToken, ts.SyntaxKind.GreaterThanEqualsToken,
+    ts.SyntaxKind.AmpersandAmpersandToken, ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken,
+    ts.SyntaxKind.PlusToken, ts.SyntaxKind.MinusToken]);
+  function inertExpression(node, depth = 0) {
+    node = unwrap(node);
+    const K = ts.SyntaxKind;
+    if (depth > 16) return false;
+    if (ts.isIdentifier(node)) return !['expect', 'assert', 'chai', 'cy', 'Cypress'].includes(node.text);
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isNumericLiteral(node) ||
+        ts.isRegularExpressionLiteral(node) || [K.TrueKeyword, K.FalseKeyword, K.NullKeyword].includes(node.kind)) return true;
+    if (ts.isTemplateExpression(node)) return node.templateSpans.every(span => inertExpression(span.expression, depth + 1));
+    if (ts.isPropertyAccessExpression(node)) return inertExpression(node.expression, depth + 1);
+    if (ts.isElementAccessExpression(node)) return inertExpression(node.expression, depth + 1) && inertExpression(node.argumentExpression, depth + 1);
+    if (ts.isPrefixUnaryExpression(node)) return [K.ExclamationToken, K.MinusToken].includes(node.operator) && inertExpression(node.operand, depth + 1);
+    if (ts.isBinaryExpression(node)) return INERT_OPERATORS.has(node.operatorToken.kind) &&
+      inertExpression(node.left, depth + 1) && inertExpression(node.right, depth + 1);
+    if (ts.isConditionalExpression(node)) return [node.condition, node.whenTrue, node.whenFalse].every(part => inertExpression(part, depth + 1));
+    if (ts.isCallExpression(node)) {
+      const access = dot(node.expression);
+      return Boolean(access && INERT_READS.has(access.name) && inertExpression(access.object, depth + 1) &&
+        node.arguments.every(argument => inertExpression(argument, depth + 1)));
+    }
+    return false;
+  }
+  function cypressInertCallback(node) {
+    if (!ts.isCallExpression(node) || node.questionDotToken || node.arguments.length !== 1) return;
+    const access = dot(node.expression), fn = unwrap(node.arguments[0]);
+    if (!access || !['should', 'and'].includes(access.name) || !(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) ||
+        fn.asteriskToken || fn.modifiers?.some(item => item.kind === ts.SyntaxKind.AsyncKeyword)) return;
+    const inert = ts.isBlock(fn.body)
+      ? fn.body.statements.every(statement => ts.isEmptyStatement(statement) ||
+        (ts.isExpressionStatement(statement) && inertExpression(statement.expression)) ||
+        (ts.isReturnStatement(statement) && (!statement.expression || inertExpression(statement.expression))))
+      : inertExpression(fn.body);
+    if (inert && cypressContext() && cypressChain(access.object)) record('#8c', node, node.end, 'candidate');
   }
   // `len >= 0` (true) or `len < 0` (false) over a length read.
   function lengthComparison(node) {
@@ -1354,6 +1614,7 @@ export function assertions(bytes, filename, { scope } = {}) {
     matcherCandidate(node);
     alwaysTruthyAssertion(node);
     cypressShould(node);
+    cypressInertCallback(node);
     // A concise arrow body is an expression statement of its own.
     if ((ts.isArrowFunction(node)) && !ts.isBlock(node.body)) chaiStatement(unwrap(node.body));
     if (ts.isReturnStatement(node) && node.expression) {
@@ -1382,6 +1643,7 @@ export function assertions(bytes, filename, { scope } = {}) {
     if (awaited) expression = unwrap(expression.expression);
     cypressJqueryCandidate(expression);
     if (!awaited) chaiStatement(expression);
+    if (!awaited && chaiUncalled(expression)) { record('#8c', expression, expression.end, 'candidate'); return; }
     // A bare ambient Chai `expect(<cy chain>);` in a Cypress file: no
     // matcher runs. Other bare subjects (a yielded `$el`) are left alone.
     const bareSubject = !awaited && ts.isCallExpression(expression) && !expression.questionDotToken && expression.arguments.length >= 1 &&

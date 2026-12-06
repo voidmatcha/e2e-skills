@@ -23,7 +23,7 @@ function relativeTo(base, file) {
   const relative = path.relative(base, file);
   return relative.startsWith('..') || path.isAbsolute(relative) ? file : relative;
 }
-function excludedTree(file) {
+export function excludedTree(file) {
   const segments = file.split(path.sep);
   return segments.some(part => EXCLUDED.has(part)) || /(?:^|\/)cypress\/reports(?:\/|$)/.test(file);
 }

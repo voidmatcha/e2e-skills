@@ -9,8 +9,8 @@
 // Inputs:
 //   scan.json   scan.sh --format json output (schema e2e-skills-node-scan-v1)
 //   steps.json  playwright-reporter.mjs output (schema e2e-skills-rotten-green-playwright-v1)
-//   --v8-coverage  optional NODE_V8_COVERAGE directory from the SAME run; it proves that a
-//               helper or page-object function was entered when no Playwright step did.
+//   --v8-coverage  optional NODE_V8_COVERAGE directory from the SAME run; supplementary
+//               run-level counts, never proof of a particular test entering a helper.
 //
 // Classifications (per candidate):
 //   never-executed-in-passing-run   a passing test entered the code that holds the flagged
@@ -26,6 +26,7 @@
 // The result is evidence about ONE run. It never proves that a candidate is safe on other data.
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
@@ -84,6 +85,39 @@ export const real = file => {
   try { return fs.realpathSync(file); } catch { return path.resolve(file); }
 };
 
+// These identities describe observed source bytes, not loaded-module attestation.
+export const sourceHash = bytes => createHash('sha256').update(bytes).digest('hex');
+export function recordedSourceHash(record, file) {
+  return (Array.isArray(record?.sourceHashes) ? record.sourceHashes : [])
+    .find(entry => typeof entry?.file === 'string' && real(entry.file) === real(file))?.sha256;
+}
+export function testSourceBindingIssue(test, file, expectedHash) {
+  const observed = recordedSourceHash(test, file);
+  if (!/^[a-f0-9]{64}$/.test(observed ?? '')) return 'source identity missing or changed in execution evidence; rerun with the current reporter';
+  return observed === expectedHash ? null : 'execution evidence is for different source bytes; rerun with the current reporter';
+}
+export function sourceBindingIssue(source, scan, finding) {
+  const observed = recordedSourceHash(scan, source.file);
+  if (!/^[a-f0-9]{64}$/.test(observed ?? '')) return 'scan source identity missing; rescan with the current scanner';
+  if (observed !== sourceHash(source.bytes)) return 'scan source bytes changed; rescan before using this candidate';
+  if (!Number.isInteger(finding.start) || !Number.isInteger(finding.end) || finding.start < 0 ||
+      finding.end <= finding.start || finding.end > source.text.length) return 'candidate span is outside the scanned source; rescan';
+  const position = source.position(finding.start);
+  if (finding.line !== position.line || finding.column !== position.column) return 'candidate location does not match its source span; rescan';
+  const node = source.smallestContaining(finding.start, finding.end);
+  // Scanner suffix spans can start at a matcher/catch name and end at the outer call.
+  // They must still end exactly at a supported node, never widen to a block or file.
+  const mode = MODES[finding.patternId];
+  const supported = mode === 'gated' ? ts.isIfStatement(node) || ts.isBinaryExpression(node) ||
+    ts.isConditionalExpression(node) || ts.isCallExpression(node)
+    : mode === 'swallow' ? ts.isCatchClause(node) || ts.isCallExpression(node) ||
+      (ts.isBlock(node) && ts.isTryStatement(node.parent) && node.parent.finallyBlock === node)
+    : mode === 'vacuous' ? ts.isCallExpression(node) || ts.isPropertyAccessExpression(node) ||
+      ts.isBinaryExpression(node) || ts.isConditionalExpression(node) || ts.isParenthesizedExpression(node) : false;
+  if (!supported || node.getEnd() !== finding.end) return 'candidate span has no supported exact source anchor; rescan';
+  return null;
+}
+
 export class SourceIndex {
   constructor(file) {
     loadTypeScript();
@@ -125,6 +159,47 @@ const isFunctionLike = node => ts.isFunctionDeclaration(node) || ts.isFunctionEx
 export function enclosingFunction(node) {
   for (let current = node.parent; current; current = current.parent) if (isFunctionLike(current)) return current;
   return null;
+}
+
+// Only a direct callback of the imported Playwright test binding can inherit its
+// reporter location. Arbitrary calls and other callbacks on the same line cannot.
+export function testCallbackCall(source, fn) {
+  const call = fn?.parent;
+  if (!call || !ts.isCallExpression(call) || call.arguments.at(-1) !== fn) return null;
+  let callee = call.expression;
+  if (ts.isPropertyAccessExpression(callee) && ['only', 'skip', 'fixme'].includes(callee.name.text)) callee = callee.expression;
+  if (!ts.isIdentifier(callee)) return null;
+  const checker = checkerFor(source);
+  const symbol = checker?.getSymbolAtLocation(callee);
+  const declarations = symbol?.declarations ?? [];
+  const imported = declarations.some(declaration => ts.isImportSpecifier(declaration) &&
+    (declaration.propertyName ?? declaration.name).text === 'test' &&
+    ts.isImportDeclaration(declaration.parent.parent.parent) &&
+    declaration.parent.parent.parent.moduleSpecifier.text === '@playwright/test');
+  if (!imported) return null;
+  // A local write or escaped reference could replace a test method. Accept only
+  // direct calls of this binding/properties throughout this source file.
+  let closed = true;
+  const testCalls = new Set(['', 'only', 'skip', 'fixme', 'fail', 'slow', 'beforeEach', 'afterEach',
+    'beforeAll', 'afterAll', 'use', 'setTimeout', 'info', 'step', 'step.skip', 'extend',
+    'describe', 'describe.only', 'describe.skip', 'describe.fixme', 'describe.configure',
+    'describe.parallel', 'describe.parallel.only', 'describe.parallel.skip',
+    'describe.serial', 'describe.serial.only', 'describe.serial.skip']);
+  const visit = node => {
+    if (ts.isIdentifier(node) && checker.getSymbolAtLocation(node) === symbol &&
+        !declarations.some(declaration => declaration.name === node || declaration.propertyName === node)) {
+      let reference = node;
+      const members = [];
+      while (ts.isPropertyAccessExpression(reference.parent) && reference.parent.expression === reference) {
+        reference = reference.parent;
+        members.push(reference.name.text);
+      }
+      if (!testCalls.has(members.join('.')) || !ts.isCallExpression(reference.parent) || reference.parent.expression !== reference) closed = false;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source.ast);
+  return closed ? call : null;
 }
 
 // Root of a call/property chain: expect(x).not.toBe(...) -> the expect(...) call.
@@ -184,7 +259,7 @@ function expectRoot(node) {
 // Binding resolution for one file: a single-file program (no lib, no imports) whose checker maps
 // identifiers to symbols, so a shadowing declaration in an inner block or callback is a different
 // binding. Returns null when the program cannot be built; callers then refuse to follow names.
-function checkerFor(source) {
+export function checkerFor(source) {
   if (source.checker !== undefined) return source.checker;
   try {
     const target = path.resolve(source.file);
@@ -419,7 +494,8 @@ export function match({ scan, steps, v8Directory = null }) {
     steps: (test.steps ?? []).map(step => ({ ...step, file: real(step.file) })),
   }));
   const passing = results.filter(test => test.status === 'passed' && test.expectedStatus === 'passed');
-  const runAllPassed = results.length > 0 && results.every(test => test.status === 'skipped' || (test.status === 'passed' && test.expectedStatus === 'passed'));
+  const runClean = (steps.globalErrors ?? 0) === 0 && !['failed', 'interrupted', 'timedout'].includes(steps.runStatus);
+  const runAllPassed = runClean && results.length > 0 && results.every(test => test.status === 'skipped' || (test.status === 'passed' && test.expectedStatus === 'passed'));
   const v8 = v8Directory ? loadV8(v8Directory, new Set(findings.map(f => real(f.file)))) : null;
 
   const candidates = findings.map(finding => {
@@ -432,22 +508,26 @@ export function match({ scan, steps, v8Directory = null }) {
         reason: finding.patternId === '#3b' ? 'Cypress-only pattern' : 'no assertion call to observe at this site' };
     }
     const source = sourceFor(file);
+    const bindingIssue = sourceBindingIssue(source, scan, finding);
+    if (bindingIssue) return { ...base, classification: 'not-covered', executionIsEvidence: mode !== 'vacuous', reason: bindingIssue, reachingTests: [] };
+    const expectedHash = sourceHash(source.bytes);
     const region = flaggedRegion(source, finding, mode);
     const sites = assertionSites(source, region);
     const fn = enclosingFunction(region.node);
-    const fnRange = fn ? { start: fn.getStart(source.ast), end: fn.getEnd() } : { start: 0, end: source.text.length };
     // A test callback: test('name', async () => {...}) at the reporter's test location.
-    const testCall = fn && ts.isCallExpression(fn.parent) && fn.parent.arguments.includes(fn) ? fn.parent : null;
-    const testCallLine = testCall ? source.position(testCall.getStart(source.ast)).line : null;
+    const testCall = testCallbackCall(source, fn);
+    const testLocation = testCall ? source.position(testCall.getStart(source.ast)) : null;
     const inRange = (step, range) => step.file === file && (o => (range.ranges ?? [range]).some(r => o >= r.start && o < r.end))(source.offset(step.line, step.column));
 
-    const perTest = passing.map(test => {
+    const boundPassing = passing.filter(test => !testSourceBindingIssue(test, file, expectedHash));
+    const perTest = boundPassing.map(test => {
       const own = test.steps;
       const regionSteps = own.filter(step => (step.category === 'expect' || (mode === 'swallow' && step.category === 'pw:api')) && inRange(step, region));
       const regionAssertions = regionSteps.filter(step => step.category === 'expect');
       const swallowed = regionSteps.filter(step => step.error && !step.insideRetry);
-      const entered = (testCallLine !== null && test.file === file && test.line === testCallLine) ? 'test-callback'
-        : own.some(step => inRange(step, fnRange)) ? 'step-in-enclosing-function' : null;
+      const entered = (testLocation && test.file === file && test.line === testLocation.line && test.column === testLocation.column) ? 'test-callback'
+        : fn && own.some(step => step.file === file && enclosingFunction(source.smallestContaining(
+          source.offset(step.line, step.column), source.offset(step.line, step.column) + 1)) === fn) ? 'step-in-enclosing-function' : null;
       return { test, entered, executed: regionAssertions.length > 0, swallowed,
         executedSites: sites.filter(site => regionAssertions.some(step => source.offset(step.line, step.column) === site.offset)) };
     });
@@ -459,8 +539,8 @@ export function match({ scan, steps, v8Directory = null }) {
       const gateCount = v8.count(file, source, region.start);
       const entryCount = v8.count(file, source, region.entry.getStart(source.ast));
       const siteCounts = sites.map(site => v8.count(file, source, site.offset));
-      // How often the swallowing handler ran: a .catch callback or a catch block. Playwright emits
-      // no step for reads such as textContent/isVisible, so this is the only view of their failures.
+      // Run-level executions of a .catch callback or catch block. Reads such as
+      // textContent/isVisible may emit no step; these counts cannot identify a test.
       const handler = region.handler;
       const handlerCount = !handler ? null
         : ts.isBlock(handler) ? v8.count(file, source, handler.getStart(source.ast))
@@ -486,11 +566,7 @@ export function match({ scan, steps, v8Directory = null }) {
       evidence.tests = summary(swallowedIn);
       const missed = sites.filter(site => !perTest.some(entry => entry.executedSites.includes(site)));
       if (missed.length) evidence.unexecutedSites = missed.map(({ line, column, matcher }) => ({ line, column, matcher }));
-    } else if (v8Evidence?.handlerCount > 0 && runAllPassed && passing.length) {
-      classification = 'executed-failed-in-passing-run';
-      reason = `V8 coverage: the swallowing handler ran ${v8Evidence.handlerCount} time(s) in an all-passing run`;
-      evidence.tests = summary(passing.map(test => ({ test })));
-    } else if (rottenIn.length && sites.length && !(v8SiteRan && !executedIn.length)) {
+    } else if (runClean && rottenIn.length && sites.length && !(v8SiteRan && !executedIn.length)) {
       // v8SiteRan without any reporter step would mean our location join is wrong: stay conservative.
       classification = 'never-executed-in-passing-run';
       reason = `entered by ${rottenIn.length} passing test(s) (${rottenIn[0].entered}) but no assertion in the flagged region ran`;
@@ -502,19 +578,13 @@ export function match({ scan, steps, v8Directory = null }) {
       evidence.tests = summary(executedIn);
       const missed = sites.filter(site => !executedIn.some(entry => entry.executedSites.includes(site)));
       if (missed.length) evidence.unexecutedSites = missed.map(({ line, column, matcher }) => ({ line, column, matcher }));
-    } else if (v8Evidence && runAllPassed && v8Evidence.functionCount > 0 && !v8SiteRan &&
-               (sites.length ? v8Evidence.siteCounts.every(c => c === 0) : v8Evidence.entryCount === 0)) {
-      classification = 'never-executed-in-passing-run';
-      reason = 'V8 coverage: the enclosing function ran in an all-passing run but the flagged assertion never did';
-      evidence.tests = summary(passing.map(test => ({ test })));
-    } else if (v8SiteRan && runAllPassed) {
-      classification = 'executed';
-      reason = 'V8 coverage: the flagged region ran in an all-passing run (no attributable step)';
     } else {
       classification = 'not-covered';
       reason = !passing.length ? 'no passing test in the run'
-        : !sites.length ? 'no static assertion site in the flagged region and no V8 evidence'
-        : v8Evidence && !runAllPassed ? 'no passing test is proven to reach the flagged code (V8 evidence is run-level and the run had non-passing tests)'
+        : !boundPassing.length ? 'source identity missing or stale in execution evidence; rerun with the current reporter'
+        : !runClean ? 'run is not clean; no absence-based per-test classification is proven'
+        : v8Evidence ? 'no attributable per-test assertion evidence; V8 coverage is run-level and may include lifecycle code'
+        : !sites.length ? 'no static assertion site in the flagged region'
         : 'no passing test is proven to reach the flagged code';
     }
     const executionIsEvidence = mode !== 'vacuous';

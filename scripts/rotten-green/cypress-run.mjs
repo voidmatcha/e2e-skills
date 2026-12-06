@@ -53,7 +53,7 @@ if (process.argv[3] === '--inner') {
   // run as soon as the owner is gone (SIGKILL, OOM): a run must not outlive it and keep using a
   // spec that --recover is about to restore.
   const owner = process.ppid;
-  if (job.group) fs.writeFileSync(job.group, JSON.stringify({ pgid: child.pid, owner }));
+  if (job.group) fs.writeFileSync(job.group, JSON.stringify({ pgid: child.pid, owner, job: process.argv[2] }));
   const watch = setInterval(() => {
     let alive = process.ppid === owner;
     if (alive) try { process.kill(owner, 0); } catch (error) { alive = error.code === 'EPERM'; }

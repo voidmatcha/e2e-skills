@@ -270,5 +270,50 @@ class LauncherTests(unittest.TestCase):
         self.assertFalse(marker.exists())
 
 
+    def trusted_node(self):
+        override = os.environ.get('E2E_SKILLS_NODE_BIN')
+        for raw in ([override] if override else []) + ['/opt/homebrew/bin/node', '/usr/local/bin/node', '/usr/bin/node', '/bin/node']:
+            candidate = Path(raw)
+            if candidate.is_file() and subprocess.run([str(candidate), '-e', 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 2)']).returncode == 0:
+                return candidate.resolve()
+        self.skipTest('no Node.js 22+ available to the launcher')
+
+    def test_node_override_opt_in_is_explicit_and_never_falls_back(self):
+        file = self.focused()
+        link = self.project / 'manager-bin' / 'node'
+        link.parent.mkdir()
+        link.symlink_to(self.trusted_node())
+        # A version-manager install is accepted through the explicit absolute override.
+        self.assertIn('Summary: 1 total hit(s), 1 P0', self.run_scan(file, expected=1, environment={'E2E_SKILLS_NODE_BIN': str(link)}).stdout)
+        marker = self.project / 'OVERRIDE_EXECUTED'
+        writable = self.put('shared-bin/node', '#!/bin/sh\ntouch "' + str(marker) + '"\nexit 0\n')
+        writable.chmod(0o775)
+        old = self.put('old-bin/node', '#!/bin/sh\nexit 2\n')
+        old.chmod(0o755)
+        for value in ('node', 'manager-bin/node', str(self.project / 'missing/node'), str(writable), str(old)):
+            result = self.run_scan(file, expected=2, environment={'E2E_SKILLS_NODE_BIN': value})
+            self.assert_incomplete(result)
+            self.assertIn('E2E_SKILLS_NODE_BIN=' + value + ' was not used', result.stderr)
+            self.assertIn('standard paths are not tried', result.stderr)
+        self.assertFalse(marker.exists(), 'group-writable override was executed')
+
+    def test_missing_node_error_names_paths_and_the_opt_in(self):
+        file = self.clean()
+        source = LAUNCHER.read_text()
+        listed = 'for scanner_candidate in /opt/homebrew/bin/node /usr/local/bin/node /usr/bin/node /bin/node; do'
+        self.assertEqual(source.count(listed), 1)
+        absent = self.project / 'no-node.sh'
+        absent.write_text(source.replace(listed, 'for scanner_candidate in ' + str(self.project / 'absent/node') + '; do'))
+        self.sources[absent] = absent.read_bytes()
+        env = {key: value for key, value in os.environ.items()
+               if key not in ('E2E_SKILLS_NODE_BIN', 'NODE_OPTIONS', 'NODE_PATH', 'BASH_ENV', 'ENV')}
+        result = subprocess.run(['/bin/bash', '-p', str(absent), str(file)], cwd=self.project, env=env,
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        for path in ('/opt/homebrew/bin/node', '/usr/local/bin/node', '/usr/bin/node', '/bin/node',
+                     'never uses node from PATH', 'E2E_SKILLS_NODE_BIN', 'node -p process.execPath'):
+            self.assertIn(path, result.stderr)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -82,8 +82,8 @@ test('text report lists review hints in their own group, outside the P0 candidat
     review: { required: true, candidates: summary.counts.triage, obligations: [] },
     execution: { complete: true, exitCode: summary.exitCode, incomplete: [] }, counts: summary.counts, findings, failOn: 'p0-candidate' };
   const { text } = formatLegacyReport(report, { root: '/r' });
-  assert.match(text, /\[P0\?\]\[LLM-TRIAGE\] #4a Static candidate \(1 hit\)\n  "?a\.spec\.ts"?:3: #4a/);
-  assert.match(text, /\[P2\?\]\[REVIEW-HINT\] #4a Review hint, not a P0 candidate \(1 hit\)\n  Review hint: "a position can be negative"\n  "?a\.spec\.ts"?:4: #4a/);
+  assert.match(text, /\[P0\?\]\[LLM-TRIAGE\] #4a Static candidate \(1 hit\)\n  Pattern: #4 Vacuous \/ Retry-Weakening Assertions\n  Check: #4a [^\n]+\n  "?a\.spec\.ts"?:3: #4a/);
+  assert.match(text, /\[P2\?\]\[REVIEW-HINT\] #4a Review hint, not a P0 candidate \(1 hit\)\n  Pattern: #4 Vacuous \/ Retry-Weakening Assertions\n  Review hint: "a position can be negative"\n  "?a\.spec\.ts"?:4: #4a/);
   assert.match(text, /P0 candidates: 1,/);
   assert.match(text, /1 of them review hint\(s\)/);
 });

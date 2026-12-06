@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { summarize } from '../src/report.mjs';
-import { formatLegacyReport, incompleteWarning, writeLegacyReportFile } from '../src/compat-report.mjs';
+import { e2eFolderHint, formatLegacyReport, incompleteWarning, writeLegacyReportFile } from '../src/compat-report.mjs';
 import { spawnSync } from 'node:child_process';
 
 function finding(patternId = '#3', extra = {}) {
@@ -317,4 +317,35 @@ test('semantic review wording agrees with the candidate, task and obligation cou
   assert.match(required, /^Semantic review: REQUIRED for 1 LLM-triage candidate\(s\) and 0 source-linked analysis task\(s\);/m);
   assert.match(required, /^Review obligations: 0 unresolved location\(s\) covered by reviewing a retained candidate\.$/m);
   assert.match(formatLegacyReport(report([], { full: true })).text, /^Semantic review: no LLM-triage candidates or source-linked analysis tasks;/m);
+});
+
+test('INCOMPLETE directory scans name the E2E folder when most gaps lie outside it', () => {
+  const at = file => ({ file: `/repo/${file}`, line: 1, code: 'provenance-unsupported', detector: 'assertions' });
+  const hashes = files => files.map(file => ({ file: `/repo/${file}`, sha256: '0'.repeat(64) }));
+  const base = { status: 'INCOMPLETE', sourceHashes: hashes(['e2e/a.spec.ts', 'e2e/b.spec.ts', 'src/lib/api.ts', '.storybook/preview.tsx', 'src/x.test.ts']) };
+  const outside = { ...base, execution: { diagnostics: [at('src/lib/api.ts'), at('.storybook/preview.tsx'), at('src/x.test.ts'), at('e2e/a.spec.ts')] } };
+  assert.deepEqual(e2eFolderHint(outside, '/repo'), { outside: 3, total: 4, folders: ['e2e'] });
+  // Half or fewer outside, no E2E-named folder, a COMPLETE scan or no root: no hint.
+  assert.equal(e2eFolderHint({ ...base, execution: { diagnostics: [at('src/lib/api.ts'), at('e2e/a.spec.ts')] } }, '/repo'), null);
+  assert.equal(e2eFolderHint({ ...outside, sourceHashes: hashes(['src/lib/api.ts', 'spec/a.spec.ts']) }, '/repo'), null);
+  assert.equal(e2eFolderHint({ ...outside, status: 'COMPLETE' }, '/repo'), null);
+  assert.equal(e2eFolderHint(outside, undefined), null);
+  // Folders under node_modules or a dot-directory are not suggested.
+  assert.equal(e2eFolderHint({ ...outside, sourceHashes: hashes(['.storybook/tests/a.ts', 'node_modules/x/tests/a.ts', 'src/lib/api.ts']) }, '/repo'), null);
+});
+
+test('the E2E folder hint reaches the text Next line and never changes INCOMPLETE or exit 2', t => {
+  const root = temporary(t);
+  const write = (name, text) => { fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true }); fs.writeFileSync(path.join(root, name), text); };
+  write('package.json', '{}');
+  write('e2e/ok.spec.ts', "import { test, expect } from '@playwright/test';\ntest('ok', async ({ page }) => {\n  await expect(page.getByText('x')).toBeVisible();\n});\n");
+  write('src/unit.test.ts', "import { test, expect } from '@playwright/test';\ntest('u', async ({ page }) => {\n  let later = await page.waitForEvent('popup');\n  later = await page.waitForEvent('popup');\n  expect(later).toBeDefined();\n});\n");
+  const cli = new URL('../src/cli.mjs', import.meta.url).pathname;
+  const result = spawnSync(process.execPath, [cli, '--scan', root, '--format', 'text', '--fail-on', 'none'], { encoding: 'utf8', timeout: 60_000 });
+  assert.equal(result.status, 2, result.stderr);
+  assert.match(result.stdout, /^Status: INCOMPLETE;/m);
+  assert.match(result.stdout, /^  - Most unresolved locations \(1 of 1\) are in files outside the E2E test folder .*scan "e2e\/" under the scanned path instead; this scan stays INCOMPLETE\.$/m);
+  const scoped = spawnSync(process.execPath, [cli, '--scan', path.join(root, 'e2e'), '--format', 'text', '--fail-on', 'none'], { encoding: 'utf8', timeout: 60_000 });
+  assert.equal(scoped.status, 0, scoped.stdout);
+  assert.doesNotMatch(scoped.stdout, /Most unresolved locations/);
 });

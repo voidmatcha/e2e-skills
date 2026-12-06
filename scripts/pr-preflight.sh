@@ -258,10 +258,12 @@ grouped = [0, 0, 0, 0, 0]
 for line in lines:
     if not line.startswith("["):
         continue
-    header = re.fullmatch(r"\[(P[012])(\?)?\]\[(CONFIRMED|LLM-TRIAGE|JUSTIFIED-REVIEW)\] #\S+ Static (?:candidate|finding) \(([1-9]\d*) hits?\)", line)
-    if not header or bool(header[2]) != (header[3] != "CONFIRMED"):
+    # A review hint ([REVIEW-HINT]) is an unconfirmed group with its own heading.
+    header = re.fullmatch(r"\[(P[012])(\?)?\]\[(CONFIRMED|LLM-TRIAGE|JUSTIFIED-REVIEW|REVIEW-HINT)\] #\S+ (Static (?:candidate|finding)|Review hint, not a P0 candidate) \(([1-9]\d*) hits?\)", line)
+    if (not header or bool(header[2]) != (header[3] != "CONFIRMED") or
+            (header[3] == "REVIEW-HINT") != header[4].startswith("Review hint")):
         sys.exit("scanner output has an invalid canonical finding group")
-    count, is_candidate = int(header[4]), header[3] != "CONFIRMED"
+    count, is_candidate = int(header[5]), header[3] != "CONFIRMED"
     grouped[0] += count
     grouped[3 if is_candidate else 1 if header[1] == "P0" else 2] += count
     if is_candidate and header[1] == "P0":

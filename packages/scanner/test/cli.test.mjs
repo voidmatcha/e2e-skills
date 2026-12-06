@@ -18,6 +18,49 @@ function fixture() {
 }
 const run = args => spawnSync(process.execPath, [cli.pathname, ...args], { encoding: 'utf8' });
 
+// NODE_ENV=test gates E2E_SKILLS_TEST_THROW to this subprocess-only fault test.
+// The hook names a detector/pass and is ignored by production scans.
+test('scan keeps other findings and a report when an analysis pass throws', () => {
+  const { root, file } = fixture();
+  fs.writeFileSync(file, "import {test,expect} from '@playwright/test';\ntest.only('example', async ({page}) => { expect(page.locator('x')).toBeTruthy(); });\n");
+  for (const detector of ['waits', 'analyzeConfiguration', 'importSnapshot', 'focusedTests', 'runnerExits']) {
+    const result = spawnSync(process.execPath, [cli.pathname, '--scan', root, '--format', 'json'],
+      { encoding: 'utf8', env: { ...process.env, NODE_ENV: 'test', E2E_SKILLS_TEST_THROW: detector } });
+    assert.equal(result.status, 2, `${detector}: ${result.stderr}`);
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.status, 'INCOMPLETE');
+    assert.ok(report.findings.some(item => item.patternId === (detector === 'focusedTests' ? '#4f' : '#7')), detector);
+    assert.ok(report.execution.diagnostics.some(item => item.code === 'detector-failed' &&
+      item.detector === detector && item.file === (detector === 'waits' || detector === 'focusedTests' ? file : root)), detector);
+    assert.ok(report.incompleteSummary.groups.some(item => item.detector === detector &&
+      item.code === 'detector-failed' && item.topFiles.some(entry => entry.file ===
+        (detector === 'waits' || detector === 'focusedTests' ? file : root))), detector);
+  }
+  const textResult = spawnSync(process.execPath, [cli.pathname, '--scan', root, '--format', 'text'],
+    { encoding: 'utf8', env: { ...process.env, NODE_ENV: 'test', E2E_SKILLS_TEST_THROW: 'waits' } });
+  assert.equal(textResult.status, 2);
+  assert.match(textResult.stdout, /#7/);
+  assert.match(textResult.stdout, /waits/);
+  const allowed = spawnSync(process.execPath, [cli.pathname, '--scan', root, '--allow-incomplete'],
+    { encoding: 'utf8', env: { ...process.env, NODE_ENV: 'test', E2E_SKILLS_TEST_THROW: 'waits' } });
+  assert.equal(allowed.status, 2);
+  assert.equal(JSON.parse(allowed.stdout).execution.allowIncomplete.applied, false);
+  const inventoryFailure = spawnSync(process.execPath, [cli.pathname, '--scan', root],
+    { encoding: 'utf8', env: { ...process.env, NODE_ENV: 'test', E2E_SKILLS_TEST_THROW: 'inventory' } });
+  assert.equal(inventoryFailure.status, 2);
+  assert.ok(JSON.parse(inventoryFailure.stdout).execution.diagnostics.some(item =>
+    item.detector === 'inventory' && item.code === 'detector-failed' && item.file === root));
+  const trustedInventoryFailure = spawnSync(process.execPath,
+    [cli.pathname, '--scan', root, '--trust-module', '@example/tests=focus.spec.ts'],
+    { encoding: 'utf8', env: { ...process.env, NODE_ENV: 'test', E2E_SKILLS_TEST_THROW: 'inventory' } });
+  assert.equal(trustedInventoryFailure.status, 2, trustedInventoryFailure.stderr);
+  const trustedReport = JSON.parse(trustedInventoryFailure.stdout);
+  assert.equal(trustedReport.status, 'INCOMPLETE');
+  assert.ok(trustedReport.execution.diagnostics.some(item =>
+    item.detector === 'inventory' && item.code === 'detector-failed' && item.file === root));
+  assert.equal(trustedReport.trustedModules, undefined);
+});
+
 test('CLI reports raw candidates and always marks this preview incomplete', () => {
   const { root } = fixture();
   const marker = path.join(root, 'config-executed');

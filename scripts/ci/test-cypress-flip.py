@@ -94,15 +94,16 @@ const gates = new SourceIndex(path.join(dir, "gates.cy.js"));
 const { CYPRESS_READ_ONLY } = await import(%(flip)s);
 out.gates = [];
 const visitGate = node => {
-  if (node.kind === gates.ast.statements[0].kind && node.expression && node.thenStatement) {
+  if (node.expression && node.thenStatement) {
     const region = { node, start: node.getStart(gates.ast), end: node.getEnd() };
     const sites = cypressSites(gates, [region]).sites;
     const gate = planGateFlip(gates, region, sites, CYPRESS_READ_ONLY);
     out.gates.push({ condition: gates.text.slice(node.expression.getStart(gates.ast), node.expression.getEnd()), cypress: gate.unsupported ? "unsupported" : gate.forced,
       playwright: conditionSideEffect(gates, node.expression) ? "unsupported" : "ok" });
   }
+  node.forEachChild(visitGate);
 };
-gates.ast.statements.forEach(visitGate);
+visitGate(gates.ast);
 out.support = {};
 for (const name of ["literal", "disabled", "default", "dynamic", "component"]) {
   try { out.support[name] = findSupportFile(path.join(dir, name)); } catch (error) { out.support[name] = `error: ${error.message}`; }
@@ -206,6 +207,7 @@ def test_plan(node: str) -> None:
         (root / "plan.cy.js").write_text(SPEC)
         (root / "only.cy.js").write_text(ONLY_SPEC)
         (root / "gates.cy.js").write_text(
+            'cy.get("body").then($el => {\n'
             'if ($el.find("a").length) { cy.get("a").should("exist"); }\n'
             'if ($el.text() === "x") { cy.get("a").should("exist"); }\n'
             'if ($el.text("x")) { cy.get("a").should("exist"); }\n'
@@ -214,12 +216,25 @@ def test_plan(node: str) -> None:
             'if (Cypress.env("strict")) { cy.get("a").should("exist"); }\n'
             'if (Cypress.env("strict", true)) { cy.get("a").should("exist"); }\n'
             'if (!$el.hasClass("on")) { cy.log("off"); } else { cy.get("a").should("exist"); }\n'
-            'if (helper($el)) { cy.get("a").should("exist"); }\n'
+            'if (helper(other)) { cy.get("a").should("exist"); }\n'
             'if ($el.css({ color: "red" })) { cy.get("a").should("exist"); }\n'
             'if (row.find("a").length) { cy.get("a").should("exist"); }\n'
             'if (cy.get("a").find("b")) { cy.get("a").should("exist"); }\n'
             'if (settings.env("strict")) { cy.get("a").should("exist"); }\n'
             'if (Cypress.$("a").find("b").length) { cy.get("a").should("exist"); }\n')
+        with (root / "gates.cy.js").open("a") as gates_file:
+            gates_file.write('const $btn = cy.get("button");\nif ($btn.find("x").length) { cy.get("a").should("exist"); }\n')
+            # Object/spread arguments can invoke setters despite a single AST argument.
+            # Unknown values remain unsupported even when a caller happens to pass a string.
+            for receiver, method in [("$el", name) for name in ("attr", "prop", "css", "data")] + [
+                ("Cypress", "env"), ("Cypress", "config")
+            ]:
+                for argument in ("patch", "(patch)", "...args", "key", '"key"', '`key`'):
+                    gates_file.write(f'if ({receiver}.{method}({argument})) {{ cy.get("a").should("exist"); }}\n')
+            gates_file.write('if (Cypress.env()) { cy.get("a").should("exist"); }\n')
+            gates_file.write('if (Cypress.config()) { cy.get("a").should("exist"); }\n')
+            gates_file.write('if ($el.data()) { cy.get("a").should("exist"); }\n')
+            gates_file.write('});\n')
         (root / "handlers.cy.js").write_text(
             'Cypress.on("uncaught:exception", () => false);\n'
             'it("x", () => { cy.on("fail", () => false); cy.once("uncaught:exception", () => false); cy.on("window:alert", () => {}); emitter.on("fail", () => {}); });\n')
@@ -277,13 +292,23 @@ def test_plan(node: str) -> None:
         ('Cypress.env("strict")', "false", "unsupported"),
         ('Cypress.env("strict", true)', "unsupported", "unsupported"),
         ('!$el.hasClass("on")', "true", "unsupported"),
-        ("helper($el)", "unsupported", "unsupported"),
+        ("helper(other)", "unsupported", "unsupported"),
         ('$el.css({ color: "red" })', "unsupported", "unsupported"),
         ('row.find("a").length', "unsupported", "unsupported"),
         ('cy.get("a").find("b")', "unsupported", "unsupported"),
         ('settings.env("strict")', "unsupported", "unsupported"),
         ('Cypress.$("a").find("b").length', "false", "unsupported"),
-    ], f"gate conditions: {gates}")
+        ('$btn.find("x").length', "unsupported", "unsupported"),
+    ] + [
+        (f"{receiver}.{method}({argument})", expected, "unsupported")
+        for receiver, method in [("$el", name) for name in ("attr", "prop", "css", "data")] + [
+            ("Cypress", "env"), ("Cypress", "config")
+        ]
+        for argument, expected in [("patch", "unsupported"), ("(patch)", "unsupported"),
+                                   ("...args", "unsupported"), ("key", "unsupported"),
+                                   ('"key"', "false"), ('`key`', "false")]
+    ] + [("Cypress.env()", "false", "unsupported"), ("Cypress.config()", "false", "unsupported"),
+         ("$el.data()", "false", "unsupported")], f"gate conditions: {gates}")
 
     runs = {entry["title"]: (entry["runs"], entry["hidden"]) for entry in out["tree"]}
     check(runs == {
@@ -671,10 +696,57 @@ def test_cases() -> None:
     check(any("tp case must expect" in error for error in module.validate(broken + cases[10:11])), "a tp case with a non-exposing verdict is rejected")
 
 
+def test_recover_group_identity(node: str) -> None:
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary).resolve()
+        state = root / STATE
+        state.mkdir()
+        (root / "package.json").write_text("{}")
+        # A live group carries the generic state path, but not this recorded job path.
+        sleeper = subprocess.Popen([node, "-e", "setInterval(() => {}, 1000)", str(state / "other-job.json")],
+                                   start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        group = state / "cypress-group-999-1.json"
+        job = state / "cypress-job-999-1.json"
+        group.write_text(json.dumps({"pgid": sleeper.pid, "owner": 99999999, "job": str(job)}))
+        bin_dir = root / "bin"
+        bin_dir.mkdir()
+        pgrep = bin_dir / "pgrep"
+        pgrep.write_text(f'#!/bin/sh\nprintf "%s\\n" "{sleeper.pid} {state / "other-job.json"}"\n')
+        pgrep.chmod(0o755)
+        env = {**os.environ, "PATH": f"{bin_dir}:/usr/bin:/bin"}
+        try:
+            # A held project lock must stop recovery before any group signal.
+            (state / "lock").write_text(json.dumps({"pid": os.getpid()}))
+            locked = subprocess.run([node, str(FLIPPER), "--recover", "--cwd", str(root)], capture_output=True, text=True, timeout=30, env=env)
+            check(locked.returncode == 3 and sleeper.poll() is None, f"recover respects project lock: {locked.stderr}")
+            (state / "lock").unlink()
+            recovered = subprocess.run([node, str(FLIPPER), "--recover", "--cwd", str(root)], capture_output=True, text=True, timeout=30, env=env)
+            check(recovered.returncode == 0 and json.loads(recovered.stdout)["processGroupsKilled"] == 0 and sleeper.poll() is None,
+                  f"recover refuses a reused group without its exact job: {recovered.stdout} {recovered.stderr}")
+            match = subprocess.Popen([node, "-e", "setInterval(() => {}, 1000)", str(job)],
+                                     start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                group.write_text(json.dumps({"pgid": match.pid, "owner": 99999999, "job": str(job)}))
+                pgrep.write_text(f'#!/bin/sh\nprintf "%s\\n" "{match.pid} {job}"\n')
+                positive = subprocess.run([node, str(FLIPPER), "--recover", "--cwd", str(root)], capture_output=True, text=True, timeout=30, env=env)
+                match.wait(timeout=10)
+                check(positive.returncode == 0 and json.loads(positive.stdout)["processGroupsKilled"] == 1 and match.returncode != 0,
+                      f"recover kills the exact recorded job: {positive.stdout} {positive.stderr}")
+            finally:
+                if match.poll() is None:
+                    os.killpg(match.pid, signal.SIGKILL)
+                    match.wait(timeout=10)
+        finally:
+            if sleeper.poll() is None:
+                os.killpg(sleeper.pid, signal.SIGKILL)
+            sleeper.wait(timeout=10)
+
+
 def main() -> None:
     node = node_binary()
     test_plan(node)
     test_runs(node)
+    test_recover_group_identity(node)
     test_cases()
     print("test-cypress-flip: OK")
 

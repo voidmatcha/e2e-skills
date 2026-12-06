@@ -13,16 +13,41 @@ builtin unalias -a 2>/dev/null || true
 builtin export PATH=/usr/bin:/bin:/usr/sbin:/sbin LANG=C LC_ALL=C
 builtin set -uo pipefail
 
+# Node never comes from PATH: a checkout under review could put its own `node`
+# first. The four standard paths are tried in order. E2E_SKILLS_NODE_BIN is the
+# one explicit opt-in for a version-manager install (nvm, fnm, volta, mise,
+# asdf); when it is set nothing else is tried, and it must be an absolute path
+# whose real file group and other users cannot write, matching the CI gate.
+scanner_version_ok() {
+  "$1" -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 2)' >/dev/null 2>&1 </dev/null
+}
 scanner_node=
-for scanner_candidate in /opt/homebrew/bin/node /usr/local/bin/node /usr/bin/node /bin/node; do
-  if [[ -f "$scanner_candidate" && -x "$scanner_candidate" ]] &&
-      "$scanner_candidate" -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 2)' >/dev/null 2>&1; then
-    scanner_node="$scanner_candidate"
-    break
+scanner_paths='/opt/homebrew/bin/node, /usr/local/bin/node, /usr/bin/node or /bin/node'
+if [[ -n "${E2E_SKILLS_NODE_BIN:-}" ]]; then
+  scanner_override="$E2E_SKILLS_NODE_BIN"
+  scanner_resolved=
+  if [[ "$scanner_override" == /* ]]; then
+    scanner_resolved="$(realpath -- "$scanner_override" 2>/dev/null)" || scanner_resolved=
   fi
-done
+  if [[ -n "$scanner_resolved" && "$scanner_resolved" == /* && -f "$scanner_resolved" && -x "$scanner_resolved" ]] &&
+      [[ -z "$(find "$scanner_resolved" -prune \( -perm -020 -o -perm -002 \) -print 2>/dev/null)" ]] &&
+      scanner_version_ok "$scanner_resolved"; then
+    scanner_node="$scanner_resolved"
+  else
+    builtin printf 'INCOMPLETE: E2E_SKILLS_NODE_BIN=%s was not used. It must be the absolute path of a Node.js 22 or newer executable that group and other users cannot write; the standard paths are not tried while it is set. Nothing was installed.\n' "$scanner_override" >&2
+    exit 2
+  fi
+else
+  for scanner_candidate in /opt/homebrew/bin/node /usr/local/bin/node /usr/bin/node /bin/node; do
+    if [[ -f "$scanner_candidate" && -x "$scanner_candidate" ]] && scanner_version_ok "$scanner_candidate"; then
+      scanner_node="$scanner_candidate"
+      break
+    fi
+  done
+fi
 if [[ -z "$scanner_node" ]]; then
-  builtin printf '%s\n' 'INCOMPLETE: scanner requires Node.js 22 or newer at a standard system or Homebrew path. Nothing was installed.' >&2
+  # shellcheck disable=SC2016 # the $(...) is advice for the user's shell
+  builtin printf 'INCOMPLETE: scanner requires Node.js 22 or newer at %s. It never uses node from PATH. If your Node.js 22+ comes from nvm, fnm, volta, mise or asdf, set E2E_SKILLS_NODE_BIN to its absolute path, for example: export E2E_SKILLS_NODE_BIN="$(node -p process.execPath)". Nothing was installed.\n' "$scanner_paths" >&2
   exit 2
 fi
 
@@ -75,7 +100,7 @@ try {
   }
   const supplied = process.argv.slice(3);
   if (supplied.length === 1 && ['--help', '-h'].includes(supplied[0])) {
-    process.argv = [process.execPath, path.join(root, manifest.entrypoint), '--help'];
+    process.argv = [process.execPath, path.join(root, manifest.entrypoint), '--scan', '--help'];
   } else if (supplied.includes('--check-report')) {
     // Report completeness check: its own arguments, no implied scan mode.
     process.argv = [process.execPath, path.join(root, manifest.entrypoint), ...supplied];

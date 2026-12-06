@@ -254,8 +254,17 @@ export function focusedTests(bytes, filename, { scope } = {}) {
     if (!object.properties.every(item => (ts.isPropertyAssignment(item) || ts.isShorthandPropertyAssignment(item) || ts.isMethodDeclaration(item)) &&
         item.name && (ts.isIdentifier(item.name) || ts.isStringLiteral(item.name)))) return;
     const names = object.properties.map(item => item.name.text);
+    // Merely storing and returning an object does not call its entries. Only
+    // resolve focus provenance for entries read through this binding here.
+    const readNames = new Set();
+    walk(source, item => {
+      const access = member(item);
+      if (access?.name && item.getStart(source) > node.end && ts.isIdentifier(unwrap(access.object)) &&
+          checker.getSymbolAtLocation(unwrap(access.object)) === symbol) readNames.add(access.name);
+    });
     for (const item of object.properties) {
-      if (ts.isPropertyAssignment(item) && names.filter(name => name === item.name.text).length === 1 && isFocused(item.initializer))
+      if (ts.isPropertyAssignment(item) && readNames.has(item.name.text) &&
+          names.filter(name => name === item.name.text).length === 1 && isFocused(item.initializer))
       { if (!objectAliases.has(symbol)) objectAliases.set(symbol, { node, names: new Set() }); objectAliases.get(symbol).names.add(item.name.text); }
     }
   });

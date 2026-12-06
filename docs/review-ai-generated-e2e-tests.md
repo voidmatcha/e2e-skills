@@ -44,8 +44,10 @@ test('shows the welcome message', async ({ page }) => {
 The deterministic scanner reports the load-bearing line (text-output excerpt):
 
 ```console
-$ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.9.0 e2e-skills scan tests/ --format text
+$ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.0 e2e-skills scan tests/ --format text
 [P0][CONFIRMED] #4f Static finding (1 hit)
+  Pattern: #4 Vacuous / Retry-Weakening Assertions
+  Check: #4f truthiness assertion on a Locator or element object, which always exists
   "login.spec.ts":5: #4f
 
 AST-origin total: 1 hit(s); retained findings, not ast-grep execution.
@@ -64,9 +66,17 @@ The corrected assertion retries until the message becomes visible and fails if t
 
 ## Read the semantic review result
 
-The scanner reports mechanically confirmed findings and unconfirmed candidates. A semantic review checks intent and context before its final verdict. This excerpt shows the review contract's load-bearing evidence fields:
+The scanner reports mechanically confirmed findings and unconfirmed candidates. A semantic review checks intent and context before its final verdict. This excerpt shows a finding followed by the review contract's load-bearing evidence fields:
 
 ```markdown
+## [P0] tests/login.spec.ts — #4f Locator object asserted instead of state
+
+### `shows the welcome message`
+- **Issue:** `toBeDefined()` observes the Locator, not rendered text
+- **Attribution (diff mode):** introduced
+- **Fix:** use awaited `toBeVisible()` on the welcome-message Locator
+- **Verification:** V1 recommended; not executed
+
 ## Review Scope and Evidence
 - **Mode:** diff mode
 - **Behavior under review:** dashboard welcome message
@@ -77,17 +87,9 @@ The scanner reports mechanically confirmed findings and unconfirmed candidates. 
 - **Runtime evidence:** not executed; run the approved Playwright command
 - **Independent verification:** V1 recommended; not executed
 - **Limitations/exclusions:** application runtime unavailable
-
-## [P0] tests/login.spec.ts — #4f Locator object asserted instead of state
-
-### `shows the welcome message`
-- **Issue:** `toBeDefined()` observes the Locator, not rendered text
-- **Attribution (diff mode):** introduced
-- **Fix:** use awaited `toBeVisible()` on the welcome-message Locator
-- **Verification:** V1 recommended; not executed
 ```
 
-The complete report also includes the required summary table and top priorities. The evidence fields separate the mechanical match from the final verdict, attribute the finding, and state what verification remains.
+The complete report starts with the required summary table, lists findings and top priorities next, and ends with the evidence section. The evidence fields separate the mechanical match from the final verdict, attribute the finding, and state what verification remains.
 
 ## What to check before merge
 
@@ -130,7 +132,7 @@ Use the [standalone Node scanner](../README.md#standalone-scanner) for mechanica
 
 ## Evidence and claim boundary
 
-This project has behavior-backed development evidence and [15 merged upstream fixes](case-studies.md), but it does not claim generalized reviewer accuracy.
+This project has behavior-backed development evidence and [16 merged upstream fixes](case-studies.md), but it does not claim generalized reviewer accuracy.
 
 - The archived browser fault matrix completed 36/36 cells (12 fault operators x 3 expected outcomes) across Playwright/Cypress fixtures.
 - The exact reviewer benchmark covers 12 proven false-green cases and 12 clean guards.
@@ -149,4 +151,4 @@ Review the AI-generated Playwright tests in tests/e2e with e2e-reviewer.
 
 See [supported environments](../README.md#supported-environments) for framework scope and [scanner limits](../README.md#standalone-scanner) for what static checks can prove.
 
-_External sources were last checked on 2026-09-01; CLI examples pin the 3.9.0 release._
+_External sources were last checked on 2026-09-01; CLI examples pin 3.10.0 and work after publication._

@@ -5638,7 +5638,7 @@ def assert_v11_final_boundaries() -> None:
 
         cypress = root / "jquery.cy.ts"
         cypress.write_text(
-            "expect(Cypress.$('[data-cy=missing]')).to.exist;\n",
+            "expect(Cypress.$('[data-cy=missing]')).to.be.ok;\n",
             encoding="utf-8",
         )
         cypress_result = node_scan(cypress, {"E2E_SMELL_FAIL_ON": "p0"})

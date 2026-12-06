@@ -163,6 +163,7 @@ class ViewTests(unittest.TestCase):
         return {
             "schema": "e2e-skills-node-scan-v1", "status": "INCOMPLETE", "scope": "static-review",
             "failOn": "p0-candidate", "files": 1, "coverage": {"complete": False},
+            "sourceHashes": [{"file": file, "sha256": HELPER.FROZEN_SHA256}],
             "compatibility": {"contract": "source-review-v1", "status": "development", "referenceLegacyCallVariants": 69},
             "review": {"required": True, "candidates": 2, "obligations": [], "analysisTasks": [task]},
             "execution": {"complete": False, "exitCode": 2,
@@ -312,6 +313,24 @@ class ViewTests(unittest.TestCase):
                        '{"files":NaN}'):
             with self.subTest(output=output), self.assertRaises(HELPER.ViewError):
                 HELPER.verify_original_candidates(self.source, subprocess.CompletedProcess([], 2, output))
+
+    def test_source_hash_must_identify_only_the_exact_frozen_input(self):
+        report = self.control_report()
+        verify = lambda value: HELPER.verify_original_candidates(
+            self.source, subprocess.CompletedProcess([], 2, json.dumps(value)))
+        verify(report)
+        for value in (None, [], {},
+                      [{"file": str(self.fixture), "sha256": "0" * 64}],
+                      [{"file": "/other.spec.ts", "sha256": HELPER.FROZEN_SHA256}],
+                      report["sourceHashes"] * 2,
+                      [{**report["sourceHashes"][0], "extra": True}]):
+            changed = copy.deepcopy(report)
+            changed["sourceHashes"] = value
+            with self.subTest(value=value), self.assertRaises(HELPER.ViewError):
+                verify(changed)
+        del report["sourceHashes"]
+        with self.assertRaises(HELPER.ViewError):
+            verify(report)
 
     def test_additive_incomplete_summary_must_account_for_frozen_diagnostics(self):
         report = self.control_report()

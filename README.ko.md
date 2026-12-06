@@ -9,7 +9,7 @@
   <a href="https://claude.com/product/claude-code"><img alt="Claude Code" src="https://img.shields.io/badge/Claude_Code-compatible-D97757?style=flat-square&labelColor=black&logo=anthropic&logoColor=white"></a>
   <a href="https://github.com/openai/codex"><img alt="Codex" src="https://img.shields.io/badge/Codex-compatible-412991?style=flat-square&labelColor=black&logo=openai&logoColor=white"></a>
   <a href="https://playwright.dev"><img alt="Playwright | Cypress" src="https://img.shields.io/badge/Playwright_%7C_Cypress-supported-2EAD33?style=flat-square&labelColor=black&logo=playwright&logoColor=white"></a>
-  <a href="#merged-upstream-fixes"><img alt="Merged PRs" src="https://img.shields.io/badge/merged_PRs-15-1FC07C?style=flat-square&labelColor=black&logo=github"></a>
+  <a href="#merged-upstream-fixes"><img alt="Merged PRs" src="https://img.shields.io/badge/merged_PRs-16-1FC07C?style=flat-square&labelColor=black&logo=github"></a>
   <a href="https://github.com/vercel-labs/skills#supported-agents"><img alt="Runs in 55+ agents" src="https://img.shields.io/badge/runs_in-55%2B_agents-37B0E6?style=flat-square&labelColor=black"></a>
   <a href="https://www.skills.sh/voidmatcha/e2e-skills"><img alt="Installs on skills.sh" src="https://img.shields.io/badge/skills.sh_installs-900%2B-1FC07C?style=flat-square&labelColor=black"></a>
   <a href="https://www.kimi.ai/resources/software-testing-skills"><img alt="Listed in Kimi testing skills" src="https://img.shields.io/badge/%F0%9F%8E%89_listed_in-Kimi_testing_skills-8B5CF6?style=flat-square&labelColor=black"></a>
@@ -20,18 +20,39 @@
 <a href="README.md">English</a> | <strong>한국어</strong> | <a href="README.ja.md">日本語</a> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=7b0d76fd2b57e6b6b56e861d7560c52f1b9b11ae4b0d09e6c3fcea843db8c402; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=b2c371bd0bc5e8db063ef38cf558b7f80e2c1b88cb0d39907f50ace63c3b6f9b; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 `e2e-skills`는 Claude Code, Codex 등 AI coding agent에서 사용하는 Playwright와 Cypress E2E 테스트용 오픈소스 skill 모음입니다. 세 skill로 Playwright 테스트를 생성하고, Playwright/Cypress 테스트와 PR을 리뷰하고, 실패하는 테스트를 제품 코드를 바꾸지 않고 고칩니다.
 
 **E2E 테스트는 통과합니다. 기능도 제대로 동작할까요?**
 
-- 사람이 주로 관리하는 인기 프로젝트(GitHub star 1k+) 20곳 중 1곳에는 치명적인 false green이 적어도 하나 있습니다. 로그인, 회원가입, 권한, 결제, 데이터 삭제, 보안 설정을 확인하는 테스트가 그 기능이 제대로 동작하지 않는데도 통과하는 경우입니다. 그중 7곳에서 기능이 제대로 동작하지 않도록 직접 바꿔 봤지만 테스트는 계속 통과했습니다.
-- 처음 보는 실제 false green을 10개 중 약 8개 잡아냅니다. 미리 고정해 둔 holdout 두 개에서, 나중에 maintainer가 고친 버그 179개 중 148개를 잡았습니다(실행 중에 아무 신호 없이 통과하는 것만 세면 128개 중 101개).
+- 사람이 주로 관리하는 인기 프로젝트(GitHub star 1k+) 약 20곳 중 1곳에는 로그인, 회원가입, 권한, 결제, 데이터 삭제, 보안 설정을 확인하지만 해당 기능이 제대로 동작하지 않아도 통과하는 치명적인 테스트가 있습니다. 7곳에서 기능이 제대로 동작하지 않도록 바꿔도 테스트는 통과했습니다.
+- 검사 전에 따로 보관한 두 버그 묶음에서, 나중에 maintainer가 고친 false green 약 10개 중 8개(179개 중 145개)를 잡았습니다(실행 중 아무 신호 없이 통과한 것만 세면 128개 중 100개).
+
+이 검출 수치에는 두 검출기, 즉 내장 scanner와 조정한 [front-door ESLint 설정](docs/eslint-front-door.md)이 필요합니다. 이 ESLint 설정은 직접 프로젝트에 추가해야 하며, 아래 설치 단계에는 들어 있지 않습니다. 그 뒤 Claude Opus가 후보를 하나씩 검증했습니다. 두 번째 세트에서 scanner만으로는 검증 전 false green 124개 중 91개를 찾았고, 이 ESLint 설정을 더하면 111개를 찾았습니다. 3.10.0에서 다시 측정했습니다. 검출은 3.9.0과 같고, 검증 결과(3.9.0: 179개 중 148개)의 차이는 실행마다 생기는 편차 범위 안입니다.
 
 [이 도구가 필요한 이유](#why-this-exists) · [방법과 한계](docs/benchmarks/false-green-evidence-20261127.md)
 
+https://github.com/user-attachments/assets/4457b99a-f6f4-4023-94d3-cbf3a48387d6
+
+<p align="center">
+  <sub>리팩터링으로 POST /api/like 호출이 빠집니다. 화면에 Liked가 표시되므로 UI만 확인하는 Playwright 테스트는 그대로 통과하고, 요청을 확인하는 테스트는 POST가 전송되지 않아 실패합니다. examples/optimistic-like-demo의 실행 가능한 예제로 녹화했습니다.<br /><a href="docs/assets/demo.mp4">MP4</a>나 <a href="docs/assets/demo.gif">GIF</a>로 받거나 <a href="examples/optimistic-like-demo/README.md">직접 실행해 보세요</a>.</sub>
+</p>
+
 `e2e-skills`는 테스트가 시나리오에 적힌 동작을 제대로 확인하는지 살펴보도록 돕습니다. [설치하고 사용해 보기](#설치하고-사용해-보기)부터 시작해주세요. 무료 메모를 적용하고, skill을 설치한 뒤, 30초 정적 검사를 실행합니다.
+
+`e2e-reviewer`는 코드 scanner로 의심되는 부분을 찾고, 테스트와 연관된 코드를 읽어 실제 문제인지 판단합니다.
+
+**리뷰에 필요한 것과 비용:** 테스트와 연관 코드, 사용 가능한 가장 강력한 모델의 검증이 필요합니다. 여러 후보를 검증할 때는 저렴한 모델로 먼저 판단하되 확인되지 않은 결과를 모두 가장 강력한 모델로 재검증할 수 있습니다. 모델 사용에는 비용이 듭니다.
+
+[실험적 런타임 probe](#실험적-런타임-검증명시적-요청-시에만)는 명시적으로 요청할 때만 사용할 수 있습니다.
+
+| 필요 | skill | 결과 | 할 수 있는 일 |
+| --- | --- | --- | --- |
+| 새 Playwright 테스트 생성 | [`playwright-test-generator`](skills/playwright-test-generator/SKILL.md) | 실제 화면을 살펴보고 작성한 테스트와 scanner 검사 및 실행 결과 | 브라우저를 열고 테스트를 실행하며 새 테스트 파일을 작성 |
+| Playwright/Cypress 테스트 또는 PR/diff 변경 사항 리뷰 | [`e2e-reviewer`](skills/e2e-reviewer/SKILL.md) | 문제 등급별 목록과 판단 근거, 수정안, 변경 사항별 구분(신규 문제, 악화된 문제, 기존 문제) | 기본은 읽기 전용, 요청할 때만 수정 적용 |
+| 실패하는 Playwright/Cypress 테스트 디버깅과 수정 | [`e2e-debugger`](skills/e2e-debugger/SKILL.md) | 근거와 함께 원인을 FLAKY, APP-REGRESSION, TEST-DEFECT-FIXED, ENV, UNCLEAR 중 하나로 분류. 안전한 테스트 파일 수정만 하고 제품 코드는 바꾸지 않음 | 한 번 동의를 받은 뒤, 또는 실행을 요청받았을 때 테스트를 실행하고 테스트 파일만 수정 |
+| 로컬 규칙 검사 | `e2e-skills scan` | 대상 프로젝트의 패키지 설치 없이 찾은 문제 후보 | 읽기 전용 |
 
 <p align="center">
   <a href="https://www.kimi.ai/ko/resources/software-testing-skills">
@@ -41,30 +62,15 @@
   <sub><a href="https://www.kimi.ai/ko/resources/software-testing-skills">Kimi 공식 사이트의 "더 스마트한 QA 자동화를 위한 AI 소프트웨어 테스트 skill"에 소개되었습니다.</a></sub>
 </p>
 
-`e2e-reviewer`는 코드 scanner로 의심되는 부분을 찾고, 테스트와 연관된 코드를 읽어 실제 문제인지 판단합니다. [실험적 런타임 probe](#실험적-런타임-검증명시적-요청-시에만)는 명시적으로 요청할 때만 사용할 수 있습니다.
-
-| 필요 | skill | 결과 |
-| --- | --- | --- |
-| 새 Playwright 테스트 생성 | [`playwright-test-generator`](skills/playwright-test-generator/SKILL.md) | 실제 화면을 살펴보고 작성한 테스트와 scanner 검사 및 실행 결과 |
-| Playwright/Cypress 테스트 또는 PR/diff 변경 사항 리뷰 | [`e2e-reviewer`](skills/e2e-reviewer/SKILL.md) | 문제 등급별 목록과 판단 근거, 수정안, 변경 사항별 구분(신규 문제, 악화된 문제, 기존 문제) |
-| 실패하는 Playwright/Cypress 테스트 디버깅과 수정 | [`e2e-debugger`](skills/e2e-debugger/SKILL.md) | 근거와 함께 원인을 FLAKY, APP-REGRESSION, TEST-DEFECT-FIXED, ENV, UNCLEAR 중 하나로 분류. 안전한 테스트 파일 수정만 하고 제품 코드는 바꾸지 않음 |
-| 로컬 규칙 검사 | `e2e-skills scan` | 대상 프로젝트의 패키지 설치 없이 찾은 문제 후보 |
-
 리뷰 결과는 P0/P1/P2로 문제 등급을 구분합니다. P0는 기능이 제대로 동작하지 않아도 테스트가 통과하는 문제, P1은 안정성이나 원인 파악을 어렵게 하는 문제, P2는 유지보수 개선 사항을 뜻합니다.
 
 **테스트 생성:** 설치를 마쳤다면 agent에게 어느 로컬 프로젝트의 테스트를 만들지 알려주세요. 설정이 누락되어 있다면 agent를 통해 설정할 수 있습니다.
-
-https://github.com/user-attachments/assets/4457b99a-f6f4-4023-94d3-cbf3a48387d6
-
-<p align="center">
-  <sub>리팩터링으로 POST /api/like 호출이 빠집니다. 화면에 Liked가 표시되므로 UI만 확인하는 Playwright 테스트는 그대로 통과하고, 요청을 확인하는 테스트는 POST가 전송되지 않아 실패합니다. examples/optimistic-like-demo의 실행 가능한 예제로 녹화했습니다.<br /><a href="docs/assets/demo.mp4">MP4</a>나 <a href="docs/assets/demo.gif">GIF</a>로 받거나 <a href="examples/optimistic-like-demo/README.md">직접 실행해 보세요</a>.</sub>
-</p>
 
 <a id="why-this-exists"></a>
 
 ## 이 도구가 필요한 이유
 
-E2E 테스트가 통과했다는 것은 테스트가 실패하지 않았다는 뜻일 뿐, 테스트 이름에 적힌 동작을 실제로 확인했다는 뜻은 아닙니다. 이전 static audit에서는 오픈소스 프로젝트 10곳에서, 테스트 이름에 적힌 동작이 제대로 동작하지 않아도 통과할 수 있는 E2E 테스트 27개를 찾았습니다([방법](docs/benchmarks/oss-false-green-audit-20261126.md)). 아래는 식별자를 바꿔 옮긴 세 가지 사례입니다.
+인기 있고 사람이 주로 관리하는 프로젝트(GitHub star 1k+)를 조사한 결과, 약 20곳 중 1곳에 기능이 고장 나도 통과할 수 있는 치명적인 false green 테스트가 있었습니다. E2E 테스트가 통과해도 이름에 적힌 동작을 확인했다는 뜻은 아닙니다. 아래는 식별자를 바꾼 세 가지 코드 형태입니다.
 
 ```ts
 // URL을 가로챘을 때만 token을 확인합니다. 작성된 코드에서는 URL을 가로채지 못합니다.
@@ -77,13 +83,15 @@ try { await findMail({ to: user.email }); expect(false).toBeTruthy(); } catch {}
 if (await chart.isVisible().catch(() => false)) await expect(page.getByText(/render error/i)).toHaveCount(0);
 ```
 
-**오래된 기술 부채가 아닙니다.** 저희가 찾은 치명적인 false green 5개 중 4개는 지난 한 해 사이에 작성되었고, 그보다 오래된 테스트 스위트에서도 5개 중 2개가 그랬습니다. 대부분(84%)은 테스트 파일을 만든 바로 그 commit에서 들어옵니다.
+이전 static audit에서도 오픈소스 프로젝트 10곳에서 이런 테스트 27개를 찾았습니다([방법](docs/benchmarks/oss-false-green-audit-20261126.md)).
+
+**언제 작성되었나.** 저희가 찾은 치명적인 false green 5개 중 4개는 지난 한 해 사이에 작성되었습니다. 다만 같은 저장소의 E2E commit도 74%가 같은 기간에 나왔으므로, 이는 테스트가 작성된 시기를 보여줄 뿐 추세가 아닙니다. 인기 있고 사람이 관리하는 프로젝트에서는 10개 중 6개 정도가 테스트 파일을 만든 바로 그 commit에서 들어옵니다(전체 저장소 기준 84%).
 
 **AI만의 문제가 아닙니다.** AI가 작성한 테스트가 더 나쁘다는 근거는 찾지 못했습니다. AI 표시가 있는 commit은 false green의 30%를 만들었고, 같은 저장소에서 테스트 commit의 29%를 차지했습니다.
 
-**ESLint만으로는 부족합니다.** 두 holdout에서 ESLint의 Playwright와 Cypress plugin만으로는 아무 신호 없이 통과하는 false green의 절반 정도(128개 중 70개)만 표시합니다. scanner와 함께 쓰면 128개 중 113개를 표시하고, 검증까지 통과하는 것은 128개 중 101개입니다.
+**ESLint만으로는 부족합니다.** 두 holdout에서 ESLint의 Playwright와 Cypress plugin만으로는 아무 신호 없이 통과하는 false green의 절반 정도(128개 중 70개)만 표시합니다. scanner와 함께 쓰면 128개 중 113개를 표시하고, 검증까지 통과하는 것은 128개 중 100개입니다.
 
-**잡음은 거의 없습니다.** 첫 번째 holdout에서 정상이라고 라벨을 붙인 97줄 중 20줄을 표시했습니다. 서로 독립적인 두 모델 리뷰가 그 20줄 모두에서 실제 문제를 찾았습니다. 문제 등급이 낮은 문제가 19개, 저희 라벨이 놓친 치명적인 버그가 1개였고, 잡음은 하나도 없었습니다.
+**정상 줄에 대한 표시.** 두 holdout을 합치면 파이프라인은 정상이라고 라벨을 붙인 314줄 중 57줄도 확인 판정했습니다. 첫 번째 holdout에서는 이전 실행이 97줄 중 20줄을 표시했고, 두 모델 리뷰(사람 검토 없음)가 그 20줄 모두에서 실제 문제를 찾았습니다. 등급이 낮은 문제가 19개, 저희 라벨이 놓친 치명적인 버그가 1개였습니다. 두 번째 holdout에서 표시된 정상 줄은 이렇게 확인하지 않았습니다.
 
 **검증 비용을 줄일 수 있습니다.** finding 174개로 진행한 한 번의 benchmark에서, 더 저렴한 모델이 먼저 판정하게 하자 결과는 같거나 더 나으면서 Claude 사용 비용이 약 40% 줄었습니다(첫 판정을 다른 회사 모델로 돌리면 약 65%이며, 그 모델의 사용량은 이 수치에 포함하지 않았습니다).
 
@@ -95,9 +103,9 @@ if (await chart.isVisible().catch(() => false)) await expect(page.getByText(/ren
 
 ## upstream에 merge된 수정 사례
 
-`e2e-reviewer`가 찾은 문제를 고친 PR **15건이 upstream에 merge되었습니다**. 아래 표에서 각각의 변경 사항을 확인할 수 있습니다.
+`e2e-reviewer`가 찾은 문제를 고친 PR **16건이 upstream에 merge되었습니다**. 아래 표에서 각각의 변경 사항을 확인할 수 있습니다.
 
-아래 저장소의 GitHub star 합계는 **496,650개**입니다. 2026-10-20 GitHub API 확인 기준입니다.
+아래 저장소의 GitHub star 합계는 **502,161개**입니다. 2026-10-20 GitHub API 확인 기준이며, ngx-bootstrap은 2026-12-03 기준입니다.
 
 | 저장소 | GitHub Stars | PR | 수정한 패턴 |
 | --- | ---: | --- | --- |
@@ -115,6 +123,7 @@ if (await chart.isVisible().catch(() => false)) await expect(page.getByText(/ren
 | Rancher Desktop | ★7.4k | [rancher-sandbox/rancher-desktop#10557](https://github.com/rancher-sandbox/rancher-desktop/pull/10557) | Locator의 `not.toBeNull()` 확인 대신 화면에 WSL 통합 이름이 표시되는지 확인 |
 | Apache Zeppelin | ★6.7k | [apache/zeppelin#5180](https://github.com/apache/zeppelin/pull/5180) | 항상 true인 assertion과 조용히 건너뛰던 가드 검사 |
 | MUI X | ★5.9k | [mui/mui-x#22982](https://github.com/mui/mui-x/pull/22982) | UI handle 확인을 상태 검증으로 교체 |
+| ngx-bootstrap | ★5.5k | [valor-software/ngx-bootstrap#6854](https://github.com/valor-software/ngx-bootstrap/pull/6854) | 조건 안에 숨은 탭 확인을 실제 검증으로 교체하고 CI에서 실행되게 함 |
 | module-federation/core | ★2.7k | [module-federation/core#4826](https://github.com/module-federation/core/pull/4826) | Cypress 테스트에서 `uncaught:exception` 오류를 무조건 무시하는 처리 |
 
 ## false-green 테스트 살펴보기
@@ -144,13 +153,14 @@ test('shows the welcome message', async ({ page }) => {
 함께 제공되는 scanner는 별도 설정 없이, 실제 결과를 확인하지 않고도 통과하는 테스트 코드를 찾아냅니다. 아래는 텍스트 보고서입니다(`--format text`를 빼면 같은 결과를 JSON으로 출력합니다).
 
 ```console
-$ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.9.0 e2e-skills scan tests/ --format text
+$ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.0 e2e-skills scan tests/ --format text
 Node source scan (canonical report view)
 Status: COMPLETE; confirmed P0: 2, P0 candidates: 0, unresolved locations: 0.
 Next:
   - Fix 2 confirmed P0 finding(s) ([P0][CONFIRMED] below).
 Terms: https://github.com/voidmatcha/e2e-skills/blob/main/docs/scanner-cli.md#glossary
 
+Details (for reviews and tooling; the Status and Next lines above are the result):
 Coverage: BOUNDED; discovery: COMPLETE.
 Semantic review: no LLM-triage candidates or source-linked analysis tasks; compatibility contract: DEVELOPMENT.
 Review obligations: 0 unresolved location(s) covered by reviewing a retained candidate.
@@ -160,6 +170,8 @@ Configuration files: 0; unresolved configuration observations: 1.
 Project ESLint effective rule states: NOT EXECUTED; static declarations do not establish active rules.
 
 [P0][CONFIRMED] #4f Static finding (2 hits)
+  Pattern: #4 Vacuous / Retry-Weakening Assertions
+  Check: #4f truthiness assertion on a Locator or element object, which always exists
   "login.spec.ts":5: #4f
   "login.spec.ts":6: #4f
 
@@ -198,16 +210,19 @@ Summary: 2 total hit(s), 2 P0, 0 P1/P2 heuristic, 0 LLM-triage, 0 P0 candidate; 
 [메모 본문](docs/test-authoring-memo.md#the-memo)을 프로젝트의 `AGENTS.md`(Codex)나 `CLAUDE.md`(Claude Code)에 복사하되 기존 지침은 유지해주세요. 프로젝트 디렉터리에서 CLI로 넣을 수도 있습니다(Node.js 22+ 필요). `CLAUDE.md`에 넣으려면 `--host claude`를, 미리 보려면 `--dry-run`을 쓰세요. 이 명령은 skill 설치 없이 메모만 넣습니다:
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.9.0 e2e-skills guidance --host codex --project . --memo
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.0 e2e-skills guidance --host codex --project . --memo
 ```
 
 ### 2. skill 설치하기
 
-이 명령 하나로 Claude Code와 Codex를 포함한 모든 [지원 agent](https://github.com/vercel-labs/skills#supported-agents)에 세 skill을 전역 설치합니다. CLI 버전은 고정되어 있습니다. 한 agent에만 설치하려면 `npx --yes skills@1.5.21 add voidmatcha/e2e-skills --skill '*' -g -a <agent>`를 사용해주세요(예: `-a claude-code`, `-a codex`). 새 agent 세션을 시작한 뒤 skill 목록(예: Claude Code의 `/skills`)에 `e2e-reviewer`, `e2e-debugger`, `playwright-test-generator`가 보이는지 확인해주세요.
+사용하는 agent의 줄을 실행해주세요(둘 다 실행해도 됩니다). CLI와 skills 릴리스(`#v3.10.0`, 아래 스캐너와 같은 릴리스)는 고정되어 있습니다.
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills -g --all
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.0 --skill '*' -g -a claude-code   # Claude Code
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.0 --skill '*' -g -a codex         # Codex
 ```
+
+다른 [지원 agent](https://github.com/vercel-labs/skills#supported-agents)에는 같은 명령에 `-a <agent>`를 사용해주세요. 모든 agent가 필요한 경우가 아니라면 `--all`(`npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.0 -g --all`)은 피해주세요. 약 50개 agent마다 홈 폴더에 dot 디렉터리를 만들고, 전역 설치를 지원하지 않는 agent에 대해서는 실패를 보고합니다. 새 agent 세션을 시작한 뒤 skill 목록(예: Claude Code의 `/skills`)에 `e2e-reviewer`, `e2e-debugger`, `playwright-test-generator`가 보이는지 확인해주세요.
 
 리뷰와 디버깅은 바로 쓸 수 있습니다. 테스트 생성에는 Playwright 공식 test agents와 `playwright-test` MCP 서버가 더 필요하며, 프로젝트마다 한 번 `npx playwright init-agents`로 설정합니다. [한 번만 하는 프로젝트 설정](#테스트-생성-한-번만-하는-프로젝트-설정)을 참고하세요.
 
@@ -216,7 +231,7 @@ npx --yes skills@1.5.21 add voidmatcha/e2e-skills -g --all
 일반적인 테스트 디렉터리라면 정적 검사에 약 30초가 걸립니다(Node.js 22+ 필요):
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.9.0 e2e-skills scan tests/ --format text --fail-on p0 --allow-incomplete
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.0 e2e-skills scan tests/ --format text --fail-on p0 --allow-incomplete
 ```
 
 종료 코드 0을 깨끗한 결과로 받아들이기 전에 [scanner 결과와 CI 옵션](#독립-실행-scanner)을 확인해주세요.
@@ -272,10 +287,10 @@ codex plugin add e2e-skills@voidmatcha
 skill이 보이지 않거나 생성이 계속 준비되지 않으면 설치된 skill, 공식 agent와 MCP 설정을 확인하는 읽기 전용 진단을 실행해주세요.
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.9.0 e2e-skills doctor --host claude --project /path/to/playwright-project
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.0 e2e-skills doctor --host claude --project /path/to/playwright-project
 ```
 
-Codex에서는 `--host codex`를 사용해주세요. 사전 요구 사항, 프로젝트 설정까지 준비하는 installer, 수동 설정은 [설치 가이드](docs/installation.md)를 참고해주세요.
+Codex에서는 `--host codex`를 사용해주세요. 이 명령은 JSON 보고서를 출력한 뒤, 다음에 할 일을 번호로 정리한 짧은 요약을 보여줍니다. 종료 코드 1은 확인한 항목 중 빠졌거나 다른 것이 있다는 뜻입니다. 이 패키지와 다르다고 나온 skill(다른 릴리스이거나 직접 수정한 경우)도 그대로 로드됩니다. 사전 요구 사항, 프로젝트 설정까지 준비하는 installer, 수동 설정은 [설치 가이드](docs/installation.md)를 참고해주세요.
 
 ## 지원 환경
 
@@ -284,7 +299,7 @@ Codex에서는 `--host codex`를 사용해주세요. 사전 요구 사항, 프�
 
 프로젝트의 E2E 테스트를 작성하고 리뷰할 때 사용하세요. 리뷰와 실패 테스트 수정은 Playwright와 Cypress를, 생성은 Playwright만 지원합니다.
 
-함께 제공되는 shell script는 일반적인 macOS/Linux 환경을 지원하며, `/bin/bash`와 launcher에 지정된 시스템 실행 파일 경로를 사용합니다. Windows에서는 호환되는 WSL 배포판을 사용하고 프로젝트도 WSL 파일 시스템에 두세요. 네이티브 Windows는 지원하지 않습니다. NixOS, 그리고 Nix, pyenv, Conda, nvm으로만 설치한 tool은 모두 자동으로 찾을 수 있는 것은 아닙니다. 신뢰할 수 있는 tool이 없으면 중단합니다. `PATH`에서 다른 실행 파일을 찾아 우회하지 마세요. skill 리소스는 추측한 홈 디렉터리가 아니라, plugin 캐시와 사용자 지정 설치를 포함해 host가 실제로 제공한 skill 위치에서 찾으세요.
+함께 제공되는 shell script는 일반적인 macOS/Linux 환경을 지원하며, `/bin/bash`와 launcher에 지정된 시스템 실행 파일 경로를 사용합니다. Windows에서는 호환되는 WSL 배포판을 사용하고 프로젝트도 WSL 파일 시스템에 두세요. 네이티브 Windows는 지원하지 않습니다. NixOS, 그리고 Nix, pyenv, Conda, nvm으로만 설치한 tool은 모두 자동으로 찾을 수 있는 것은 아닙니다. scanner에는 이런 관리자로 설치한 Node.js 22+ 실행 파일의 절대 경로를 `E2E_SKILLS_NODE_BIN`에 지정해주세요. `e2e-skills doctor`가 이를 확인합니다. 신뢰할 수 있는 tool이 없으면 중단합니다. `PATH`에서 다른 실행 파일을 찾아 우회하지 마세요. skill 리소스는 추측한 홈 디렉터리가 아니라, plugin 캐시와 사용자 지정 설치를 포함해 host가 실제로 제공한 skill 위치에서 찾으세요.
 
 생성에는 승인된 loopback origin이 필요하며, 쓰기 작업에는 격리된 테스트 데이터가 필요합니다. [generator 안전 규칙](skills/playwright-test-generator/SKILL.md)과 [실행 허용 범위](SECURITY.md)를 참고해주세요.
 
@@ -298,11 +313,11 @@ Codex에서는 `--host codex`를 사용해주세요. 사전 요구 사항, 프�
 
 ## 근거와 한계
 
-발생 비율: Claude 코드 검토에서 34/200개 저장소(17.0%, 95% CI 12.4–22.8%)를 확인했고, Claude와 Codex가 같은 위치의 문제를 함께 확인한 저장소는 32/200개였습니다. 수치는 [timeout 재검토 결과](CHANGELOG.md#swallowed-wait-re-audit)를 반영했습니다. 링크한 HF 스냅샷에는 정정 전 수치가 남아 있습니다. [범위와 방법](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks/blob/770f2de79848c65b80116219ce2d03747a3ae370/raw/oss-prevalence-and-reviewer-20261106/oss-cases/summary.md) · [결과](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks/blob/770f2de79848c65b80116219ce2d03747a3ae370/raw/oss-prevalence-and-reviewer-20261106/oss-cases/CODEX-EXPANDED-REPORT.md)
+이전 발생 비율 조사(2026-11-06, 위의 20개 중 1개와는 표본과 정의가 다릅니다. 위 수치는 인기 있고 사람이 관리하는 프로젝트의 치명적인 false green만 셉니다): Claude 코드 검토에서 34/200개 저장소(17.0%, 95% CI 12.4–22.8%)에서 확인된 finding을 하나 이상 찾았고, Claude와 Codex가 같은 위치의 문제를 함께 확인한 저장소는 32/200개였습니다. 수치는 [timeout 재검토 결과](CHANGELOG.md#swallowed-wait-re-audit)를 반영했습니다. 링크한 HF 스냅샷에는 정정 전 수치가 남아 있습니다. [범위와 방법](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks/blob/770f2de79848c65b80116219ce2d03747a3ae370/raw/oss-prevalence-and-reviewer-20261106/oss-cases/summary.md) · [결과](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks/blob/770f2de79848c65b80116219ce2d03747a3ae370/raw/oss-prevalence-and-reviewer-20261106/oss-cases/CODEX-EXPANDED-REPORT.md)
 
 메모와 healer: 준비된 regression 16건에서 프로젝트 코드 수정이 136단어 memo를 썼을 때 10/16건, memo v5를 썼을 때 0/16건이었습니다. Claude와 Codex에서 각각 같은 결과가 나왔습니다. 측정 때처럼 사용하려면 프로젝트 지침 파일에 메모가 있어야 합니다. [실험 조건과 한계](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks/blob/5ba1d3e97f9dd810cf03ebc3b01dca54b12b4c6f/raw/evidence-20261106b/healer-memo-v5/tab2-results/memov5-heal-20261106.md) 개발용 데이터에서 얻은 결과이며, 개발에 쓰지 않고 따로 남겨 둔 데이터로 평가한 결과는 아닙니다. [실패 처리 메모의 별도 개발 단계 반복 실험](docs/test-authoring-memo.md#failure-handling)도 참고해주세요.
 
-리뷰 비용: Claude `claude-sonnet-5-5`, high effort 실행에서 저장소당 약 $1–2였습니다(추가 표본 범위 $0.58–1.96). [비용표](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks/blob/770f2de79848c65b80116219ce2d03747a3ae370/raw/oss-prevalence-and-reviewer-20261106/reviewer-cost-table.md)
+리뷰 비용: 2026-11-06 skill을 Claude `claude-sonnet-5-5`, high effort로 실행했을 때 저장소당 약 $1–2였습니다(추가 표본 범위 $0.58–1.96). 맨 위의 검출 수치는 Claude Opus가 후보를 하나씩 판정한 다른 설정에서 나왔으므로, 이 비용은 그 수치에 해당하지 않습니다. [비용표](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks/blob/770f2de79848c65b80116219ce2d03747a3ae370/raw/oss-prevalence-and-reviewer-20261106/reviewer-cost-table.md)
 
 이 수치는 해당 조건에서 관찰한 결과입니다. 코드 판정이 실제 실행을 입증하지는 않으며, 무작위 표본이 아니고, 리뷰 결과는 모델과 프로젝트에 따라 다릅니다. [데이터와 범위](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks/tree/770f2de79848c65b80116219ce2d03747a3ae370/raw/oss-prevalence-and-reviewer-20261106)
 
@@ -377,7 +392,7 @@ Playwright/Cypress `test smell` 24개를 정리한 목록이며, 각 항목의 I
 
 ## 실패 debugging
 
-평소 말투로("This test is failing, fix it.") 요청하면 [`e2e-debugger`](skills/e2e-debugger/SKILL.md)를 사용할 수 있습니다. 선택한 테스트를 retry 없이 세 번 다시 실행해 결과가 섞이면 FLAKY로 보고합니다. 프로젝트 regression이 의심되면 제품 코드를 바꾸지 않고 보고하며, 테스트 defect이 입증된 경우에만 assertion을 약하게 만들지 않고 고칩니다. 바뀐 spec은 scanner 검사와 세 번의 재실행을 통과해야 합니다. 규칙과 근거는 [실패 처리 메모](docs/test-authoring-memo.md#failure-handling)를 참고해주세요. assertion을 약하게 만들어 통과시킨 테스트는 `e2e-reviewer`로 확인하세요.
+평소 말투로("This test is failing, fix it.") 요청하면 [`e2e-debugger`](skills/e2e-debugger/SKILL.md)를 사용할 수 있습니다. 실행할 테스트 명령을 그대로 보여주고, 요청에 이미 실행해 달라는 말이 없으면 실행 전에 한 번 묻습니다. 그다음 선택한 테스트를 retry 없이 세 번 다시 실행해 결과가 섞이면 FLAKY로 보고합니다. 프로젝트 regression이 의심되면 제품 코드를 바꾸지 않고 보고하며, 테스트 defect이 입증된 경우에만 assertion을 약하게 만들지 않고 고칩니다. 바뀐 spec은 scanner 검사와 세 번의 재실행을 통과해야 합니다. 규칙과 근거는 [실패 처리 메모](docs/test-authoring-memo.md#failure-handling)를 참고해주세요. assertion을 약하게 만들어 통과시킨 테스트는 `e2e-reviewer`로 확인하세요.
 
 ## 실험적 런타임 검증(명시적 요청 시에만)
 
@@ -428,7 +443,7 @@ assertion mutation과 앱 fault probe는 저장소를 신뢰하고 환경 변수
 skill을 설치하지 않고 로컬이나 CI에서 scanner를 실행할 수 있습니다(Node.js 22+ 필요).
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.9.0 e2e-skills scan path/to/tests --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.0 e2e-skills scan path/to/tests --format text
 ```
 
 reviewer에도 같은 scanner가 포함되어 있습니다. scanner는 코드 형태가 규칙과 일치한다고 확인한 항목과 아직 확인이 필요한 후보를 구분해 보고합니다. 테스트를 실행하거나 테스트가 의도한 동작을 검증하는지 판단하지는 않습니다. TypeScript 파서는 함께 제공됩니다. 기본 설정에서 번들 scanner는 tool을 내려받거나 프로젝트 설정을 불러오지 않습니다.

@@ -29,7 +29,7 @@ MEMO_DOC = ROOT / "docs/test-authoring-memo.md"
 # 136-word text (SHA-256 c7e5d9a2dc69...) is kept unchanged above it, see the CHANGELOG.
 MEMO_SHA256 = "10b500f843c0daa3c0f3383b0891c16c604401c754f0427708bdd89fc9213999"
 
-SKILL_MAX_BYTES = 5120
+SKILL_MAX_BYTES = 5184  # 5,120 bytes of instructions plus 64 for frontmatter metadata such as `mode`
 THIN_MAX_BYTES = 2500
 # The current product adds one provisional unaffected-witness line, supported by
 # the retained Notepad normal/fault/recovery comparison in

@@ -101,7 +101,7 @@ function snapshot(root) {
   (function walk(directory) { for (const name of fs.readdirSync(directory).sort()) { const target = path.join(directory, name); out.push(target); if (fs.lstatSync(target).isDirectory()) walk(target); } })(root);
   return out;
 }
-test('doctor warns, without changing requirements or files, when a Claude plugin copy and a user copy differ', async () => {
+test('doctor warns, without changing any file, when a Claude plugin copy and a user copy differ', async () => {
   const f = fixture(), plugin = path.join(f.home, '.claude/plugins/cache/voidmatcha/e2e-skills/3.4.1');
   skillCopy(path.join(plugin, 'skills/e2e-reviewer'), '3.4.1');
   skillCopy(path.join(f.home, '.claude/skills/e2e-reviewer'), '3.3.0');
@@ -118,7 +118,8 @@ test('doctor warns, without changing requirements or files, when a Claude plugin
   for (const text of [path.join(f.home, '.claude/skills/e2e-reviewer'), '3.3.0', path.join(plugin, 'skills/e2e-reviewer'), '3.4.1', 'scripts/dev/reinstall-skills.sh'])
     assert.equal(warning.message.includes(text), true, text);
   assert.equal(report.warnings.length, 1);
-  assert.equal(report.requirements.some(entry => JSON.stringify(entry).includes('3.4.1')), false);
+  // The warning changes no files; the plugin's old version is a requirement of its own (update the plugin).
+  assert.deepEqual(report.requirements.filter(entry => JSON.stringify(entry).includes('3.4.1')).map(entry => [entry.component, entry.status, entry.installed_version]), [['plugin_skill', 'PLUGIN_VERSION_DIFFERS', '3.4.1']]);
 });
 test('doctor duplicate warnings: identical copies, symlinked projections and inactive plugin caches stay quiet', async () => {
   const f = fixture(), plugin = path.join(f.home, '.claude/plugins/cache/voidmatcha/e2e-skills/3.4.1');
@@ -298,4 +299,33 @@ test('doctor reports leftover copies of the removed debugger skills as warnings 
   // False-positive guard: a home without them gets no such warning.
   const clean = await doctor(repo, setup, { host: 'claude' }, { HOME: fixture().home }, () => assert.fail('server executed'));
   assert.equal(clean.warnings.some(entry => entry.kind === 'REMOVED_SKILL_COPY'), false);
+});
+test('doctor checks the scanner Node.js the way scan.sh does and names the opt-in', async () => {
+  const { scannerNode, SCANNER_NODE_PATHS } = await import('../src/setup-cli.mjs');
+  assert.deepEqual(SCANNER_NODE_PATHS, ['/opt/homebrew/bin/node', '/usr/local/bin/node', '/usr/bin/node', '/bin/node']);
+  const launcher = fs.readFileSync(path.join(repo, 'skills/e2e-reviewer/scripts/scan.sh'), 'utf8');
+  assert.ok(launcher.includes(`for scanner_candidate in ${SCANNER_NODE_PATHS.join(' ')}; do`), 'doctor and scan.sh must list the same paths');
+  const f = fixture(), bin = path.join(f.home, 'bin'), probed = [];
+  fs.mkdirSync(bin);
+  const good = path.join(bin, 'node'); fs.writeFileSync(good, '#!/bin/sh\nexit 0\n'); fs.chmodSync(good, 0o755);
+  const link = path.join(bin, 'node-link'); fs.symlinkSync(good, link);
+  const shared = path.join(bin, 'shared-node'); fs.writeFileSync(shared, '#!/bin/sh\nexit 0\n'); fs.chmodSync(shared, 0o775);
+  const probe = file => { probed.push(file); return true; };
+  assert.deepEqual(scannerNode(link, probe), { status: 'FOUND', path: good, source: 'E2E_SKILLS_NODE_BIN' });
+  for (const rejected of ['node', 'bin/node', shared, path.join(bin, 'absent')]) assert.equal(scannerNode(rejected, probe).status, 'OVERRIDE_REJECTED');
+  assert.equal(scannerNode(good, () => false).status, 'OVERRIDE_REJECTED');
+  assert.deepEqual(probed, [good], 'a rejected path is never executed');
+  // PATH is never an input; with nothing at the fixed paths the report says where it looked.
+  const none = scannerNode('', () => false);
+  assert.deepEqual(none, { status: 'MISSING', checked: SCANNER_NODE_PATHS });
+  const report = await doctor(repo, setup, { host: 'claude', scannerNode: () => none }, { HOME: f.home }, () => assert.fail('server executed'));
+  assert.equal(report.scanner_node.status, 'MISSING');
+  assert.equal(report.warnings.some(entry => entry.kind === 'SCANNER_NODE_MISSING'), true);
+  const step = report.next_steps.find(entry => entry.includes('E2E_SKILLS_NODE_BIN'));
+  for (const token of [...SCANNER_NODE_PATHS, 'never uses node from PATH', 'exits 2 (INCOMPLETE)', 'node -p process.execPath']) assert.ok(step.includes(token), token);
+  const rejected = await doctor(repo, setup, { host: 'codex', nodeOverride: 'node' }, { HOME: f.home }, () => assert.fail('server executed'));
+  assert.equal(rejected.scanner_node.status, 'OVERRIDE_REJECTED');
+  assert.ok(rejected.next_steps.some(entry => entry.startsWith('E2E_SKILLS_NODE_BIN=node is not an absolute path')));
+  const found = await doctor(repo, setup, { host: 'claude', scannerNode: () => ({ status: 'FOUND', path: '/usr/bin/node', source: 'standard path' }) }, { HOME: f.home }, () => assert.fail('server executed'));
+  assert.equal(found.warnings.some(entry => entry.kind.startsWith('SCANNER_NODE')), false);
 });

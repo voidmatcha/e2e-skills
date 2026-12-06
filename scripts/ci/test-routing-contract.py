@@ -85,6 +85,16 @@ def reviewer_paragraph_error(para: str) -> str | None:
 
 def assert_reviewer_is_inline_only() -> None:
     para = _paragraph(_read(REVIEWER), REVIEWER_ANCHOR, REVIEWER)
+    # The refutation rules, including the reconcile sentence, moved verbatim to
+    # semantic-review.md § Verifying findings; SKILL.md must point there, and
+    # the two are then read as one contract.
+    pointer = "`references/semantic-review.md` § Verifying findings"
+    if pointer in para:
+        semantic = _read(REVIEWER.parent / "references" / "semantic-review.md")
+        head = "\n## Verifying findings\n"
+        if head not in semantic:
+            raise AssertionError(f"{REVIEWER}: points to a missing § Verifying findings")
+        para += "\n" + semantic.split(head, 1)[1].split("\n## ", 1)[0]
     error = reviewer_paragraph_error(para)
     if error:
         raise AssertionError(error)
@@ -204,7 +214,60 @@ def assert_concise_reporting() -> None:
         raise AssertionError("report without confidence accepted")
 
 
+def assert_invariant_proof_boundaries() -> None:
+    references = ROOT / "skills/e2e-reviewer/references"
+
+    def validate(text: str, pattern: str) -> None:
+        para = _paragraph(text, f"**#{pattern} with unresolved source", references)
+        assert "for any receiver" not in para and "for any receiver type" not in para, \
+            f"#{pattern}: method names cannot prove runtime behavior"
+        for token in ("NEEDS-CONTEXT", "method name", "throw", "missing source"):
+            assert token in para, f"#{pattern}: missing receiver-proof guard: {token}"
+        required = ("proven Locator", "negative sentinel") if pattern == "4a" else (
+            "assertion-free path", "absence", "always executes")
+        for token in required:
+            assert token in para, f"#{pattern}: missing failure-path guard: {token}"
+
+    for pattern, filename in (("4a", "4.md"), ("5a", "5.md")):
+        for path in (references / "pattern-reference.md", references / "patterns" / filename):
+            text = _read(path)
+            validate(text, pattern)
+            # The previous rule claimed method names alone proved invariance.
+            bad = re.sub(rf"\*\*#{pattern} with unresolved source[^\n]*",
+                         f"**#{pattern} with unresolved source:** count() >= 0 is always true for any receiver.", text)
+            try:
+                validate(bad, pattern)
+            except AssertionError:
+                pass
+            else:
+                raise AssertionError(f"#{pattern}: receiver-independent overclaim accepted")
+
+
+def assert_strict_boolean_confirmation() -> None:
+    references = ROOT / "skills/e2e-reviewer/references"
+
+    def validate(text: str) -> None:
+        para = _paragraph(text, "**#4a mechanical confirmation:", references)
+        for token in ("strict boolean equality", "true || x", "x || true",
+                      "provably boolean", "candidate", "'yes' || true"):
+            assert token in para, f"#4a: missing strict-equality boundary: {token}"
+        assert "under `.toBeTruthy()`, `.toBe(true)` or `.toBeDefined()`" not in para, \
+            "#4a: truthiness is not strict boolean equality"
+
+    for path in (references / "pattern-reference.md", references / "patterns/4.md"):
+        text = _read(path)
+        validate(text)
+        try:
+            validate(text.replace("provably boolean", "merely truthy"))
+        except AssertionError:
+            pass
+        else:
+            raise AssertionError("#4a: missing boolean proof accepted")
+
+
 CHECKS = (
+    assert_invariant_proof_boundaries,
+    assert_strict_boolean_confirmation,
     assert_concise_reporting,
     assert_write_evidence_discovery,
     assert_reviewer_is_inline_only,

@@ -18,8 +18,8 @@ This page tracks self-selected upstream contributions and future candidates. Mer
 
 ## Cadence and status
 
-- **Merged:** 15 upstream PRs accepted in real projects.
-- **In review:** 6 active/open upstream PRs.
+- **Merged:** 16 upstream PRs accepted in real projects.
+- **In review:** 5 active/open upstream PRs.
 - **Closed without merge:** 5. Recorded below rather than dropped; the merge count above is meaningless without them.
 - **Generated ledger:** the counts above cover this hand-curated page. [Field review v1](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks/blob/2992d57564bb5b0d7eae0650a64f392481211d41/snapshots/git-93afd3b105b869b15589634c88676230c7d92254/benchmarks/field-review-v1/README.md) is generated from GitHub for every pull request whose body names the skill and currently records more submissions, merges, and rejections than this page lists. Neither is complete: this page omits some marked pull requests, and the ledger cannot see an unmarked one such as [calcom/cal.diy#28486](https://github.com/calcom/cal.diy/pull/28486).
 - **Upstream tooling:** the always-passing-Locator-assertion smell (`#4f`) was contributed to the official [`eslint-plugin-playwright`](https://github.com/mskelton/eslint-plugin-playwright) as the `no-unnecessary-assertions` rule ([mskelton/eslint-plugin-playwright#470](https://github.com/mskelton/eslint-plugin-playwright/pull/470), merged), and a Cypress rule with the same name followed in `eslint-plugin-cypress` 7.2.0 ([cypress-io/eslint-plugin-cypress#400](https://github.com/cypress-io/eslint-plugin-cypress/pull/400), merged) as an assertion-clarity check, not a `#4f` equivalent. Both are tracked separately from the test-fix count below.
@@ -46,6 +46,7 @@ Selected merged PRs below are sorted roughly by repository recognition, not chro
 | Rancher Desktop | ★7.2k | [rancher-sandbox/rancher-desktop#10557](https://github.com/rancher-sandbox/rancher-desktop/pull/10557) | `getByText(...).not.toBeNull()` checks replaced with web-first visible assertions for the WSL integration names | A Locator is never `null`; assert the names are actually visible to the user. |
 | MUI X | ★5.8k | [mui/mui-x#22982](https://github.com/mui/mui-x/pull/22982) | Always-true Locator null check replaced with a real date-time cell edit assertion | Locator objects are never `null`; assert user-visible state instead. |
 | Apache Zeppelin | ★6.7k | [apache/zeppelin#5180](https://github.com/apache/zeppelin/pull/5180) | `toBeGreaterThanOrEqual(0)` and `toBeAttached()` on static elements always passed; `if (isVisible) { expect() }` silently skipped | An assertion that cannot fail is not coverage, and a guarded assertion removes coverage without failing. |
+| ngx-bootstrap | ★5.5k | [valor-software/ngx-bootstrap#6854](https://github.com/valor-software/ngx-bootstrap/pull/6854) | Guarded tab-presence checks replaced with real assertions; the spec moved into the docs e2e project so CI runs it (maintainer follow-up to #6820, original commit kept) | A guarded assertion that never runs is not coverage, and a spec no runner picks up proves nothing. |
 | module-federation/core | ★2.6k | [module-federation/core#4826](https://github.com/module-federation/core/pull/4826) | Redundant blanket `uncaught:exception` suppression removed from a Cypress spec | Blanket exception handlers swallow real app errors; suppress only the specific expected error, with a comment. |
 
 ## In review
@@ -54,10 +55,9 @@ Selected merged PRs below are sorted roughly by repository recognition, not chro
 |------------|----|----|--------|---------------------|
 | hcengineering/platform | ★26.3k | [hcengineering/platform#10922](https://github.com/hcengineering/platform/pull/10922) | Open | `expect(locator).toBeDefined()` checks replaced with `toBeVisible()`. |
 | TanStack Router | ★14.7k | [TanStack/router#7616](https://github.com/TanStack/router/pull/7616) | Open | Always-passing E2E assertions and missing awaits. |
-| ngx-bootstrap | ★5.5k | [valor-software/ngx-bootstrap#6820](https://github.com/valor-software/ngx-bootstrap/pull/6820) | Open | Guarded / non-executing assertions converted into effective checks. |
 | Rocket.Chat | ★46.1k | [RocketChat/Rocket.Chat#41792](https://github.com/RocketChat/Rocket.Chat/pull/41792) | Open | Imported users and rooms were never asserted in the import e2e tests. |
 | Kong Insomnia | ★40.0k | [Kong/insomnia#10405](https://github.com/Kong/insomnia/pull/10405) | Open | Prompt template tag visibility was not asserted in the smoke test. |
-| DefGuard | ★2.7k | [DefGuard/defguard#3146](https://github.com/DefGuard/defguard/pull/3146) | Open | Async `find()` callback selected the wrong row; follow-up `toBeDefined()` was always true. |
+| DefGuard | ★2.7k | [DefGuard/defguard#4145](https://github.com/DefGuard/defguard/pull/4145) | Open (resubmitted against `stable/2.x` after #3146 targeted `stable/2.0.x`) | Async `find()` callback selected the wrong row; follow-up `toBeDefined()` was always true. |
 
 ## Closed without merge
 

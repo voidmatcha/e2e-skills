@@ -198,3 +198,178 @@ test('author payload excludes Python caches and other generated/private entries'
   for (const name of ['__pycache__/module.cpython-314.pyc', '.cache/state', 'node_modules/private/index.js', 'test-results/result.json', 'playwright-report/index.html', '.npmrc', 'private.local.md', '.DS_Store']) assert.equal(Object.hasOwn(manifest.files, 'skills/e2e-reviewer/scripts/' + name), false);
   verifyRuntime(output);
 });
+test('doctor ends with a plain summary on stderr and never sends a differing copy to the installer that refuses it', async () => {
+  const f = fixture(), stderr = [], before = console.error;
+  const run = async args => { console.error = (...args) => stderr.push(args.join(' ')); try { return await capture(() => main(args, f)); } finally { console.error = before; } };
+  const fresh = await run(['doctor', '--host', 'claude']);
+  const freshReport = JSON.parse(fresh.output);
+  assert.equal(fresh.result, 1);
+  assert.match(stderr.join('\n'), /e2e-skills doctor \(Claude Code\): 6 item\(s\) need attention \(exit 1\)/);
+  assert.match(stderr.join('\n'), /e2e-reviewer: not installed: ~\/\.agents\/skills\/e2e-reviewer, ~\/\.claude\/skills\/e2e-reviewer/);
+  assert.match(freshReport.next_steps[0], /^Run npx --yes --package=@voidmatcha\/e2e-skills-scanner@\S+ e2e-skills install --host claude to set up what is missing/);
+  const foreign = path.join(f.home, '.agents/skills/e2e-reviewer'); fs.mkdirSync(foreign, { recursive: true });
+  fs.writeFileSync(path.join(foreign, 'SKILL.md'), '---\nname: e2e-reviewer\nmetadata:\n  version: "0.0.1"\n---\nolder');
+  stderr.length = 0;
+  const differing = await run(['doctor', '--host', 'claude']);
+  const report = JSON.parse(differing.output), entry = report.skills.find(skill => skill.path === foreign);
+  assert.equal(entry.status, 'FOREIGN_OR_MODIFIED'); assert.equal(entry.installed_version, '0.0.1'); assert.match(entry.bundled_version, /^\d+\.\d+\.\d+$/);
+  assert.match(report.next_steps[0], /1 skill copy differs from the \d+\.\d+\.\d+ skills in this package .*installed: 0\.0\.1.*never overwrites them/);
+  assert.equal(report.next_steps.some(step => /^Run npx --yes --package=@voidmatcha\/e2e-skills-scanner@\S+ e2e-skills install|until it is installed with/.test(step)), false, 'no step sends the user to an install that refuses');
+  assert.match(stderr.join('\n'), /e2e-reviewer: differs from this package \(installed 0\.0\.1, bundled \d+\.\d+\.\d+; still loads\): ~\/\.agents\/skills\/e2e-reviewer; not installed: ~\/\.claude\/skills\/e2e-reviewer/);
+  assert.match(stderr.join('\n'), /Doctor reads files only/);
+  await assert.rejects(main(['install', '--host', 'claude'], f), /foreign or modified \(installed 0\.0\.1, this package bundles \d+\.\d+\.\d+\); install never overwrites it\. Keep it as it is, or move that directory away/);
+  assert.equal(fs.readFileSync(path.join(foreign, 'SKILL.md'), 'utf8').endsWith('older'), true);
+});
+const bundledVersion = name => /^\s+version:\s*"?([^"\s]+)/m.exec(fs.readFileSync(path.join(runtime, 'skills', name, 'SKILL.md'), 'utf8'))[1];
+const ALL_SKILLS = ['e2e-debugger', 'e2e-reviewer', 'playwright-test-generator'];
+// A Claude Code plugin install in the shape doctor reads; `version` null means each skill's bundled version.
+function pluginInstall(f, names, version = null, key = 'e2e-skills@market') {
+  const install = path.join(f.home, `.claude/plugins/cache/market/e2e-skills/${version ?? 'bundled'}`);
+  for (const name of names) {
+    fs.mkdirSync(path.join(install, 'skills', name), { recursive: true });
+    fs.writeFileSync(path.join(install, 'skills', name, 'SKILL.md'), `---\nname: ${name}\nmetadata:\n  version: "${version ?? bundledVersion(name)}"\n---\nbody`);
+  }
+  fs.mkdirSync(path.join(f.home, '.claude/plugins'), { recursive: true });
+  fs.writeFileSync(path.join(f.home, '.claude/plugins/installed_plugins.json'), JSON.stringify({ plugins: { [key]: [{ scope: 'user', installPath: install }], 'other@market': [{ scope: 'user', installPath: install }] } }));
+  return install;
+}
+async function doctorRun(f, args) {
+  const stderr = [], before = console.error;
+  console.error = (...a) => stderr.push(a.join(' '));
+  try { const out = await capture(() => main(args, f)); return { result: out.result, report: JSON.parse(out.output), stderr: stderr.join('\n') }; } finally { console.error = before; }
+}
+test('doctor reads a current Claude Code plugin install as installed and does not send the user to a second install', async () => {
+  const f = fixture(), install = pluginInstall(f, ALL_SKILLS);
+  const plugin = await doctorRun(f, ['doctor', '--host', 'claude']), report = plugin.report;
+  assert.equal(plugin.result, 0);
+  assert.deepEqual(report.requirements, []);
+  // The user-level paths stay MISSING in the JSON; the plugin copies are listed beside them.
+  assert.equal(report.skills.filter(entry => entry.required).every(entry => entry.status === 'MISSING'), true);
+  assert.deepEqual(report.plugin_skills.map(entry => entry.name), ALL_SKILLS);
+  assert.match(report.next_steps[0], /^The e2e-skills Claude Code plugin \(\d+\.\d+\.\d+\) already provides e2e-debugger, e2e-reviewer, playwright-test-generator, .*Do not also run e2e-skills install/);
+  assert.equal(report.next_steps.some(step => /^Run npx --yes --package=@voidmatcha\/e2e-skills-scanner@\S+ e2e-skills install|until it is installed with/.test(step)), false);
+  assert.match(plugin.stderr, /nothing missing in the files doctor can read \(exit 0\)/);
+  assert.match(plugin.stderr, /e2e-reviewer: provided by the Claude Code plugin \(\d+\.\d+\.\d+\): ~\/\.claude\/plugins\/cache\/market\/e2e-skills\/bundled\/skills\/e2e-reviewer/);
+  // Codex does not record which plugin copy is active, so nothing changes there.
+  const codex = (await doctorRun(f, ['doctor', '--host', 'codex'])).report;
+  assert.equal(codex.plugin_skills, undefined);
+  assert.equal(codex.requirements.length, 3);
+  // A plugin that lacks one skill: the missing item is that skill, and the advice is to update the plugin, not to install.
+  fs.rmSync(path.join(install, 'skills/e2e-reviewer'), { recursive: true });
+  const partial = await doctorRun(f, ['doctor', '--host', 'claude']);
+  assert.equal(partial.result, 1);
+  assert.equal(partial.report.requirements.length, 2);
+  const steps = partial.report.next_steps.join('\n');
+  assert.match(steps, /already provides e2e-debugger, playwright-test-generator,/);
+  assert.doesNotMatch(steps.split('\n')[0], /e2e-reviewer/);
+  assert.match(steps, /The plugin does not provide e2e-reviewer; it is probably an older plugin release\. Update the e2e-skills plugin/);
+  assert.doesNotMatch(steps, /What is still missing is project setup|^Run npx --yes --package=@voidmatcha\/e2e-skills-scanner@\S+ e2e-skills install|until it is installed with/m);
+});
+test('doctor treats a plugin version that differs from the bundled one like a differing copy', async () => {
+  const f = fixture(); pluginInstall(f, ALL_SKILLS, '1.2.3');
+  const old = await doctorRun(f, ['doctor', '--host', 'claude']);
+  assert.equal(old.result, 1);
+  assert.equal(old.report.requirements.filter(entry => entry.status === 'PLUGIN_VERSION_DIFFERS').length, 3);
+  assert.deepEqual(old.report.requirements[0].installed_version, '1.2.3');
+  assert.match(old.report.next_steps.join('\n'), /The plugin copy of e2e-debugger, e2e-reviewer, playwright-test-generator is 1\.2\.3, but this package bundles .*Update the e2e-skills plugin/);
+  assert.match(old.stderr, /3 item\(s\) need attention \(exit 1\)/);
+  assert.match(old.stderr, /e2e-reviewer: provided by the Claude Code plugin \(1\.2\.3, this package bundles \d+\.\d+\.\d+; update the plugin\)/);
+});
+test('doctor ignores a plugin that settings.json disables', async () => {
+  const f = fixture(); pluginInstall(f, ALL_SKILLS);
+  fs.writeFileSync(path.join(f.home, '.claude/settings.json'), JSON.stringify({ enabledPlugins: { 'e2e-skills@market': false } }));
+  const off = await doctorRun(f, ['doctor', '--host', 'claude']);
+  assert.equal(off.result, 1);
+  assert.equal(off.report.plugin_skills, undefined);
+  assert.equal(off.report.requirements.length, 6);
+  // Re-enabled by the project's local settings.
+  const project = path.join(f.home, 'proj'); fs.mkdirSync(path.join(project, '.claude'), { recursive: true });
+  fs.writeFileSync(path.join(project, '.claude/settings.local.json'), JSON.stringify({ enabledPlugins: { 'e2e-skills@market': true } }));
+  assert.equal((await doctorRun(f, ['doctor', '--host', 'claude', '--project', project])).report.plugin_skills.length, 3);
+  // Enabled by default when settings do not mention the plugin.
+  fs.writeFileSync(path.join(f.home, '.claude/settings.json'), JSON.stringify({ enabledPlugins: { 'other@market': false } }));
+  assert.equal((await doctorRun(f, ['doctor', '--host', 'claude'])).result, 0);
+});
+test('doctor tells a plugin user to remove a stale user-level copy, not to install again', async () => {
+  const f = fixture(); pluginInstall(f, ALL_SKILLS);
+  for (const base of ['.agents/skills', '.claude/skills']) {
+    const dir = path.join(f.home, base, 'e2e-reviewer'); fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'SKILL.md'), '---\nname: e2e-reviewer\nmetadata:\n  version: "3.4.0"\n---\nold');
+  }
+  const run = await doctorRun(f, ['doctor', '--host', 'claude']), steps = run.report.next_steps.join('\n');
+  assert.equal(run.result, 1);
+  assert.match(steps, /already provides e2e-debugger, playwright-test-generator,/);
+  assert.doesNotMatch(steps.split('\n')[0], /e2e-reviewer/);
+  assert.match(steps, /Claude Code loads e2e-reviewer from the plugin and also from the user-level copy at .*Remove the user-level copy yourself.*do not run e2e-skills install/);
+  assert.doesNotMatch(steps, /move its directory away first, then run/);
+  assert.doesNotMatch(run.stderr, /e2e-reviewer: .*not installed/);
+  assert.match(run.stderr, /e2e-reviewer: differs from this package \(installed 3\.4\.0, .*; also provided by the Claude Code plugin/);
+});
+test('doctor treats a current Claude-only copy (the README skills command) as complete for Claude Code', async () => {
+  const f = fixture(), stderr = [], before = console.error;
+  const run = async args => { console.error = (...args) => stderr.push(args.join(' ')); try { return await capture(() => main(args, f)); } finally { console.error = before; } };
+  for (const name of ['e2e-debugger', 'e2e-reviewer', 'playwright-test-generator']) fs.cpSync(path.join(runtime, 'skills', name), path.join(f.home, '.claude/skills', name), { recursive: true });
+  const claude = await run(['doctor', '--host', 'claude']), report = JSON.parse(claude.output);
+  assert.equal(claude.result, 0);
+  assert.deepEqual(report.requirements, []);
+  // The JSON still reports the canonical path as MISSING and says which copy covers it.
+  const canonical = report.skills.filter(entry => entry.path.includes('/.agents/skills/'));
+  assert.equal(canonical.every(entry => entry.status === 'MISSING' && entry.satisfied_by.includes('/.claude/skills/')), true);
+  assert.equal(report.next_steps.some(step => /^Run npx --yes --package=@voidmatcha\/e2e-skills-scanner@\S+ e2e-skills install|until it is installed with/.test(step)), false);
+  assert.match(stderr.join('\n'), /nothing missing in the files doctor can read \(exit 0\)/);
+  assert.match(stderr.join('\n'), /e2e-reviewer: matches this package: ~\/\.claude\/skills\/e2e-reviewer \(nothing in ~\/\.agents\/skills, which only Codex reads/);
+  // Codex reads only the canonical store, so the same copies do not satisfy it.
+  assert.equal(JSON.parse((await run(['doctor', '--host', 'codex'])).output).requirements.length, 3);
+  // A differing Claude copy still covers the canonical path; only the copy itself is reported.
+  fs.writeFileSync(path.join(f.home, '.claude/skills/e2e-reviewer/SKILL.md'), 'changed');
+  assert.deepEqual(JSON.parse((await run(['doctor', '--host', 'claude'])).output).requirements.map(entry => entry.path),
+    [path.join(f.home, '.claude/skills/e2e-reviewer')]);
+});
+test('doctor after an upgrade from 3.9.0 reports the older Claude copies as outdated, not the canonical path as missing', async () => {
+  const f = fixture(), stderr = [], before = console.error;
+  const run = async args => { console.error = (...args) => stderr.push(args.join(' ')); try { return await capture(() => main(args, f)); } finally { console.error = before; } };
+  for (const name of ['e2e-debugger', 'e2e-reviewer', 'playwright-test-generator']) {
+    const target = path.join(f.home, '.claude/skills', name);
+    fs.cpSync(path.join(runtime, 'skills', name), target, { recursive: true });
+    const skill = path.join(target, 'SKILL.md'), text = fs.readFileSync(skill, 'utf8');
+    assert.match(text, /version: "\d+\.\d+\.\d+"/);
+    fs.writeFileSync(skill, text.replace(/version: "\d+\.\d+\.\d+"/, 'version: "3.9.0"'));
+  }
+  const claude = await run(['doctor', '--host', 'claude']), report = JSON.parse(claude.output), summary = stderr.join('\n');
+  assert.equal(claude.result, 1);
+  assert.deepEqual(report.requirements.map(entry => [path.relative(f.home, entry.path), entry.status]).sort(), [
+    ['.claude/skills/e2e-debugger', 'FOREIGN_OR_MODIFIED'], ['.claude/skills/e2e-reviewer', 'FOREIGN_OR_MODIFIED'],
+    ['.claude/skills/playwright-test-generator', 'FOREIGN_OR_MODIFIED']]);
+  assert.equal(report.skills.filter(entry => entry.path.includes('/.agents/skills/')).every(entry => entry.satisfied_by?.includes('/.claude/skills/')), true);
+  assert.equal(report.next_steps.some(step => /is MISSING|until it is installed with/.test(step)), false);
+  assert.match(report.next_steps[0], /3 skill copies differ .*installed: 3\.9\.0.*To update, rerun the skills command you installed them with \(for example npx --yes skills@1\.5\.21 add voidmatcha\/e2e-skills#v\d+\.\d+\.\d+ --skill '\*' -g -a claude-code\)/);
+  assert.doesNotMatch(summary, /not installed: ~\/\.agents/);
+  assert.match(summary, /e2e-reviewer: differs from this package \(installed 3\.9\.0, bundled \d+\.\d+\.\d+; still loads\): ~\/\.claude\/skills\/e2e-reviewer \(nothing in ~\/\.agents\/skills/);
+});
+test('doctor names a missing --project plainly and orders the project dependencies before the install step', async () => {
+  const f = fixture();
+  await assert.rejects(main(['doctor', '--host', 'claude', '--project', path.join(f.home, 'nope')], f), /^Error: Project path not found: ".*nope"\. Pass an existing project directory with --project\.$/);
+  const project = path.join(f.home, 'app'); fs.mkdirSync(project);
+  const report = JSON.parse((await capture(() => main(['doctor', '--host', 'claude', '--project', project], f))).output);
+  assert.equal(report.project.status, 'DEPENDENCIES_MISSING');
+  const deps = report.next_steps.findIndex(step => step.startsWith("Install the project's Playwright dependencies"));
+  const install = report.next_steps.findIndex(step => /^Run npx --yes --package=@voidmatcha\/e2e-skills-scanner@\S+ e2e-skills install --host claude --project /.test(step));
+  assert.ok(deps === 0 && install > deps, report.next_steps.join('\n'));
+});
+test('doctor summary shortens the home directory in every line except inside a quoted command', async () => {
+  const f = fixture(), stderr = [], before = console.error;
+  const project = path.join(f.home, 'work', 'app'); fs.mkdirSync(project, { recursive: true });
+  console.error = (...args) => stderr.push(args.join(' '));
+  try { await capture(() => main(['doctor', '--host', 'claude', '--project', project], f)); } finally { console.error = before; }
+  const text = stderr.join('\n');
+  assert.match(text, /e2e-reviewer is MISSING at ~\/\.agents\/skills\/e2e-reviewer/);
+  assert.doesNotMatch(text, new RegExp(f.home.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?!/work/app")'));
+  assert.ok(text.includes(`e2e-skills install --host claude --project "${project}"`), 'the copyable command keeps the full path');
+});
+test('--version prints the package version without loading the setup payload', async () => {
+  for (const flag of ['--version', '-V']) {
+    const shown = await capture(() => main([flag], { runtimeRoot: '/missing' }));
+    assert.equal(shown.result, 0);
+    assert.equal(shown.output, JSON.parse(fs.readFileSync(path.join(repo, 'packages/scanner/package.json'), 'utf8')).version);
+  }
+});

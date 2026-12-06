@@ -278,6 +278,7 @@ def verify_original_candidates(source: Path, result: subprocess.CompletedProcess
     expected = {
         "schema": "e2e-skills-node-scan-v1", "status": "INCOMPLETE", "scope": "static-review",
         "failOn": "p0-candidate", "files": 1,
+        "sourceHashes": [{"file": file, "sha256": FROZEN_SHA256}],
         "compatibility": {"contract": "source-review-v1", "status": "development", "referenceLegacyCallVariants": 69},
         "review": {"required": True, "candidates": 2, "obligations": [], "analysisTasks": tasks},
         "execution": {"complete": False, "exitCode": 2, "incomplete": incomplete, "diagnostics": diagnostics},

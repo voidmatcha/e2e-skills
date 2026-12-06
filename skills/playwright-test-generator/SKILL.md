@@ -7,7 +7,8 @@ metadata:
   frameworks: playwright
   testing-types: e2e
   languages: typescript,javascript
-  version: "3.9.0"
+  mode: runs-browser,runs-tests,writes-tests
+  version: "3.10.0"
 ---
 
 Never use the healer or weaken required checks.

@@ -76,5 +76,6 @@ Why it matters: replacing hard waits with web-first assertions makes tests fail 
 - [`element-hq/element-web#32801`](https://github.com/element-hq/element-web/pull/32801) — fixed always-passing assertions, unawaited checks, `toBeAttached()` misuse, and dead code.
 - [`mui/mui-x#22982`](https://github.com/mui/mui-x/pull/22982) — replaced an always-true Locator null check with a user-visible edit assertion.
 - [`rancher-sandbox/rancher-desktop#10557`](https://github.com/rancher-sandbox/rancher-desktop/pull/10557) — replaced `getByText(...).not.toBeNull()` (always true) with web-first visibility assertions for each WSL integration name.
+- [`valor-software/ngx-bootstrap#6854`](https://github.com/valor-software/ngx-bootstrap/pull/6854) — replaced guarded tab-presence checks with real assertions; the maintainer moved the spec where CI runs it (follow-up to #6820).
 - [`module-federation/core#4826`](https://github.com/module-federation/core/pull/4826) — removed a blanket per-spec Cypress exception handler that hid genuine regressions.
 - [`voxel51/fiftyone#7851`](https://github.com/voxel51/fiftyone/pull/7851) — replaced an always-true Locator definition check with a web-first duplicate-name error assertion.

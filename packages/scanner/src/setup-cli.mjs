@@ -5,24 +5,16 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { SCAN_HELP } from './scan-usage.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
-const HELP = 'Usage: e2e-skills install --host codex|claude [--project PATH] [--dry-run]\n       e2e-skills doctor --host codex|claude [--project PATH] [--check-server]\n       e2e-skills guidance --host codex|claude --project PATH [--memo] [--policy] [--dry-run]\n       e2e-skills scan PATH [scanner flags]\n       e2e-skills check [check subcommands/flags]\nDoctor is read-only. --check-server executes trusted project code for MCP initialize/tools/list only. Session tools, approvals and browser readiness remain UNKNOWN.\nGuidance writes only the requested --memo/--policy text, between marker comments, into the project\'s CLAUDE.md (claude) or AGENTS.md (codex); no other command writes it.\n';
-// `e2e-skills scan --help` describes this command, not the underlying e2e-skills-scan modes.
-const SCAN_HELP = `Usage: e2e-skills scan PATH [--format json|text] [--fail-on none|any|p0|p0-candidate] [--allow-incomplete]
-       [--verbose] [--trust-module <specifier>=<path>]... [--report-file <new-file>] [--project-eslint --trust-project]
-Statically scans Playwright and Cypress tests under PATH without running tests or browsers.
---format text prints the readable report; the default is JSON.
-Exit 0: the --fail-on policy was not reached; 1: it was; 2: INCOMPLETE, some code was not analysed.
---fail-on (default p0, or E2E_SMELL_FAIL_ON): p0 gates confirmed P0 findings, p0-candidate also gates
-P0 candidates, any gates every confirmed finding, none only reports.
---allow-incomplete (CI): unresolved analysis no longer forces exit 2; that code is NOT checked and the
-report counts it. Missing inputs and source-integrity failures still exit 2.
---verbose lists every hit in the text report. --report-file writes the full text report to a new file.
---trust-module follows a workspace package import to one source file inside PATH.
---project-eslint --trust-project runs the project's installed ESLint with its configuration (executes project code).
-LLM-TRIAGE findings and P0 candidates are unconfirmed; review them with the e2e-reviewer skill.
-`;
+const HELP = 'Usage: e2e-skills install --host codex|claude [--project PATH] [--dry-run]\n       e2e-skills doctor --host codex|claude [--project PATH] [--check-server]\n       e2e-skills guidance --host codex|claude --project PATH [--memo] [--policy] [--dry-run]\n       e2e-skills scan PATH [scanner flags]\n       e2e-skills check [check subcommands/flags]\n       e2e-skills --version\nDoctor is read-only. --check-server executes trusted project code for MCP initialize/tools/list only. Session tools, approvals and browser readiness remain UNKNOWN.\nGuidance writes only the requested --memo/--policy text, between marker comments, into the project\'s CLAUDE.md (claude) or AGENTS.md (codex); no other command writes it.\n';
 const skills = ['e2e-debugger', 'e2e-reviewer', 'playwright-test-generator'];
+// Next steps print the runnable form the README uses: `e2e-skills` is not on PATH after an npx run.
+function npxCommand(args) {
+  let version = null;
+  try { version = JSON.parse(fs.readFileSync(path.join(here, '../package.json'), 'utf8')).version; } catch { /* unknown */ }
+  return `npx --yes --package=@voidmatcha/e2e-skills-scanner${version ? '@' + version : ''} e2e-skills ${args}`;
+}
 // Skills an older bundle shipped; a leftover copy is reported, never deleted.
 export const REMOVED_SKILLS = ['playwright-debugger', 'cypress-debugger'];
 const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
@@ -170,8 +162,15 @@ function pluginSkillRoots(host, env, project, parseToml, warnings) {
     if (host === 'claude') {
       const base = env.CLAUDE_CONFIG_DIR ?? path.join(env.HOME, '.claude');
       const data = JSON.parse(fs.readFileSync(path.join(base, 'plugins/installed_plugins.json'), 'utf8'));
+      // Later settings files win: user, then the project's shared and local files. Only `false` disables.
+      const enabled = {};
+      for (const file of [path.join(base, 'settings.json'), ...(project ? [path.join(project, '.claude/settings.json'), path.join(project, '.claude/settings.local.json')] : [])]) {
+        const raw = boundedRead(file, MAX_SKILL_MD);
+        let settings = null; try { settings = raw ? JSON.parse(raw.toString('utf8')) : null; } catch { /* unreadable settings: nothing to honor */ }
+        if (settings?.enabledPlugins && typeof settings.enabledPlugins === 'object') Object.assign(enabled, settings.enabledPlugins);
+      }
       for (const [key, entries] of Object.entries(data?.plugins ?? {})) {
-        if (!key.startsWith('e2e-skills@') || !Array.isArray(entries)) continue;
+        if (!key.startsWith('e2e-skills@') || !Array.isArray(entries) || enabled[key] === false) continue;
         for (const entry of entries) {
           if (typeof entry?.installPath !== 'string' || !path.isAbsolute(entry.installPath)) continue;
           if (entry.scope !== 'user' && !(project && typeof entry.projectPath === 'string' && path.resolve(entry.projectPath) === project)) continue;
@@ -300,6 +299,31 @@ export function removedSkillCopies(host, env) {
   }
   return found;
 }
+// The bundled scanner (skills/e2e-reviewer/scripts/scan.sh) never takes node from PATH. It tries these
+// paths in order, or only E2E_SKILLS_NODE_BIN when that is set; doctor applies the same rules.
+export const SCANNER_NODE_PATHS = ['/opt/homebrew/bin/node', '/usr/local/bin/node', '/usr/bin/node', '/bin/node'];
+const nodeVersionProbe = file => spawnSync(file, ['-e', 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 2)'],
+  { env: { PATH: '/usr/bin:/bin' }, stdio: 'ignore', timeout: 10000 }).status === 0;
+export function scannerNode(override = '', probe = nodeVersionProbe) {
+  if (override) {
+    try {
+      if (!path.isAbsolute(override)) throw Error('relative');
+      const resolved = fs.realpathSync(override), stat = fs.statSync(resolved);
+      if (!stat.isFile() || stat.mode & 0o022) throw Error('unsafe');
+      fs.accessSync(resolved, fs.constants.X_OK);
+      if (probe(resolved)) return { status: 'FOUND', path: resolved, source: 'E2E_SKILLS_NODE_BIN' };
+    } catch { /* rejected below */ }
+    return { status: 'OVERRIDE_REJECTED', override, checked: [override] };
+  }
+  for (const candidate of SCANNER_NODE_PATHS) {
+    try {
+      if (!fs.statSync(candidate).isFile()) continue;
+      fs.accessSync(candidate, fs.constants.X_OK);
+    } catch { continue; }
+    if (probe(candidate)) return { status: 'FOUND', path: candidate, source: 'standard path' };
+  }
+  return { status: 'MISSING', checked: [...SCANNER_NODE_PATHS] };
+}
 export async function doctor(root, setup, opts, env, check = setup.checkSetup) {
   const installed = skillStatus(root, opts.host, env);
   const base = opts.host === 'codex' ? env.CODEX_HOME ?? path.join(env.HOME, '.codex') : env.CLAUDE_CONFIG_DIR ?? path.join(env.HOME, '.claude');
@@ -317,6 +341,14 @@ export async function doctor(root, setup, opts, env, check = setup.checkSetup) {
   for (const entry of removedSkillCopies(opts.host, env)) warnings.push({ kind: 'REMOVED_SKILL_COPY', skill: entry.skill, path: entry.path,
     message: `${entry.path} is a copy of ${entry.skill}, a skill removed from e2e-skills and replaced by e2e-debugger; it is no longer updated. Remove it yourself if you do not use it (for example: npx --yes skills@1.5.21 remove ${entry.skill} -g). Doctor changed nothing.` });
   const report = { host: opts.host, skills: installed, ...hostConfiguration, readiness: 'UNKNOWN', project: { status: 'NOT_REQUESTED' }, server: 'NOT_CHECKED', session_tools: 'UNKNOWN', approval: 'UNKNOWN', browser: 'UNKNOWN', requirements: [], warnings, next_steps: [] };
+  report.scanner_node = (opts.scannerNode ?? scannerNode)(opts.nodeOverride ?? '');
+  if (report.scanner_node.status !== 'FOUND') {
+    const where = report.scanner_node.status === 'MISSING'
+      ? `Node.js 22 or newer was not found at ${SCANNER_NODE_PATHS.join(', ')}, the only places the bundled scanner looks (it never uses node from PATH)`
+      : `E2E_SKILLS_NODE_BIN=${report.scanner_node.override} is not an absolute path to a Node.js 22+ executable that group and other users cannot write, and while it is set the scanner tries nothing else`;
+    warnings.push({ kind: 'SCANNER_NODE_' + report.scanner_node.status, message: `${where}. Doctor changed nothing.` });
+    report.next_steps.push(`${where}. Without it every scan by e2e-reviewer, e2e-debugger and the generator's check exits 2 (INCOMPLETE), so no review or repair can finish. Install Node.js 22+ at one of those paths (for example with Homebrew or your system package manager), or point E2E_SKILLS_NODE_BIN at your version manager's binary in the shell your agent starts from: export E2E_SKILLS_NODE_BIN="$(node -p process.execPath)".`);
+  }
   if (opts.project) {
     const project = fs.realpathSync(opts.project);
     if (!fs.statSync(project).isDirectory()) throw Error('--project is not a directory');
@@ -334,12 +366,56 @@ export async function doctor(root, setup, opts, env, check = setup.checkSetup) {
     Object.assign(report, projectLayout(project));
     if (opts.checkServer) { report.server_check = await check(project, opts.host, env); report.server = report.server_check.server; }
   }
-  for (const entry of installed.filter(entry => entry.required || entry.status === 'FOREIGN_OR_MODIFIED')) if (entry.status !== 'CURRENT') report.requirements.push({ path: entry.path, status: entry.status });
+  // A Claude Code plugin install keeps the skills in the plugin's own directory, so the
+  // user-level skill paths are legitimately absent. Codex does not record which plugin copy is active.
+  const pluginSkills = opts.host !== 'claude' ? [] : skills.flatMap(name => {
+    for (const pluginRoot of pluginSkillRoots('claude', env, opts.project ? fs.realpathSync(opts.project) : null, null, [])) {
+      const target = path.join(pluginRoot, name);
+      try { if (fs.statSync(path.join(target, 'SKILL.md')).isFile()) return [{ name, path: target, version: skillVersion(target), bundled_version: skillVersion(path.join(root, 'skills', name)) }]; } catch { /* not in this plugin copy */ }
+    }
+    return [];
+  });
+  if (pluginSkills.length) report.plugin_skills = pluginSkills;
+  const fromPlugin = new Set(pluginSkills.map(entry => entry.name));
+  // A plugin whose skill version differs from the bundled one is treated like a differing copy.
+  const stale = pluginSkills.filter(entry => entry.version !== entry.bundled_version);
+  for (const entry of stale) report.requirements.push({ component: 'plugin_skill', name: entry.name, path: entry.path, status: 'PLUGIN_VERSION_DIFFERS', installed_version: entry.version, bundled_version: entry.bundled_version });
+  // `skills add -a claude-code` (the README command) copies only into the Claude config directory and
+  // never creates ~/.agents/skills, which Claude Code does not read. Any copy there covers that path for
+  // Claude; an older release or a local edit is reported once, on the copy itself.
+  if (opts.host === 'claude') for (const entry of installed) {
+    if (!entry.required || entry.status !== 'MISSING' || entry.path !== path.join(env.HOME, '.agents/skills', entry.name)) continue;
+    const own = installed.find(other => other.name === entry.name && other.path === path.join(base, 'skills', entry.name));
+    if (own && own.status !== 'MISSING') entry.satisfied_by = own.path;
+  }
+  for (const entry of installed.filter(entry => entry.required || entry.status === 'FOREIGN_OR_MODIFIED')) if (entry.status !== 'CURRENT' && !entry.satisfied_by && !(entry.status === 'MISSING' && fromPlugin.has(entry.name))) report.requirements.push({ path: entry.path, status: entry.status });
   if (opts.project) for (const entry of report.official_agents) if (entry.status !== 'PRESENT_UNVERIFIED') report.requirements.push({ component: 'official_agent', ...entry });
   if (!['CURRENT', 'NOT_REQUESTED'].includes(report.project.status)) report.requirements.push({ component: 'project', ...report.project });
-  if (report.requirements.length) report.next_steps.push(`Review conflicts, then run e2e-skills install --host ${opts.host}${opts.project ? ' --project ' + JSON.stringify(opts.project) : ''}.`);
-  const reviewer = installed.find(entry => entry.name === 'e2e-reviewer' && entry.required && entry.status !== 'CURRENT');
-  if (reviewer) report.next_steps.push(`e2e-reviewer is ${reviewer.status} at ${reviewer.path}: the generator reports its scanner gate as skipped and the work as not complete until it is installed with e2e-skills install --host ${opts.host}.`);
+  const installCommand = npxCommand(`install --host ${opts.host}${opts.project ? ' --project ' + JSON.stringify(opts.project) : ''}`);
+  // The installer refuses to overwrite a differing copy, so never send the user straight to it.
+  const differing = installed.filter(entry => entry.status === 'FOREIGN_OR_MODIFIED');
+  for (const entry of differing) { entry.installed_version = skillVersion(entry.path); entry.bundled_version = skillVersion(path.join(root, 'skills', entry.name)); }
+  const covered = installed.filter(entry => entry.required && entry.status === 'MISSING' && fromPlugin.has(entry.name));
+  const coveredNames = [...new Set(covered.map(entry => entry.name))];
+  const pluginMode = pluginSkills.length > 0;
+  const unknown = value => value ?? 'unknown version';
+  if (coveredNames.length) report.next_steps.push(`The e2e-skills Claude Code plugin (${[...new Set(pluginSkills.filter(entry => coveredNames.includes(entry.name)).map(entry => unknown(entry.version)))].join(', ')}) already provides ${coveredNames.join(', ')}, so the MISSING user-level copies of ${coveredNames.length === 1 ? 'that skill' : 'those skills'} are not needed. Do not also run e2e-skills install for them: Claude Code would then load each skill twice.`);
+  if (stale.length) report.next_steps.push(`The plugin copy of ${stale.map(entry => entry.name).join(', ')} is ${[...new Set(stale.map(entry => unknown(entry.version)))].join(', ')}, but this package bundles ${[...new Set(stale.map(entry => unknown(entry.bundled_version)))].join(', ')}. Update the e2e-skills plugin in Claude Code; doctor cannot update it.`);
+  const differingOwn = differing.filter(entry => !fromPlugin.has(entry.name)), differingPlugin = differing.filter(entry => fromPlugin.has(entry.name));
+  if (differingOwn.length) {
+    // A copy from another release is an update; the same version with other bytes is a local edit.
+    const older = differingOwn.some(entry => entry.installed_version && entry.bundled_version && entry.installed_version !== entry.bundled_version);
+    const update = older ? ` To update, rerun the skills command you installed them with (for example npx --yes skills@1.5.21 add voidmatcha/e2e-skills${differingOwn[0].bundled_version ? '#v' + differingOwn[0].bundled_version : ''} --skill '*' -g -a ${opts.host === 'claude' ? 'claude-code' : 'codex'}).` : '';
+    report.next_steps.push(`${differingOwn.length} skill ${differingOwn.length === 1 ? 'copy differs' : 'copies differ'} from the ${differingOwn[0].bundled_version ?? 'bundled'} skills in this package (FOREIGN_OR_MODIFIED: ${older ? 'an older or other release' : 'another release or a local edit'}; installed: ${[...new Set(differingOwn.map(entry => unknown(entry.installed_version)))].join(', ')}). The host still loads them.${update} ${installCommand} never overwrites them: to replace one with the bundled copy, move its directory away first, then run that command.`);
+  }
+  if (differingPlugin.length) report.next_steps.push(`Claude Code loads ${[...new Set(differingPlugin.map(entry => entry.name))].join(', ')} from the plugin and also from the user-level copy at ${differingPlugin.map(entry => entry.path).join(', ')} (${[...new Set(differingPlugin.map(entry => unknown(entry.installed_version)))].join(', ')}). Remove the user-level copy yourself if you keep the plugin; do not run e2e-skills install, which would copy the skills again. Doctor changed nothing.`);
+  const lacking = installed.filter(entry => entry.required && entry.status === 'MISSING' && !entry.satisfied_by && !fromPlugin.has(entry.name));
+  if (pluginMode) {
+    if (lacking.length) report.next_steps.push(`The plugin does not provide ${[...new Set(lacking.map(entry => entry.name))].join(', ')}; it is probably an older plugin release. Update the e2e-skills plugin in Claude Code. Do not run e2e-skills install for it: it copies every skill and Claude Code would then load each one twice.`);
+    if (report.requirements.some(entry => entry.component === 'project' || entry.component === 'official_agent')) report.next_steps.push(`What is still missing is project setup for test generation. ${installCommand} sets it up but also copies the skills to the user-level paths; if you run it, keep either the plugin or those copies so that each skill loads once. Add --dry-run to preview it first.`);
+  } else if (!differingOwn.length && report.requirements.length) report.next_steps.push(`Run ${installCommand} to set up what is missing; add --dry-run to preview it first.`);
+  const reviewer = installed.find(entry => entry.name === 'e2e-reviewer' && entry.required && entry.status !== 'CURRENT' && !entry.satisfied_by);
+  if (reviewer && !pluginMode && !reviewer.satisfied_by && reviewer.status !== 'FOREIGN_OR_MODIFIED' && !fromPlugin.has('e2e-reviewer')) report.next_steps.push(`e2e-reviewer is ${reviewer.status} at ${reviewer.path}: the generator reports its scanner gate as skipped and the work as not complete until it is installed with ${npxCommand(`install --host ${opts.host}`)}.`);
   if (opts.project) {
     const layout = report.playwright_config;
     if (layout.status === 'IN_SUBDIRECTORIES') report.next_steps.push('No playwright.config.* in --project; rerun doctor with --project set to the package that owns one of the listed candidates (monorepo).');
@@ -347,10 +423,49 @@ export async function doctor(root, setup, opts, env, check = setup.checkSetup) {
     if (report.lint.eslint_plugin_playwright === 'NOT_LISTED') report.next_steps.push('Optional: eslint-plugin-playwright is not listed in the owning package; its recommended configuration, scoped to E2E files, can be added in a separate setup task. Generation and the bundled scanner do not need it.');
     if (report.lint.eslint_plugin_playwright === 'LISTED') report.next_steps.push('Optional: eslint-plugin-playwright is listed; enable its recommended preset for E2E files rather than installing it again.');
   }
-  if (opts.project && report.project.status === 'DEPENDENCIES_MISSING') report.next_steps.push("Install the project's Playwright dependencies and review its playwright.config.* using the official Playwright setup guidance; doctor installs nothing.");
+  // The installer refuses a project without its Playwright dependencies, so that step comes first.
+  if (opts.project && report.project.status === 'DEPENDENCIES_MISSING') report.next_steps.unshift("Install the project's Playwright dependencies and review its playwright.config.* using the official Playwright setup guidance; doctor installs nothing. Do this before any install step below.");
   if (report.mcp_configuration.some(entry => entry.scope === 'user' && entry.status === 'CONFIGURED_UNVERIFIED')) report.next_steps.push('User-scoped playwright-test configuration was found. The project status describes the installer-managed project config only; verify the active host configuration before changing setup.');
   report.next_steps.push('Restart the selected host in the trusted project, review MCP approvals and session tools; verify browser availability separately.');
   return report;
+}
+// A short plain-language reading of the doctor report for the terminal. The JSON on stdout stays
+// the complete record; this goes to stderr so `doctor | jq` keeps working.
+export function doctorSummary(report, home = null) {
+  const short = target => home && (target === home || target.startsWith(home + path.sep)) ? '~' + target.slice(home.length) : target;
+  const words = { CURRENT: 'matches this package', MISSING: 'not installed', FOREIGN_OR_MODIFIED: 'differs from this package' };
+  const lines = [], required = report.skills.filter(entry => entry.required || entry.status === 'FOREIGN_OR_MODIFIED');
+  const blocking = report.requirements.length + (report.server_check && report.server_check.status !== 'SERVER_VERIFIED' ? 1 : 0);
+  lines.push(`e2e-skills doctor (${report.host === 'claude' ? 'Claude Code' : 'Codex'}): ${blocking ? `${blocking} item(s) need attention (exit 1)` : 'nothing missing in the files doctor can read (exit 0)'}. The JSON above is the full report.`);
+  lines.push('Skills:');
+  for (const name of [...new Set(required.map(entry => entry.name))]) {
+    const satisfied = required.find(entry => entry.name === name && entry.satisfied_by);
+    const plugin = (report.plugin_skills ?? []).find(entry => entry.name === name);
+    // A path the plugin makes unnecessary is not worth listing as "not installed".
+    const copies = required.filter(entry => entry.name === name && !entry.satisfied_by && !(plugin && entry.status === 'MISSING')), states = [...new Set(copies.map(entry => entry.status))];
+    const detail = states.map(status => {
+      const group = copies.filter(entry => entry.status === status), versions = [...new Set(group.map(entry => entry.installed_version).filter(Boolean))];
+      return `${words[status] ?? status}${status === 'FOREIGN_OR_MODIFIED' ? ` (installed ${versions.join(', ') || 'unknown version'}, bundled ${group[0].bundled_version ?? 'unknown'}; still loads)` : ''}: ${group.map(entry => short(entry.path)).join(', ')}`;
+    });
+    const provided = plugin ? `provided by the Claude Code plugin (${plugin.version ?? 'unknown version'}${plugin.version !== plugin.bundled_version ? `, this package bundles ${plugin.bundled_version ?? 'unknown version'}; update the plugin` : ''}): ${short(plugin.path)}` : null;
+    if (satisfied) lines.push(`  ${name}: ${detail.join('; ')} (nothing in ${short(path.dirname(satisfied.path))}, which only Codex reads; Claude Code does not need it)`);
+    else if (plugin) lines.push(`  ${name}: ${detail.length ? detail.join('; ') + '; also ' : ''}${provided}`);
+    else lines.push(`  ${name}: ${detail.join('; ')}`);
+  }
+  if (report.project_agents) {
+    const absent = report.official_agents.filter(entry => entry.status !== 'PRESENT_UNVERIFIED').map(entry => entry.role);
+    lines.push(`Test generation only (review and debugging do not need this): official Playwright agents ${absent.length ? `not found for ${absent.join(', ')}; run npx --no-install playwright init-agents --loop=${report.host} in the project` : 'found'}.`);
+    if (!['CURRENT', 'NOT_REQUESTED'].includes(report.project.status)) lines.push(`  Project ${report.project.status}${report.project.detail ? ': ' + report.project.detail : ''}.`);
+    if (report.server_check) lines.push(`  MCP server check: ${report.server_check.status}.`);
+  }
+  if (report.scanner_node) lines.push(`Scanner Node.js 22+: ${report.scanner_node.status === 'FOUND' ? `${report.scanner_node.path} (${report.scanner_node.source})` : report.scanner_node.status === 'MISSING' ? 'not found; see Next' : 'E2E_SKILLS_NODE_BIN rejected; see Next'}.`);
+  if (report.warnings.length) lines.push(`Warnings (do not change the exit status): ${report.warnings.length}; see "warnings" in the JSON.`);
+  lines.push('Next:');
+  report.next_steps.forEach((step, index) => lines.push(`  ${index + 1}. ${step}`));
+  lines.push('Doctor reads files only. It cannot see a running agent session, so session tools, approvals and the browser are always UNKNOWN.');
+  // Home becomes ~ in every line, except inside double quotes, where the shell would not expand it.
+  const tilde = home ? new RegExp('(?<!")' + home.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=/|$|[\\s.,;:)])', 'g') : null;
+  return lines.map(line => tilde ? line.replace(tilde, '~') : line).join('\n');
 }
 export function guidanceText(key, root = path.resolve(here, '../guidance')) {
   const { name, sha256 } = GUIDANCE[key], bytes = fs.readFileSync(path.join(root, name + '.txt'));
@@ -424,12 +539,26 @@ export function guidance(opts, root) {
     next_steps: [opts.dryRun ? 'Dry run: no files changed. Rerun without --dry-run to write the listed blocks.' : 'Review the instruction file; the text between the markers is the unchanged documented text.', 'Check your own tests as the memo and policy documents describe.'],
   };
 }
+/** One plain stderr line for people; the JSON report on stdout is unchanged. */
+export function guidanceSummary(report) {
+  const names = report.blocks.map(block => block.name).join(' and ');
+  const file = path.basename(report.target);
+  const pending = report.blocks.filter(block => block.status !== 'CURRENT').map(block => block.name).join(' and ');
+  if (!pending) return `No change: ${file} already holds the current ${names} text (${report.target}).`;
+  const action = report.file === 'CREATED' ? 'create' : 'update';
+  if (report.dry_run) return `Dry run: nothing was written. Without --dry-run this would ${action} ${file} with the ${pending} text shown above (${report.target}).`;
+  return `${action === 'create' ? 'Created' : 'Updated'} ${file} with the ${pending} text (${report.target}). Your coding agent reads this file at the start of a session; text outside the e2e-skills markers was not touched.`;
+}
 export async function main(args = process.argv.slice(2), hooks = {}) {
   const [command, ...rest] = args;
   if (!command || command === '--help' || command === '-h') { console.log(HELP); return 0; }
+  if (command === '--version' || command === '-V') { console.log(JSON.parse(fs.readFileSync(path.join(here, '../package.json'), 'utf8')).version); return 0; }
   if (command === 'scan' && rest.some(arg => arg === '--help' || arg === '-h')) { console.log(SCAN_HELP.trimEnd()); return 0; }
   if (command === 'scan' || command === 'check') {
-    const forwarded = command === 'scan' && rest[0] && !rest[0].startsWith('-') ? ['--scan', ...rest] : rest;
+    // `scan` always means the installed scan contract, so a missing PATH or a
+    // mistyped flag is reported against this command; an explicit mode is kept.
+    const modes = ['--scan', '--experimental-focused', '--experimental-static', '--bounded-static', '--check-report'];
+    const forwarded = command === 'scan' && !rest.some(arg => modes.includes(arg)) ? ['--scan', ...rest] : rest;
     const result = (hooks.spawnSync ?? spawnSync)(process.execPath, [path.join(here, command === 'scan' ? 'cli.mjs' : 'check-cli.mjs'), ...forwarded], { stdio: 'inherit' });
     if (result.error) throw result.error;
     if (result.signal) { process.kill(process.pid, result.signal); return 2; }
@@ -438,20 +567,22 @@ export async function main(args = process.argv.slice(2), hooks = {}) {
   if (!['install', 'doctor', 'guidance'].includes(command)) throw Error(`unknown command: ${command}`);
   const opts = await parse(rest, command);
   if (!opts) return 0;
-  if (command === 'guidance') { console.log(JSON.stringify(guidance(opts, hooks.guidanceRoot), null, 2)); return 0; }
+  if (opts.project && !exists(opts.project)) throw Error(`Project path not found: ${JSON.stringify(opts.project)}. Pass an existing project directory with --project.`);
+  if (command === 'guidance') { const report = guidance(opts, hooks.guidanceRoot); console.log(JSON.stringify(report, null, 2)); console.error('\n' + guidanceSummary(report)); return 0; }
   requireSetupNode(hooks.nodeVersion);
   const root = verifyRuntime(hooks.runtimeRoot);
   const setup = await import(pathToFileURL(path.join(root, 'scripts/dev/setup.mjs')).href);
   const env = setup.canonicalEnv((hooks.cleanEnv ?? setup.cleanEnv)());
   if (command === 'doctor') {
-    const report = await doctor(root, setup, opts, env, hooks.checkSetup);
+    const report = await doctor(root, setup, { ...opts, nodeOverride: process.env.E2E_SKILLS_NODE_BIN ?? '', scannerNode: hooks.scannerNode }, env, hooks.checkSetup);
     console.log(JSON.stringify(report, null, 2));
+    console.error('\n' + doctorSummary(report, env.HOME));
     return report.requirements.length || (opts.checkServer && report.server_check.status !== 'SERVER_VERIFIED') ? 1 : 0;
   }
   const foreign = skillStatus(root, opts.host, env).find(entry => entry.status === 'FOREIGN_OR_MODIFIED');
-  if (foreign) throw Error(`existing skill is foreign or modified; preserve it and resolve manually: ${foreign.path}`);
+  if (foreign) throw Error(`existing skill is foreign or modified (installed ${skillVersion(foreign.path) ?? 'unknown version'}, this package bundles ${skillVersion(path.join(root, 'skills', foreign.name)) ?? 'unknown version'}); install never overwrites it. Keep it as it is, or move that directory away and rerun install: ${foreign.path}`);
   const installArgs = ['--host', opts.host, ...(opts.project ? ['--project', opts.project] : []), ...(opts.dryRun ? ['--dry-run'] : [])];
-  return setup.main(installArgs, { ...hooks, cleanEnv: () => env, nextCommand: ['e2e-skills', 'doctor'] });
+  return setup.main(installArgs, { ...hooks, cleanEnv: () => env, nextCommand: npxCommand('doctor').split(' ') });
 }
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try { process.exitCode = await main(); } catch (error) { console.error('e2e-skills: ' + error.message); process.exitCode = 2; }

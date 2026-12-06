@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { summarize } from './report.mjs';
 import { incompleteSummary, publicCause } from './incomplete-summary.mjs';
+import { checkNote, patternLabel } from './pattern-titles.mjs';
 
 const COUNT_FIELDS = ['total', 'p0', 'p1p2', 'triage', 'p0Candidate', 'ast', 'confirmed'];
 
@@ -46,7 +47,7 @@ function checked(report) {
     tolerated: replacement && summary.allowIncomplete?.applied === true };
 }
 
-function escaped(value) {
+export function escaped(value) {
   // Escape terminal controls, including Unicode line separators and bidi controls.
   return JSON.stringify(value).replace(/[\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g,
     character => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`);
@@ -54,6 +55,9 @@ function escaped(value) {
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 const GLOSSARY = 'https://github.com/voidmatcha/e2e-skills/blob/main/docs/scanner-cli.md#glossary';
+
+// Labels the reference block so a first reader does not take UNAVAILABLE or NOT EXECUTED for an error.
+const DETAILS = 'Details (for reviews and tooling; the Status and Next lines above are the result):';
 
 /** One plain line for an INCOMPLETE scan, shared by the text report and the --allow-incomplete stderr warning. */
 export function incompleteWarning(report) {
@@ -65,8 +69,47 @@ export function incompleteWarning(report) {
     `${gaps.length === 1 ? 'was' : 'were'} not analysed \u2014 this is not a clean result.`;
 }
 
+const E2E_DIRS = new Set(['e2e', 'e2e-tests', 'tests', 'cypress', 'playwright']);
+/**
+ * Usability only: when most unresolved locations of an INCOMPLETE directory scan lie outside the
+ * E2E-named folders that hold scanned files (unit tests, .storybook, src/ code), name those folders
+ * so the user can scan them alone. It never changes the status, the exit code or a count.
+ */
+export function e2eFolderHint(report, root) {
+  if (report?.status !== 'INCOMPLETE' || typeof root !== 'string' || !path.isAbsolute(root)) return null;
+  const gaps = (report.execution?.diagnostics ?? []).filter(item => typeof item?.file === 'string');
+  if (!gaps.length) return null;
+  const relative = file => {
+    if (typeof file !== 'string' || !path.isAbsolute(file)) return null;
+    const rel = path.relative(root, file);
+    return rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? rel.split(path.sep) : null;
+  };
+  const folders = new Map();
+  for (const entry of report.sourceHashes ?? []) {
+    const parts = relative(entry?.file);
+    if (!parts) continue;
+    for (let index = 0; index < parts.length - 1; index++) {
+      if (parts[index] === 'node_modules' || parts[index].startsWith('.')) break;
+      if (E2E_DIRS.has(parts[index].toLowerCase())) {
+        const folder = parts.slice(0, index + 1).join('/');
+        folders.set(folder, (folders.get(folder) ?? 0) + 1);
+        break;
+      }
+    }
+  }
+  if (!folders.size) return null;
+  const inside = file => {
+    const parts = relative(file);
+    return Boolean(parts) && [...folders.keys()].some(folder => parts.join('/').startsWith(`${folder}/`));
+  };
+  const outside = gaps.filter(item => !inside(item.file)).length;
+  if (outside * 2 <= gaps.length) return null;
+  const named = [...folders].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 3).map(([folder]) => folder);
+  return { outside, total: gaps.length, folders: named };
+}
+
 // The actionable summary printed first; the bottom Summary line is unchanged.
-function overview(report, counts, tolerated) {
+function overview(report, counts, tolerated, priority = false, folderHint = null) {
   const gaps = report.execution.diagnostics ?? [];
   const status = report.status ?? (report.execution.complete ? 'COMPLETE' : 'INCOMPLETE');
   const lines = [`Status: ${status}; confirmed P0: ${counts.p0}, P0 candidates: ${counts.p0Candidate}, unresolved locations: ${gaps.length}.`];
@@ -78,13 +121,27 @@ function overview(report, counts, tolerated) {
   else if (warning && report.execution.allowIncomplete) lines.push('Exit status: 2; --allow-incomplete does not cover this kind of gap.');
   else if (warning) lines.push('Exit status: 2 because the scan is INCOMPLETE; in CI, --allow-incomplete makes it follow only the analysed findings.');
   const next = [];
-  if (counts.p0) next.push(`Fix ${counts.p0} confirmed P0 finding(s) ([P0][CONFIRMED] below).`);
-  if (counts.p0Candidate) next.push(`Confirm or reject ${counts.p0Candidate} P0 candidate(s) ([P0?][LLM-TRIAGE] below) with the e2e-reviewer skill or by hand.`);
+  // Several detections can share one line; say how many lines there are to look at.
+  const onLines = (confirmed, count) => {
+    const lines = new Set((report.findings ?? []).filter(finding => finding?.severity === 'P0' &&
+      (finding.disposition === 'confirmed') === confirmed).map(finding => `${finding.file}\0${finding.line}`)).size;
+    return lines && lines < count ? ` on ${lines} line(s)` : '';
+  };
+  // The --priority view prints ranked rows, not the grouped [P0][CONFIRMED] headers; point at what is printed.
+  const where = (grouped, row) => priority ? `${row} rows in the priority list below` : `${grouped} below`;
+  if (counts.p0) next.push(`Fix ${counts.p0} confirmed P0 finding(s)${onLines(true, counts.p0)} (${where('[P0][CONFIRMED]', '[P0][confirmed]')}).`);
+  if (counts.p0Candidate) next.push(`Confirm or reject ${counts.p0Candidate} P0 candidate(s)${onLines(false, counts.p0Candidate)} (${where('[P0?][LLM-TRIAGE]', '[P0][candidate]')}) with the e2e-reviewer skill or by hand.`);
   const other = counts.p1p2 + counts.triage - counts.p0Candidate;
   const hints = (report.findings ?? []).filter(finding => finding?.reviewHint).length;
   if (other) next.push(`Review ${other} P1/P2 finding(s) and candidate(s) below when convenient` +
-    (hints ? `, ${hints} of them review hint(s) ([REVIEW-HINT]), not P0 candidates.` : '.'));
+    (hints ? `, ${hints} of them review hint(s)${priority ? '' : ' ([REVIEW-HINT])'}, not P0 candidates.` : '.'));
   if (gaps.length || warning) next.push('See what was not analysed: "Unresolved analysis" below, or --format json (execution.diagnostics).');
+  if (folderHint) next.push(`Most unresolved locations (${folderHint.outside} of ${folderHint.total}) are in files outside ` +
+    `the E2E test folder${folderHint.folders.length === 1 ? '' : 's'} (for example unit tests, .storybook or src/ code). ` +
+    `To check only E2E specs, scan ${folderHint.folders.map(folder => escaped(`${folder}/`)).join(', ')} under the scanned path instead; ` +
+    'this scan stays INCOMPLETE.');
+  // A root with no source file is not a clean result for any test.
+  if (!next.length && report.files === 0) next.push('No JavaScript or TypeScript files were found under this path, so nothing was checked. Pass the directory that holds your Playwright or Cypress tests.');
   if (!next.length) next.push('Nothing to fix in the analysed code.');
   lines.push('Next:', ...next.map(item => `  - ${item}`), `Terms: ${GLOSSARY}`, '');
   return lines;
@@ -115,14 +172,15 @@ function whyIncompleteLines(report, root) {
   return lines;
 }
 
-/** Format a validated canonical report. No source snippets, titles, or reasons are copied. */
-export function formatLegacyReport(report, { root, verbose = false, unresolvedImports = [] } = {}) {
+/** Format a validated canonical report. No source snippets, test titles, or reasons are copied. */
+export function formatLegacyReport(report, { root, verbose = false, priority = false, unresolvedImports = [] } = {}) {
   const { summary, complete, tolerated } = checked(report);
   // Validate a supplied root even if there are no findings.
   if (root !== undefined && (typeof root !== 'string' || !path.isAbsolute(root))) throw new TypeError('display root must be absolute');
   const headers = [
     'Node source scan (canonical report view)',
-    ...overview(report, summary.counts, tolerated),
+    ...overview(report, summary.counts, tolerated, priority, e2eFolderHint(report, root)),
+    DETAILS,
     `Coverage: BOUNDED; discovery: ${report.execution.complete ? 'COMPLETE' : 'INCOMPLETE'}.`,
   ];
   // One count of unresolved analysis, shared by this header, the listed
@@ -202,9 +260,39 @@ export function formatLegacyReport(report, { root, verbose = false, unresolvedIm
     groups.get(key).push(finding);
     files.set(finding.file, (files.get(finding.file) || 0) + 1);
   }
+  // Groups print in the order the "Next" list names them: confirmed P0, P0
+  // candidates, then P1 and P2. Within one rank the scan order is kept; the
+  // hit lines and counts are unchanged.
+  const rank = ([first]) => (first.reviewHint ? 6 : 0) +
+    ({ P0: 0, P1: 2, P2: 4 }[first.severity] ?? 4) + (first.disposition === 'confirmed' ? 0 : 1);
+  const orderedGroups = [...groups.values()].map((findings, index) => ({ findings, index }))
+    .sort((a, b) => rank(a.findings) - rank(b.findings) || a.index - b.index).map(item => item.findings);
   const full = [...headers];
   const digest = [...headers];
-  for (const findings of groups.values()) {
+  if (priority) {
+    full.push('', 'Findings in priority order (score orders review; no findings are filtered):');
+    // As in the grouped view, detections of one sub-ID on one line print once,
+    // at their best rank; --verbose and the report file keep one row per hit.
+    const ranked = [...report.findings].sort((a, b) => a.priorityRank - b.priorityRank);
+    const lineKey = finding => `${finding.patternId}\0${finding.severity}\0${finding.disposition}\0${finding.file}\0${finding.line}`;
+    const sameLine = new Map();
+    for (const finding of ranked) {
+      if (!sameLine.has(lineKey(finding))) sameLine.set(lineKey(finding), []);
+      sameLine.get(lineKey(finding)).push(finding);
+    }
+    for (const finding of ranked) {
+      const together = verbose ? [finding] : sameLine.get(lineKey(finding));
+      if (together[0] !== finding) continue;
+      full.push(`  ${location(finding.file, root)}:${finding.line}: ${finding.patternId} [${finding.severity}][${finding.disposition}] priority ${finding.priority.toFixed(4)} (rank ${finding.priorityRank})`);
+      if (together.length > 1) full.push(`    ${together.length} detections on this line (ranks ${together.map(item => item.priorityRank).join(', ')}), counted as ${together.length} hits; review it once.`);
+      const shown = new Set();
+      for (const item of together) {
+        if (typeof item.triage?.hint !== 'string') continue;
+        const context = [`    hint: ${escaped(item.triage.hint)}`, `    probe: ${escaped(item.triage.probe)}`];
+        if (!shown.has(context.join('\n'))) { shown.add(context.join('\n')); full.push(...context); }
+      }
+    }
+  } else for (const findings of orderedGroups) {
     const first = findings[0];
     const candidate = first.disposition !== 'confirmed';
     const hint = Boolean(first.reviewHint);
@@ -212,6 +300,12 @@ export function formatLegacyReport(report, { root, verbose = false, unresolvedIm
     const header = `[${first.severity}${candidate ? '?' : ''}][${disposition}] ${first.patternId} ${hint ? 'Review hint, not a P0 candidate' : `Static ${candidate ? 'candidate' : 'finding'}`} (${findings.length} hit${findings.length === 1 ? '' : 's'})`;
     full.push('', header);
     digest.push('', header);
+    // A fixed display name from the taxonomy; nothing is copied from the source.
+    const pattern = patternLabel(first.patternId);
+    if (pattern) { full.push(`  Pattern: ${pattern}`); digest.push(`  Pattern: ${pattern}`); }
+    // A review hint already says why its shape is not the usual one.
+    const note = hint ? null : checkNote(first.patternId);
+    if (note) { full.push(`  Check: ${first.patternId} ${note}`); digest.push(`  Check: ${first.patternId} ${note}`); }
     if (hint) full.push(`  Review hint: ${escaped(first.reviewHint.reason)}`);
     // #10c (inexact Playwright name) dominates generated specs. The default
     // view lists each file once with every line; JSON and --verbose keep one
@@ -226,10 +320,28 @@ export function formatLegacyReport(report, { root, verbose = false, unresolvedIm
         full.push(`  ${location(file, root)}: ${lines.length} hit${lines.length === 1 ? '' : 's'}, line${lines.length === 1 ? '' : 's'} ${lines.join(', ')}: #10c`);
       continue;
     }
+    // Two detections of one sub-ID can anchor on the same line (#5a records the
+    // condition read and the gated assertion of one `if`). The default view
+    // prints that line once and says how many hits it counts as; JSON,
+    // --verbose and the report file keep one entry per hit.
+    const sameLine = new Map();
     for (const finding of findings) {
+      const key = `${finding.file}\0${finding.line}`;
+      if (!sameLine.has(key)) sameLine.set(key, []);
+      sameLine.get(key).push(finding);
+    }
+    for (const finding of findings) {
+      const together = verbose ? [finding] : sameLine.get(`${finding.file}\0${finding.line}`);
+      if (together[0] !== finding) continue;
       full.push(`  ${location(finding.file, root)}:${finding.line}: ${finding.patternId}`);
+      if (together.length > 1) full.push(`    ${together.length} detections on this line, counted as ${together.length} hits; review it once.`);
       // Triage context for the review step; it never changes the verdict.
-      if (typeof finding.triage?.hint === 'string') full.push(`    hint: ${escaped(finding.triage.hint)}`, `    probe: ${escaped(finding.triage.probe)}`);
+      const shown = new Set();
+      for (const item of together) {
+        if (typeof item.triage?.hint !== 'string') continue;
+        const context = [`    hint: ${escaped(item.triage.hint)}`, `    probe: ${escaped(item.triage.probe)}`];
+        if (!shown.has(context.join('\n'))) { shown.add(context.join('\n')); full.push(...context); }
+      }
     }
   }
   const whyIncomplete = whyIncompleteLines(report, root);

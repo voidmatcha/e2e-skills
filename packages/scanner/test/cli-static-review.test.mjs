@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 
 const cli = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
 function fixture(t) {
@@ -17,6 +18,24 @@ function fixture(t) {
 const run = (root, ...args) => spawnSync(process.execPath, [cli, '--scan', root, ...args],
   { encoding: 'utf8', timeout: 30_000, env: { ...process.env, E2E_SMELL_FAIL_ON: 'p0' } });
 const pom = "import {test,expect} from '@playwright/test';\ntest('x',()=>{\nconst settingsPage=new SettingsPage();\nexpect(settingsPage.submitButton).toBeTruthy();\n});\n";
+
+test('source identities include clean files and preserve exact UTF-8 bytes across edits', t => {
+  const root = fixture(t);
+  const file = path.join(root, 'case.spec.ts');
+  const first = Buffer.from("import {test,expect} from '@playwright/test';\r\ntest('café ☕',()=>{expect(1).toBe(1);});\r\n");
+  fs.writeFileSync(file, first);
+  const initial = run(root, '--fail-on', 'none');
+  assert.equal(initial.status, 0, initial.stderr + initial.stdout);
+  const report = JSON.parse(initial.stdout);
+  assert.deepEqual(report.findings, []);
+  assert.deepEqual(report.sourceHashes, [{ file, sha256: createHash('sha256').update(first).digest('hex') }]);
+  const next = Buffer.from(first.toString().replace('toBe(1)', 'toBe(2)'));
+  fs.writeFileSync(file, next);
+  const refreshed = run(root, '--fail-on', 'none');
+  assert.equal(refreshed.status, 0, refreshed.stderr + refreshed.stdout);
+  assert.equal(JSON.parse(refreshed.stdout).sourceHashes[0].sha256, createHash('sha256').update(next).digest('hex'));
+  assert.notEqual(report.sourceHashes[0].sha256, JSON.parse(refreshed.stdout).sourceHashes[0].sha256);
+});
 
 test('static-review preserves candidate gates while linking one precise POM obligation', t => {
   const root = fixture(t); fs.writeFileSync(path.join(root, 'case.spec.ts'), pom);
@@ -108,4 +127,7 @@ test('file scope pins sibling fixture imports without scanning helper tests or e
   assert.equal(report.project.configurationExecuted, false);
   assert.equal(fs.existsSync(marker), false);
   assert.equal(fs.readFileSync(helper, 'utf8'), fixtureBytes);
+  assert.deepEqual(report.sourceHashes, [{ file,
+    sha256: createHash('sha256').update(fs.readFileSync(file)).digest('hex') }],
+  'a file-scoped scan binds the selected target; imported context is not a complete graph receipt');
 });
