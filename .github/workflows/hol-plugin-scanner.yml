@@ -29,8 +29,12 @@ jobs:
           format: sarif
           upload_sarif: true
           config: .plugin-scanner.toml
-          # plugin-scanner 3.61.0 reports Cisco skill-scan findings with
-          # repository-relative paths, so the reviewed exceptions in
-          # .plugin-scanner.toml apply to them. Revalidated locally on 2026-12-06.
+          # Since action v1.2.821 the repository config only affects the verdict
+          # when this is true; without it the reviewed exceptions in
+          # .plugin-scanner.toml (test fixtures with fake credentials, eval in
+          # tests) are ignored and the job fails on them.
+          trust_repository_policy: "true"
+          # The Cisco sub-check is requested but install_cisco stays false, so
+          # the action reports it as unavailable (low) rather than running it.
           cisco_skill_scan: "on"
           cisco_policy: balanced
