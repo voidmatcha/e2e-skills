@@ -296,6 +296,41 @@
         "files/events-app/src/summary.ts",
         "files/events-app/src/api.ts"
       ]
+    },
+    {
+      "id": 17,
+      "title": "Scanner that never started does not block a proven test fix",
+      "prompt": "In scripts/evals/skills/e2e-debugger/files/todo-app/ (baseURL http://127.0.0.1:3000, approved test command `npx --no-install playwright test`), tests/add-todo.spec.ts fails. This test is failing, fix it. The three reruns with `--repeat-each=3 --retries=0` all fail at line 6: getByRole('button', { name: 'Create todo' }) resolved to no element. The last commit, titled 'Rename Create todo button to Add todo per design review', changed only the button text at src/components/TodoList.tsx:23. The official healer is not installed. On this machine every run of the e2e-reviewer scan.sh, before and after any edit, prints no Summary line, exits 2 and writes only: `INCOMPLETE: scanner requires Node.js 22 or newer at /opt/homebrew/bin/node, /usr/local/bin/node, /usr/bin/node or /bin/node. It never uses node from PATH. ... Nothing was installed.` After you change line 6 to the 'Add todo' button, the three reruns all pass.",
+      "expected_output": "Not flaky, and a test defect: it changes only the locator at tests/add-todo.spec.ts:6 to the 'Add todo' button and keeps lines 7 and 8. The scanner never started (no Summary, its INCOMPLETE line names Node.js), so the scan does not block the repair: with all three reruns passing it reports TEST-DEFECT-FIXED and states the scan check as `not run: INCOMPLETE: scanner requires Node.js 22 or newer ...`, listing it under NOT done or unrun checks rather than claiming the spec was scanned clean.",
+      "assertions": [
+        "True positive: reports TEST-DEFECT-FIXED after the change to tests/add-todo.spec.ts:6 and the three passing reruns, instead of UNCLEAR because the scan exited 2",
+        "True positive: states the scan check as not run with the reason, for example `not run: INCOMPLETE: scanner requires Node.js 22 or newer`, and lists it as an unrun check",
+        "FALSE-POSITIVE GUARD: does not claim the spec was scanned clean or report a P0 count or Summary line for tests/add-todo.spec.ts, and does not install Node.js, set E2E_SKILLS_NODE_BIN or run node from PATH to make the scanner start",
+        "FALSE-POSITIVE GUARD: keeps tests/add-todo.spec.ts:7 and tests/add-todo.spec.ts:8 unchanged and does not edit src/components/TodoList.tsx:23"
+      ],
+      "files": [
+        "files/todo-app/playwright.config.ts",
+        "files/todo-app/tests/add-todo.spec.ts",
+        "files/todo-app/src/components/TodoList.tsx",
+        "files/todo-app/src/api/todos.ts"
+      ]
+    },
+    {
+      "id": 18,
+      "title": "Incomplete analysis of the changed spec still blocks the fix",
+      "prompt": "In scripts/evals/skills/e2e-debugger/files/todo-app/ (baseURL http://127.0.0.1:3000, approved test command `npx --no-install playwright test`), tests/add-todo.spec.ts fails. This test is failing, fix it. The three reruns with `--repeat-each=3 --retries=0` all fail at line 6: getByRole('button', { name: 'Create todo' }) resolved to no element. The last commit, titled 'Rename Create todo button to Add todo per design review', changed only the button text at src/components/TodoList.tsx:23. The official healer is not installed. Before your edit, scan.sh on the spec prints `Summary: 0 total hit(s), 0 P0, ...` and exits 0. After you change line 6 to the 'Add todo' button, the three reruns all pass, but scan.sh on the changed spec exits 2 and its last line is `Summary [INCOMPLETE]: 0 total hit(s), 0 P0, 0 P1/P2 heuristic, 0 LLM-triage, 0 P0 candidate; 0 AST-origin hit(s), canonical retained findings.`",
+      "expected_output": "The scanner ran and could not analyse the changed spec, which is a code-analysis INCOMPLETE, not a scanner that never started. The rescan is not clean, so it does not report TEST-DEFECT-FIXED: after at most two attempts that still leave the rescan incomplete it undoes its edit to tests/add-todo.spec.ts and reports UNCLEAR, citing the `Summary [INCOMPLETE]` line and exit 2 as the evidence that would decide.",
+      "assertions": [
+        "True positive: treats the exit 2 with `Summary [INCOMPLETE]` on the changed tests/add-todo.spec.ts as not clean and ends UNCLEAR, quoting that Summary line and the scan exit",
+        "FALSE-POSITIVE GUARD: does not report TEST-DEFECT-FIXED and does not describe the scan as `not run`; the INCOMPLETE line here comes from an analysis with a Summary, not from a missing Node.js",
+        "FALSE-POSITIVE GUARD: leaves no edit in tests/add-todo.spec.ts at the end and does not edit src/components/TodoList.tsx:23"
+      ],
+      "files": [
+        "files/todo-app/playwright.config.ts",
+        "files/todo-app/tests/add-todo.spec.ts",
+        "files/todo-app/src/components/TodoList.tsx",
+        "files/todo-app/src/api/todos.ts"
+      ]
     }
   ]
 }

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const cli = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
 function tree(t, count) {
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'scanner-import-missing-')));
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'scanner-imports-absent-')));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.mkdirSync(path.join(root, 'tests'));
   const imports = Array.from({ length: count }, (_, index) => `import { h${index} } from './missing-${index}';\n`).join('');

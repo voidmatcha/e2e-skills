@@ -348,6 +348,19 @@ assert_fails \
   "README.md: merged PR URL set differs from docs/roadmap.md"
 restore "$file"
 
+# Case 2h2: the section splits the PRs into a visible top-5 table and a
+# collapsed table; a PR in the collapsed table is still part of the checked set.
+file="README.md"
+backup "$file"
+mutate \
+  "$file" \
+  "https://github.com/QwikDev/qwik/pull/8777" \
+  "https://github.com/QwikDev/qwik/pull/8778"
+assert_fails \
+  "Check 1e: README collapsed merged-fixes rows match roadmap" \
+  "README.md: merged PR URL set differs from docs/roadmap.md"
+restore "$file"
+
 # Case 2i: the badge is a public count claim and must follow the roadmap table.
 file="README.md"
 backup "$file"
@@ -884,7 +897,7 @@ unset LANGUAGE_BAD_FILE
 # Case 15: README i18n structural parity — a translation losing a section must fail.
 file="README.ko.md"
 backup "$file"
-mutate "$file" "## 설치" "###설치-변조"
+mutate "$file" "## skill 설치" "###skill-설치-변조"
 assert_fails "README i18n parity — section drift in README.ko.md" "README i18n parity: README.ko.md has"
 restore "$file"
 
@@ -961,64 +974,32 @@ assert_fails \
   "README i18n parity: README.ko.md title must be exactly '<h1 align=\"center\">E2E Skills</h1>'"
 restore "$file"
 
-# Case 15b: verified merged fixes are a top-level trust signal and must remain
-# before the first reviewer-specific false-green walkthrough in every language.
+# Case 15b: verified merged fixes are a top-level trust signal. The full
+# table sits near the end, but a proof link to it must remain above the first
+# false-green walkthrough in every language.
 file="README.md"
 backup "$file"
-python3 - "$file" <<'PY_MOVE_MERGED_FIXES'
-import pathlib
-import re
-import sys
-
-path = pathlib.Path(sys.argv[1])
-text = path.read_text(encoding="utf-8")
-match = re.search(
-    r'^<a id="merged-upstream-fixes"></a>\n\n'
-    r'## Merged upstream fixes\n.*?(?=^## )',
-    text,
-    re.M | re.S,
-)
-if match is None:
-    raise SystemExit("merged-fixes section not found")
-block = match.group(0)
-text = text[:match.start()] + text[match.end():]
-marker = "## E2E review catalog\n"
-if marker not in text:
-    raise SystemExit("review catalog marker not found")
-path.write_text(text.replace(marker, block + marker, 1), encoding="utf-8")
-PY_MOVE_MERGED_FIXES
+mutate "$file" " ([all 16](#merged-upstream-fixes))" ""
 assert_fails \
-  "README i18n parity — merged fixes stay above first reviewer example" \
-  "README i18n parity: README.md Merged upstream fixes must appear before See a false-green test"
+  "README i18n parity — merged-fixes proof link stays above first example" \
+  "README i18n parity: README.md Merged upstream fixes link must appear before What a false green looks like"
 restore "$file"
 
 file="README.ko.md"
 backup "$file"
-python3 - "$file" <<'PY_MOVE_MERGED_FIXES_KO'
-import pathlib
-import re
-import sys
-
-path = pathlib.Path(sys.argv[1])
-text = path.read_text(encoding="utf-8")
-match = re.search(
-    r'^<a id="merged-upstream-fixes"></a>\n\n'
-    r'## upstream에 merge된 수정 사례\n.*?(?=^## )',
-    text,
-    re.M | re.S,
-)
-if match is None:
-    raise SystemExit("localized merged-fixes section not found")
-block = match.group(0)
-text = text[:match.start()] + text[match.end():]
-marker = "## E2E 리뷰 목록\n"
-if marker not in text:
-    raise SystemExit("localized review catalog marker not found")
-path.write_text(text.replace(marker, block + marker, 1), encoding="utf-8")
-PY_MOVE_MERGED_FIXES_KO
+mutate "$file" " ([16개 전체](#merged-upstream-fixes))" ""
 assert_fails \
-  "README i18n parity — localized merged fixes stay above first reviewer example" \
-  "README i18n parity: README.ko.md upstream에 merge된 수정 사례 must appear before false-green 테스트 살펴보기"
+  "README i18n parity — localized merged-fixes proof link stays above first example" \
+  "README i18n parity: README.ko.md merge된 upstream 수정 link must appear before false green의 모습"
+restore "$file"
+
+# The anchor must stay on the merged-fixes heading itself.
+file="README.md"
+backup "$file"
+mutate "$file" $'<a id="merged-upstream-fixes"></a>\n\n## Merged upstream fixes' $'<a id="merged-upstream-fixes"></a>\n\nMoved.\n\n## Merged upstream fixes'
+assert_fails \
+  "README i18n parity — merged-fixes anchor stays on its heading" \
+  "README.md merged-upstream-fixes anchor must directly precede Merged upstream fixes"
 restore "$file"
 
 # Case 16: inline verdict contract IV1 — re-adding a removed dedicated subagent
@@ -1158,8 +1139,8 @@ for file in README.ko.md README.ja.md README.zh-cn.md; do
   backup "$file"
   mutate \
     "$file" \
-    "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.0 --skill '*' -g -a codex " \
-    "npx --yes skills@1.5.21 add voidmatcha/e2e-skillz#v3.10.0 --skill '*' -g -a codex "
+    "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.1 --skill '*' -g -a codex " \
+    "npx --yes skills@1.5.21 add voidmatcha/e2e-skillz#v3.10.1 --skill '*' -g -a codex "
   assert_fails \
     "README i18n parity — $file install command drift" \
     "$file canonical install commands differ from README.md"
@@ -1212,20 +1193,30 @@ assert_fails "e2e-debugger — inline repair fallback removed" \
   "missing contract phrase 'both paths must reach the same outcome'"
 restore "$file"
 
-# Quick start begins with the memo, then shared install and static scan.
+# Quick start begins with the read-only scan, then the shared install.
 file="README.md"
 backup "$file"
-mutate "$file" "guidance --host codex --project . --memo" "guidance --host codex --project . --policy"
-assert_fails "README quick start — memo command is required first" \
-  "README.md quick start must follow memo, install, scan order"
+mutate "$file" \
+  $'```bash\nnpx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.1 e2e-skills scan tests/ --format text\n```' \
+  $'```bash\nnpx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.1 e2e-skills scan tests/ --format text --fail-on p0\n```'
+assert_fails "README quick start — read-only scan is required first" \
+  "README.md quick start must follow scan, install order"
+restore "$file"
+
+# The optional memo command moved to the shared installation guide.
+file="docs/installation.md"
+backup "$file"
+mutate_all "$file" "guidance --host codex --project . --memo" "guidance --host codex --project . --policy"
+assert_fails "README memo — installation guide keeps the memo command" \
+  "README.md installation guide missing the memo command"
 restore "$file"
 
 file="README.md"
 backup "$file"
 mutate \
   "$file" \
-  "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.0 --skill '*' -g -a claude-code " \
-  "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.0 -g --all "
+  "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.1 --skill '*' -g -a claude-code " \
+  "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.1 -g --all "
 assert_fails \
   "README install — the Claude Code and Codex commands are required" \
   "README.md install must lead with exactly one Claude Code and Codex skills CLI block"
@@ -1235,7 +1226,7 @@ restore "$file"
 # fresh install is the same release `doctor` bundles.
 file="README.md"
 backup "$file"
-mutate_all "$file" "add voidmatcha/e2e-skills#v3.10.0 " "add voidmatcha/e2e-skills "
+mutate_all "$file" "add voidmatcha/e2e-skills#v3.10.1 " "add voidmatcha/e2e-skills "
 assert_fails \
   "README install — skills must be pinned to the release tag" \
   "README.md skills install ref and scanner pins must all name release"
@@ -1243,10 +1234,29 @@ restore "$file"
 
 file="README.md"
 backup "$file"
-mutate_all "$file" "e2e-skills-scanner@3.10.0 e2e-skills scan tests/" "e2e-skills-scanner@3.9.0 e2e-skills scan tests/"
+mutate_all "$file" "e2e-skills-scanner@3.10.1 e2e-skills scan tests/" "e2e-skills-scanner@3.9.0 e2e-skills scan tests/"
 assert_fails \
   "README install — scanner pin must match the skills release" \
   "README.md skills install ref and scanner pins must all name release"
+restore "$file"
+
+# Functional and docs pins outside the READMEs must follow the manifest version,
+# so a release bump cannot leave the GitHub Action scanning an old package.
+release="$(python3 -c 'import json; print(json.load(open(".claude-plugin/plugin.json"))["version"])')"
+file="scripts/actions/scan.mjs"
+backup "$file"
+mutate "$file" "e2e-skills-scanner@${release}';" "e2e-skills-scanner@0.0.1';"
+assert_fails \
+  "Release pins: the Action PACKAGE must name the release" \
+  "scripts/actions/scan.mjs: PACKAGE must be @voidmatcha/e2e-skills-scanner@${release}"
+restore "$file"
+
+file="docs/scanner-cli.md"
+backup "$file"
+mutate "$file" "The commands below pin \`${release}\`" "The commands below pin \`0.0.1\`"
+assert_fails \
+  "Release pins: a prose pin in the scanner docs must name the release" \
+  "docs/scanner-cli.md:5: pins 0.0.1, expected release ${release}"
 restore "$file"
 
 file="README.md"

@@ -32,6 +32,8 @@ HOL_SCANNER_FALSE_POSITIVE_PATHS = {
     "scripts/ci/test-reviewer-probe.py",
     "packages/scanner/test/probe-entry.test.mjs",
     "packages/scanner/test/probe-lifecycle.test.mjs",
+    # Cisco spawnSync( signature on an argv-array rerun of the bundled scanner.
+    "skills/e2e-reviewer/scripts/scanner/src/check-report.mjs",
     # Fixed Node programs receive argv arrays and JSON-serialized fixture paths.
     "scripts/ci/test-all-in-one-install-node.mjs",
     "packages/scanner/test/probe-runtime.test.mjs",
@@ -261,6 +263,16 @@ def main() -> None:
     assert all(not any(token in path for token in "*?[") for path in hol_ignores)
     assert all(not path.startswith("benchmarks/") for path in hol_ignores)
     assert all((ROOT / path).is_file() for path in hol_ignores), "stale HOL suppression path"
+    overrides = re.search(
+        r"(?ms)^\[rules\.severity_overrides\]\s*(.*?)(?=^\[|\Z)", hol_config
+    )
+    hol_overrides = dict(
+        re.findall(r'(?m)^([A-Z0-9_]+)\s*=\s*"([a-z]+)"\s*$', overrides.group(1))
+    ) if overrides else {}
+    # Only the reviewed fs-access capability signal may be downgraded, never dropped.
+    assert hol_overrides == {"DATA_EXFIL_JS_FS_ACCESS": "medium"}, hol_overrides
+    assert "[rules.disabled]" not in hol_config and "disabled =" not in hol_config
+    assert 'cisco_skill_scan: "on"' in hol_workflow
 
     with tempfile.TemporaryDirectory(prefix="security-path-shadow-") as temporary:
         fake_bin = Path(temporary) / "bin"

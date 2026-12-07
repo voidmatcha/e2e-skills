@@ -1,6 +1,6 @@
 ---
 name: e2e-reviewer
-description: 'Use when reviewing Playwright or Cypress E2E specs, Page Objects, PRs or diffs: audit test quality; find weak, flaky or silently-passing tests, missing awaits, vacuous assertions, or tests made green by editing assertions; finding-linked coverage suggestions; optional assertion-mutation or app-fault probes. Not for debugging a currently failing test (use e2e-debugger).'
+description: 'Review Playwright or Cypress E2E specs, Page Objects, PRs or diffs for tests that pass while the feature is broken. Use to audit test quality; find weak, flaky or silently-passing tests, missing awaits, vacuous assertions, or tests made green by editing assertions; finding-linked coverage suggestions; optional assertion-mutation or app-fault probes. Not for debugging a currently failing test (use e2e-debugger).'
 license: Apache-2.0
 metadata:
   author: voidmatcha
@@ -8,14 +8,16 @@ metadata:
   testing-types: e2e
   languages: typescript,javascript
   mode: read-only-by-default,edits-on-request
-  version: "3.10.0"
+  version: "3.10.1"
 ---
 
 # E2E Test Scenario Quality Review
 
+Finds Playwright and Cypress tests that can pass while the feature they guard is broken, such as missing awaits, assertions that never fail and swallowed errors, ranked P0/P1/P2 with file and line evidence. For anyone reviewing an E2E suite or a PR that changes one; read-only unless you ask for fixes. On two held-out sets of real bugs, its scanner with the recommended ESLint setup and model verification caught 145 of 179 false greens that maintainers later fixed, and flagged 57 of 314 correct lines. Try: "review the e2e tests in tests/". For large suites, review one directory at a time to keep cost down: every in-scope spec is read whole.
+
 **Fetching references with tools:** Reuse complete unchanged references already read and apply them across scan roots and Phase 2 candidates. Re-read required text only when the loaded skill copy changes or the text is missing, truncated, or lost after compaction. For complete semantic review, read all of `semantic-review.md` and every required matching pattern contract; perform every mandatory sweep. Keep each step's combined tool output under about 30 KB: batch small reads (references, specs, POMs, and configs) into one tool call up to that size, and read a larger file alone. Bound searches and listings of the repository under review the same way: narrow the path or glob, or cap the output. Fetch `references/semantic-review.md` (about 30 KB) in a tool call of its own, never batched with `reporting.md`, `verification-rules.md`, or any other file, and fetch pattern contracts from the per-pattern files that § Pattern Reference names. If a tool result carries a truncation or omission notice, re-read the omitted range before relying on it.
 
-**Reading the repository under review:** locate first, then read only what you need:
+**Reading the repository under review:** locate first, then read only what you need (spec files are the exception: § Spec pass):
 
 ```bash
 rg -l '<pattern>' <dir>                 # which files
@@ -54,6 +56,8 @@ Before resolving any candidate, read `references/semantic-review.md` (in a tool 
 **Zero-P0 floor (MANDATORY):** 0 P0 from Phase 1 does NOT end the review. #1, #2, #3 try/catch shapes, #12 and the #20–#23 write-path procedures run on EVERY review regardless of scanner hits — unsupported shapes and unresolved context can hide a suite's entire P0 surface.
 
 **Bounded opening-token sweep is MANDATORY.** Run exactly every row in `references/semantic-review.md` § Bounded opening-token sweep on every review, no more and no less. Repository size never licenses skipping or sampling a sweep row, a scanner candidate group, or the #1, #2, #12, #13 and #20–#23 procedures. List each row in `Static evidence` as `<id>: <hits>` or `N/A (<framework>)`, and each LLM-only procedure as `<id>: N/N files` or `<id>: N/A (<reason>)`. Sampling is never an accepted result: if a procedure still stopped short, write `<id>: sampled k/N files` and report the review as incomplete for it, never as clean. An unrun row is unfinished work, not a `Limitations/exclusions` entry.
+
+**Spec pass (MANDATORY, before the report):** #1, #2, #13 and #20–#23 have no grep signal, so they run on each in-scope spec's own text, not on scanner candidates. List the in-scope spec files once and fix N. Take them directory by directory in list order, printing whole specs with line numbers, several per tool call up to about 30 KB (`for f in <files>; do echo "== $f"; nl -ba "$f" | grep -vE '^ *[0-9]+\s*(//.*)?$'; done`), and a larger spec alone in ranges of at most 250 lines. After each call, apply #1 and #2 to every test just printed and write one line: `Spec pass: k/N specs read`. Continue until k = N. Append each batch's findings and verdicts to one scratch notes file outside the repository, so a context compaction loses nothing; after any compaction re-read `references/reporting.md` before writing the report. A spec read only around scanner hits is not read. Cost, turn count and context size are not reasons to stop while tool calls succeed; if the session truly cannot continue, report `sampled k/N` and name the unread directories.
 
 **#13 ownership review** runs on every review; see `references/semantic-review.md` § #13 ownership discovery. The exact-selector candidate collector is an optional source lookup, not part of the default scan; zero leads do not clear #13.
 

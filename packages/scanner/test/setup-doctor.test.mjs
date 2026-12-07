@@ -329,3 +329,50 @@ test('doctor checks the scanner Node.js the way scan.sh does and names the opt-i
   const found = await doctor(repo, setup, { host: 'claude', scannerNode: () => ({ status: 'FOUND', path: '/usr/bin/node', source: 'standard path' }) }, { HOME: f.home }, () => assert.fail('server executed'));
   assert.equal(found.warnings.some(entry => entry.kind.startsWith('SCANNER_NODE')), false);
 });
+test('doctor recommends a version-manager Node.js 22+ for E2E_SKILLS_NODE_BIN without setting it', async () => {
+  const { managerNode } = await import('../src/setup-cli.mjs');
+  const f = fixture(), home = f.home, executed = path.join(home, 'EXECUTED');
+  const put = (relative, mode, text = `#!/bin/sh\necho v${relative.match(/(\d+\.\d+\.\d+)/)[1]}\n`) => {
+    const file = path.join(home, relative); fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text); fs.chmodSync(file, mode); return file;
+  };
+  const nvm = put('.nvm/versions/node/v24.1.0/bin/node', 0o755);
+  put('.nvm/versions/node/v20.9.0/bin/node', 0o755, `#!/bin/sh\ntouch "${executed}"\n`);
+  // Newer but group-writable (directly or behind a symlink): never executed, never recommended.
+  put('.local/share/fnm/node-versions/v26.0.0/installation/bin/node', 0o775, `#!/bin/sh\ntouch "${executed}"\necho v26.0.0\n`);
+  const shared = put('shared/node-25.0.0', 0o757, `#!/bin/sh\ntouch "${executed}"\necho v25.0.0\n`);
+  fs.mkdirSync(path.join(home, '.volta/tools/image/node/25.0.0/bin'), { recursive: true });
+  fs.symlinkSync(shared, path.join(home, '.volta/tools/image/node/25.0.0/bin/node'));
+  put('.asdf/installs/nodejs/lts/bin/node', 0o755, `#!/bin/sh\ntouch "${executed}"\n`);
+  const probed = [];
+  const version = file => { probed.push(file); return spawnSync(file, ['--version'], { encoding: 'utf8' }).stdout.trim(); };
+  assert.deepEqual(managerNode(home, version), { manager: 'nvm', path: nvm, version: 'v24.1.0', line: `export E2E_SKILLS_NODE_BIN="${nvm}"` });
+  assert.deepEqual(probed, [nvm], 'only the recommended candidate is run, with --version');
+  assert.equal(fs.existsSync(executed), false, 'a group-writable or older candidate was executed');
+  // The default probe runs the candidate with --version only.
+  assert.equal(managerNode(home).path, nvm);
+  // A binary whose --version disagrees with its directory is not recommended; neither is a relative HOME.
+  assert.equal(managerNode(home, () => 'v20.9.0'), null);
+  assert.equal(managerNode('relative/home', version), null);
+  // Other managers' layouts are found too.
+  const other = fixture().home, mise = path.join(other, '.local/share/mise/installs/node/22.20.0/bin/node');
+  fs.mkdirSync(path.dirname(mise), { recursive: true }); fs.writeFileSync(mise, '#!/bin/sh\necho v22.20.0\n'); fs.chmodSync(mise, 0o700);
+  assert.equal(managerNode(other).manager, 'mise');
+  // Doctor prints the exact line as a next step, keeps the full path in the summary, and changes nothing.
+  const none = { status: 'MISSING', checked: ['/opt/homebrew/bin/node'] };
+  const report = await doctor(repo, setup, { host: 'claude', scannerNode: () => ({ ...none }) }, { HOME: home }, () => assert.fail('server executed'));
+  assert.equal(report.scanner_node.suggestion.path, nvm);
+  assert.ok(report.next_steps.some(step => step.endsWith(`export E2E_SKILLS_NODE_BIN="${nvm}"`) && step.includes('doctor did not set it')));
+  const { doctorSummary } = await import('../src/setup-cli.mjs');
+  assert.ok(doctorSummary(report, home).includes(`export E2E_SKILLS_NODE_BIN="${nvm}"`), 'summary must keep the absolute path');
+  const rejected = await doctor(repo, setup, { host: 'codex', nodeOverride: 'node' }, { HOME: home }, () => assert.fail('server executed'));
+  assert.equal(rejected.scanner_node.suggestion.path, nvm);
+  // False-positive guards: nothing is suggested when scan.sh already finds Node.js, or when HOME has only unsafe copies.
+  const found = await doctor(repo, setup, { host: 'claude', scannerNode: () => ({ status: 'FOUND', path: '/usr/bin/node', source: 'standard path' }), managerNode: () => assert.fail('searched although Node.js was found') }, { HOME: home }, () => assert.fail('server executed'));
+  assert.equal(found.next_steps.some(step => step.includes('E2E_SKILLS_NODE_BIN')), false);
+  fs.chmodSync(nvm, 0o775);
+  const unsafe = await doctor(repo, setup, { host: 'claude', scannerNode: () => ({ ...none }) }, { HOME: home }, () => assert.fail('server executed'));
+  assert.equal(unsafe.scanner_node.suggestion, undefined);
+  assert.equal(unsafe.next_steps.some(step => step.startsWith('Found Node.js')), false);
+  assert.equal(fs.existsSync(executed), false);
+});

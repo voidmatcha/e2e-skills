@@ -42,7 +42,7 @@ Optional read-only lookup for literal selector overlap:
 python3 <skill-base>/scripts/pom-ownership-candidates.py --spec <spec-file> --context-root <pom-or-support-dir>
 ```
 
-It does not run target code or run with Phase 1; zero or incomplete output never clears #13, and a lead is not a verdict.
+It does not run target code or run with Phase 1; zero or incomplete output never clears #13, and a lead is not a verdict. Without `python3` (exit 127), skip the helper, do the manual discovery above, and note the skip under `Limitations/exclusions`.
 
 **LLM-only write-path checks (#20–#23) — run on EVERY review; no grep signal exists.**
 

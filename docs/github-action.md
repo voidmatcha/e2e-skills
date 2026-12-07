@@ -1,10 +1,14 @@
 # GitHub Action
 
-Run the static Playwright/Cypress scanner on a pull request without a model, a browser, project dependencies or test execution. Confirmed P0 findings fail the default policy. Candidates appear in the job summary for review. Set `fail-on: p0-candidate` to make P0 candidates fail the job too.
+Run the static Playwright/Cypress scanner on a pull request without a model, a browser, project dependencies or test execution. Start report-only (`fail-on: none`); see Usage. Confirmed P0 findings fail the default policy when `fail-on` is omitted. Candidates appear in the job summary for review. Set `fail-on: p0-candidate` to make P0 candidates fail the job too.
 
 ## Usage
 
-The `v3` example below follows the current major release. For reproducible production use, prefer the full commit SHA of a released Action. To try a reviewed local copy of the Action, replace its `uses` with `uses: ./` in that checkout.
+The `v3` examples below follow the current major release. For reproducible production use, prefer the full commit SHA of a released Action. To try a reviewed local copy of the Action, replace its `uses` with `uses: ./` in that checkout.
+
+### Step 1: report only (recommended)
+
+Start with a report. The job summary lists findings and candidates, and the job never fails on them. Point `path` at the folder that holds your real E2E specs, not the repository root, and leave out example, demo, sample and template folders (for example `examples/`, `samples/`, `docs/`): 9 of the 14 confirmed P0 findings in our sample came from such tests.
 
 ```yaml
 name: E2E static review
@@ -18,20 +22,41 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 0 # Needed to show findings in files changed by the PR.
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - uses: voidmatcha/e2e-skills@v3
         id: scan
         with:
-          path: tests/
-          fail-on: p0
-          fail-scope: all
-          compare-base: 'false'
-          allow-incomplete: 'true'
+          path: tests/e2e
+          fail-on: none
           format: text
 ```
+
+### Step 2 (optional): block new confirmed P0 in changed files
+
+If you want a gate, block only new confirmed P0 findings in the files a pull request changes, so findings that are already in the code do not fail every pull request. Base comparison needs the full history, so add `fetch-depth: 0` to the checkout step.
+
+```yaml
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # setup-node as in step 1
+      - uses: voidmatcha/e2e-skills@v3
+        with:
+          path: tests/e2e
+          fail-on: p0
+          fail-scope: changed
+          compare-base: 'true'
+```
+
+We do not yet recommend this gate by default, for two measured reasons ([evidence](benchmarks/confirmed-p0-precision-20261206.md)):
+
+- **Precision is not established.** On 73 public Playwright and Cypress projects (at least 50 stars, active in 2026), scanning each project's E2E folders gave 14 confirmed P0 findings from 5 projects. None was wrong, but only 5 were in tests of real behavior; the other 9 were in demo, sample or template tests. Fourteen findings are too few to bound the false-alarm rate: the 95% upper bound is 21.5%, above the 15% the gate decision required.
+- **Most analyses are incomplete.** Even when only the E2E folder was scanned, 58 of the 73 projects had unanalysed code (INCOMPLETE); scanning the repository root was worse (16 of 18 projects, against 13 of 18 for the E2E folder). When a changed file's analysis is incomplete, step 2 can still fail on its older findings, and it exits 2 when no changed test file is comparable.
+
+The Action's input defaults (`fail-on: p0`, `fail-scope: all`, `allow-incomplete: 'true'`) are unchanged, so a workflow that omits these inputs still fails on every confirmed P0 in the scanned path, old or new.
 
 The composite Action requires Node.js 22+ with npm/npx on a Linux or macOS runner. It does not install Node itself. `contents: read` is sufficient for checkout; the Action makes no GitHub API calls and requests no PR write permission. Candidates go to the job summary and P0 findings in changed files receive workflow annotations, not bot comments. For `pull_request`, it resolves the merge base of the payload's base and head commits locally and highlights files changed from that merge base to the head. Base-branch changes made after the PR branched are excluded. File membership alone does not prove a finding was introduced by the PR. If either commit is missing locally, the default `fail-scope: all` shows the full report; `fail-scope: changed` and `compare-base: 'true'` fail closed with exit 2.
 
@@ -75,7 +100,7 @@ When unresolved diagnostics exist, the job summary says that code was not checke
 
 ## Execution boundary
 
-The Action invokes `npx --yes --ignore-scripts --package=@voidmatcha/e2e-skills-scanner@3.10.0` from a fresh directory outside the checkout. It pins the prepared 3.10.0 package for scanning; this version must be published before the Action can use it. Its job-summary formatter imports `packages/scanner/src/incomplete-summary.mjs` from the Action checkout to display the scanner report's incomplete causes; that formatter does not scan project source.
+The Action invokes `npx --yes --ignore-scripts --package=@voidmatcha/e2e-skills-scanner@3.10.1` from a fresh directory outside the checkout. It pins the prepared 3.10.1 package for scanning; this version must be published before the Action can use it. Its job-summary formatter imports `packages/scanner/src/incomplete-summary.mjs` from the Action checkout to display the scanner report's incomplete causes; that formatter does not scan project source.
 
 The scanner receives a clean environment, empty user/global npm configuration and a fresh npm cache. Package retrieval uses `https://registry.npmjs.org`; the Action does not contact model services or call GitHub APIs. npm lifecycle scripts are disabled. The checkout's `.npmrc`, local binaries, ESLint configuration and test configuration are not executed. Configuration files may be read statically. The Action never passes the scanner's `--project-eslint` or `--trust-project` execution flags. On self-hosted runners, npm retrieval needs direct HTTPS access to the registry: ambient proxy variables are not forwarded to the isolated scanner/npm process. This is not an OS network sandbox; ordinary runner and npm trust still apply.
 

@@ -3,7 +3,7 @@
 Published ESLint plugins catch part of the mechanical false greens at the lowest cost: they run on every commit, in the editor, with no model in the loop. `e2e-skills` treats them as the first detection layer, not a competitor. The bundled scanner covers the shapes ESLint misses, and `e2e-reviewer` then judges every candidate. Making a confirmed test fail on purpose is a separate, optional and experimental step; a routine review does not run it.
 
 ```
-detect:  ESLint (every commit)  +  scan.sh (what ESLint misses)
+detect:  ESLint (every commit)  +  e2e-skills scan (bundled as scan.sh in the reviewer skill; what ESLint misses)
 judge:   e2e-reviewer reads intent and context, confirms or rejects each candidate
 prove:   optional, experimental, outside a routine review: flip the assertion
          or break the feature in a disposable copy, and watch the test fail
@@ -51,7 +51,7 @@ export default [
 ];
 ```
 
-`playwright/no-focused-test` and `playwright/prefer-web-first-assertions` are part of the recommended preset (checked against `eslint-plugin-playwright` 2.12.2), so `test.only` and `expect(locator.isVisible()).toBeTruthy()` are caught here as well. The type-aware rules need a `tsconfig.json` that covers the E2E files; drop `parserOptions.projectService` and the two `@typescript-eslint` rules if the project has none. A Cucumber-style suite whose steps are `Given`/`When`/`Then` must also set `settings.playwright.globalAliases` (for example `{ test: ['Given', 'When', 'Then'] }`), or the conditional rules treat each step as code outside a test and stay silent.
+`playwright/no-focused-test` and `playwright/prefer-web-first-assertions` are part of the recommended preset (checked against `eslint-plugin-playwright` 2.12.2), so `test.only` and `expect(locator.isVisible()).toBeTruthy()` are caught here as well. The type-aware rules need a `tsconfig.json` that covers the E2E files; drop `parserOptions.projectService` and the two type-aware rules (`no-floating-promises`, `no-misused-promises`) if the project has none. A Cucumber-style suite whose steps are `Given`/`When`/`Then` must also set `settings.playwright.globalAliases` (for example `{ test: ['Given', 'When', 'Then'] }`), or the conditional rules treat each step as code outside a test and stay silent.
 
 ## Cypress: what exists and its limits
 

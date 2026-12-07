@@ -1,0 +1,50 @@
+{
+  "e2e-reviewer": [
+    {
+      "slug": "agent-trust-hub",
+      "status": "pass",
+      "riskLevel": "SAFE"
+    },
+    {
+      "slug": "socket",
+      "status": "pass"
+    },
+    {
+      "slug": "snyk",
+      "status": "pass",
+      "riskLevel": "LOW"
+    }
+  ],
+  "e2e-debugger": [
+    {
+      "slug": "agent-trust-hub",
+      "status": "pass",
+      "riskLevel": "SAFE"
+    },
+    {
+      "slug": "socket",
+      "status": "pass"
+    },
+    {
+      "slug": "snyk",
+      "status": "warn",
+      "riskLevel": "MEDIUM"
+    }
+  ],
+  "playwright-test-generator": [
+    {
+      "slug": "agent-trust-hub",
+      "status": "pass",
+      "riskLevel": "SAFE"
+    },
+    {
+      "slug": "socket",
+      "status": "pass"
+    },
+    {
+      "slug": "snyk",
+      "status": "fail",
+      "riskLevel": "CRITICAL"
+    }
+  ]
+}

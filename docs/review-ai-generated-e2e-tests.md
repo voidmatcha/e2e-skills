@@ -44,7 +44,7 @@ test('shows the welcome message', async ({ page }) => {
 The deterministic scanner reports the load-bearing line (text-output excerpt):
 
 ```console
-$ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.0 e2e-skills scan tests/ --format text
+$ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.1 e2e-skills scan tests/ --format text
 [P0][CONFIRMED] #4f Static finding (1 hit)
   Pattern: #4 Vacuous / Retry-Weakening Assertions
   Check: #4f truthiness assertion on a Locator or element object, which always exists
@@ -128,7 +128,7 @@ Sources: [Cypress AI Skills](https://docs.cypress.io/app/tooling/ai-skills), the
 
 ## Run the deterministic scanner
 
-Use the [standalone Node scanner](../README.md#standalone-scanner) for mechanically confirmed findings and unconfirmed candidates, then review the test intent and surrounding code. Scanning does not execute tests or fault probes.
+Use the [standalone Node scanner](scanner-cli.md) for mechanically confirmed findings and unconfirmed candidates, then review the test intent and surrounding code. Scanning does not execute tests or fault probes.
 
 ## Evidence and claim boundary
 
@@ -143,12 +143,12 @@ The executable [React optimistic-write example](../examples/react-optimistic-wri
 
 ## Start a review
 
-[Install the skills](../README.md#install-and-try-it), then ask:
+[Install the skills](../README.md#install-the-skills), then ask:
 
 ```text
 Review the AI-generated Playwright tests in tests/e2e with e2e-reviewer.
 ```
 
-See [supported environments](../README.md#supported-environments) for framework scope and [scanner limits](../README.md#standalone-scanner) for what static checks can prove.
+See [supported environments](../README.md#supported-environments) for framework scope and [scanner limits](scanner-cli.md) for what static checks can prove.
 
-_External sources were last checked on 2026-09-01; CLI examples pin 3.10.0 and work after publication._
+_External sources were last checked on 2026-09-01; CLI examples pin 3.10.1 and work after publication._

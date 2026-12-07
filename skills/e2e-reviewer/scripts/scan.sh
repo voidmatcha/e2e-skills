@@ -18,36 +18,57 @@ builtin set -uo pipefail
 # one explicit opt-in for a version-manager install (nvm, fnm, volta, mise,
 # asdf); when it is set nothing else is tried, and it must be an absolute path
 # whose real file group and other users cannot write, matching the CI gate.
+# Symlinks are resolved with readlink and `cd -P` rather than realpath, which
+# macOS 12 and older do not ship.
+scanner_physical() {
+  local target="$1" link dir hops=0
+  while [[ -L "$target" ]]; do
+    (( ++hops > 40 )) && return 1
+    link="$(readlink -- "$target")" && [[ -n "$link" ]] || return 1
+    if [[ "$link" == /* ]]; then target="$link"; else target="${target%/*}/$link"; fi
+  done
+  dir="${target%/*}"
+  dir="$(builtin cd -P -- "${dir:-/}" 2>/dev/null && builtin pwd -P)" || return 1
+  builtin printf '%s/%s\n' "${dir%/}" "${target##*/}"
+}
 scanner_version_ok() {
   "$1" -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 2)' >/dev/null 2>&1 </dev/null
 }
 scanner_node=
+scanner_old=
 scanner_paths='/opt/homebrew/bin/node, /usr/local/bin/node, /usr/bin/node or /bin/node'
 if [[ -n "${E2E_SKILLS_NODE_BIN:-}" ]]; then
   scanner_override="$E2E_SKILLS_NODE_BIN"
   scanner_resolved=
   if [[ "$scanner_override" == /* ]]; then
-    scanner_resolved="$(realpath -- "$scanner_override" 2>/dev/null)" || scanner_resolved=
+    scanner_resolved="$(scanner_physical "$scanner_override")" || scanner_resolved=
   fi
   if [[ -n "$scanner_resolved" && "$scanner_resolved" == /* && -f "$scanner_resolved" && -x "$scanner_resolved" ]] &&
       [[ -z "$(find "$scanner_resolved" -prune \( -perm -020 -o -perm -002 \) -print 2>/dev/null)" ]] &&
       scanner_version_ok "$scanner_resolved"; then
     scanner_node="$scanner_resolved"
   else
-    builtin printf 'INCOMPLETE: E2E_SKILLS_NODE_BIN=%s was not used. It must be the absolute path of a Node.js 22 or newer executable that group and other users cannot write; the standard paths are not tried while it is set. Nothing was installed.\n' "$scanner_override" >&2
+    # shellcheck disable=SC2016 # backticks name a command for the user
+    builtin printf 'INCOMPLETE: E2E_SKILLS_NODE_BIN=%s was not used. It must be the absolute path of a Node.js 22 or newer executable that group and other users cannot write; the standard paths are not tried while it is set. Run `e2e-skills doctor` for the exact line to set. Nothing was installed.\n' "$scanner_override" >&2
     exit 2
   fi
 else
   for scanner_candidate in /opt/homebrew/bin/node /usr/local/bin/node /usr/bin/node /bin/node; do
-    if [[ -f "$scanner_candidate" && -x "$scanner_candidate" ]] && scanner_version_ok "$scanner_candidate"; then
-      scanner_node="$scanner_candidate"
-      break
+    if [[ -f "$scanner_candidate" && -x "$scanner_candidate" ]]; then
+      if scanner_version_ok "$scanner_candidate"; then
+        scanner_node="$scanner_candidate"
+        break
+      fi
+      [[ -n "$scanner_old" ]] || scanner_old="$scanner_candidate"
     fi
   done
 fi
 if [[ -z "$scanner_node" ]]; then
+  if [[ -n "$scanner_old" ]]; then
+    scanner_paths="$scanner_paths (the node at $scanner_old is older than 22 or does not run; distribution packages such as Ubuntu's nodejs are often older)"
+  fi
   # shellcheck disable=SC2016 # the $(...) is advice for the user's shell
-  builtin printf 'INCOMPLETE: scanner requires Node.js 22 or newer at %s. It never uses node from PATH. If your Node.js 22+ comes from nvm, fnm, volta, mise or asdf, set E2E_SKILLS_NODE_BIN to its absolute path, for example: export E2E_SKILLS_NODE_BIN="$(node -p process.execPath)". Nothing was installed.\n' "$scanner_paths" >&2
+  builtin printf 'INCOMPLETE: scanner requires Node.js 22 or newer at %s. It never uses node from PATH. If your Node.js 22+ comes from nvm, fnm, volta, mise or asdf, set E2E_SKILLS_NODE_BIN to its absolute path, for example: export E2E_SKILLS_NODE_BIN="$(node -p process.execPath)"; `e2e-skills doctor` finds such an install and prints the exact line. Nothing was installed.\n' "$scanner_paths" >&2
   exit 2
 fi
 

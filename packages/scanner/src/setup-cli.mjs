@@ -324,6 +324,51 @@ export function scannerNode(override = '', probe = nodeVersionProbe) {
   }
   return { status: 'MISSING', checked: [...SCANNER_NODE_PATHS] };
 }
+// When scan.sh would find no Node.js, doctor looks (read-only) in the usual version-manager trees under
+// HOME for a Node.js 22+ to recommend for E2E_SKILLS_NODE_BIN. It never sets the variable. Only a
+// directory named for a 22+ release is considered, its real file must be a regular executable that
+// group and other users cannot write, owned by the user or root, and the only thing ever run is
+// `<candidate> --version` on a file that passed those checks.
+export function managerNodeRoots(home) {
+  return [
+    ['nvm', '.nvm/versions/node', 'bin/node'],
+    ['fnm', '.local/share/fnm/node-versions', 'installation/bin/node'],
+    ['fnm', 'Library/Application Support/fnm/node-versions', 'installation/bin/node'],
+    ['fnm', '.fnm/node-versions', 'installation/bin/node'],
+    ['volta', '.volta/tools/image/node', 'bin/node'],
+    ['mise', '.local/share/mise/installs/node', 'bin/node'],
+    ['asdf', '.asdf/installs/nodejs', 'bin/node'],
+  ].map(([manager, root, bin]) => ({ manager, root: path.join(home, root), bin }));
+}
+const nodeVersionOutput = file => {
+  const result = spawnSync(file, ['--version'], { env: { PATH: '/usr/bin:/bin' }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10000 });
+  return result.status === 0 ? String(result.stdout).trim() : null;
+};
+export function managerNode(home, version = nodeVersionOutput, uid = process.getuid?.()) {
+  if (!home || !path.isAbsolute(home)) return null;
+  const candidates = [];
+  for (const { manager, root, bin } of managerNodeRoots(home)) {
+    let names;
+    try { names = fs.readdirSync(root); } catch { continue; }
+    for (const name of names) {
+      const release = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(name);
+      if (release && Number(release[1]) >= 22) candidates.push({ manager, file: path.join(root, name, bin), release: release.slice(1).map(Number) });
+    }
+  }
+  candidates.sort((a, b) => b.release[0] - a.release[0] || b.release[1] - a.release[1] || b.release[2] - a.release[2]);
+  for (const candidate of candidates) {
+    try {
+      const resolved = fs.realpathSync(candidate.file), stat = fs.statSync(resolved);
+      if (!stat.isFile() || stat.mode & 0o022 || (uid !== undefined && stat.uid !== uid && stat.uid !== 0)) continue;
+      // The recommendation is printed inside double quotes; never suggest a path the shell would rewrite.
+      if (!path.isAbsolute(resolved) || /["$`\\\n\r]/.test(resolved)) continue;
+      fs.accessSync(resolved, fs.constants.X_OK);
+      const reported = version(resolved), major = /^v(\d+)\.\d+\.\d+$/.exec(reported ?? '');
+      if (major && Number(major[1]) >= 22) return { manager: candidate.manager, path: resolved, version: reported, line: `export E2E_SKILLS_NODE_BIN="${resolved}"` };
+    } catch { /* not recommended */ }
+  }
+  return null;
+}
 export async function doctor(root, setup, opts, env, check = setup.checkSetup) {
   const installed = skillStatus(root, opts.host, env);
   const base = opts.host === 'codex' ? env.CODEX_HOME ?? path.join(env.HOME, '.codex') : env.CLAUDE_CONFIG_DIR ?? path.join(env.HOME, '.claude');
@@ -348,6 +393,11 @@ export async function doctor(root, setup, opts, env, check = setup.checkSetup) {
       : `E2E_SKILLS_NODE_BIN=${report.scanner_node.override} is not an absolute path to a Node.js 22+ executable that group and other users cannot write, and while it is set the scanner tries nothing else`;
     warnings.push({ kind: 'SCANNER_NODE_' + report.scanner_node.status, message: `${where}. Doctor changed nothing.` });
     report.next_steps.push(`${where}. Without it every scan by e2e-reviewer, e2e-debugger and the generator's check exits 2 (INCOMPLETE), so no review or repair can finish. Install Node.js 22+ at one of those paths (for example with Homebrew or your system package manager), or point E2E_SKILLS_NODE_BIN at your version manager's binary in the shell your agent starts from: export E2E_SKILLS_NODE_BIN="$(node -p process.execPath)".`);
+    const suggestion = (opts.managerNode ?? managerNode)(env.HOME);
+    if (suggestion) {
+      report.scanner_node.suggestion = suggestion;
+      report.next_steps.push(`Found Node.js ${suggestion.version} installed by ${suggestion.manager}. Add this line to your shell profile (for example ~/.zshrc or ~/.bashrc), then start your agent from a new shell; doctor did not set it: ${suggestion.line}`);
+    }
   }
   if (opts.project) {
     const project = fs.realpathSync(opts.project);

@@ -1,6 +1,6 @@
 # Benchmark results
 
-The historical evidence is preserved on [Hugging Face](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks). This page summarizes the 3.0.0 evidence; the [immutable manifest](external-evidence.json) pins the complete pre-cleanup Git snapshot: 4,726 original files, 116,282,107 bytes. Original protocols, reports, adjudications and negative outcomes remain unchanged.
+The historical evidence is preserved on [Hugging Face](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks). For the 3.9 and 3.10 holdout results, see [the false-green evidence page](../docs/benchmarks/false-green-evidence-20261127.md). This page summarizes the 3.0.0 evidence; the [immutable manifest](external-evidence.json) pins the complete pre-cleanup Git snapshot: 4,726 original files, 116,282,107 bytes. Original protocols, reports, adjudications and negative outcomes remain unchanged.
 
 ## 3.1.0 pre-release verification
 
@@ -18,7 +18,7 @@ The [test-failure policy and runtime-probe summary](../docs/benchmarks/test-fail
 | --- | --- | --- |
 | Reviewer | Full stable F1: 0.987654 on `gpt-6-sol`, 1.000000 on `gpt-6.1-sol`; both passed their frozen gates. `gpt-6-luna` scored 0.886076 and failed. | Same 36 previously observed public cases, three sequential arms, five repetitions; 540 tool-free calls per model. Not unseen-project accuracy or scanner benefit. |
 | Generator | Earlier comparison: official 6/6 versus current 5/6 completed workflows; a later successful replay is separate. Complex comparison: all four arms detected 9/9 selected faults, passed 9/9 healthy repetitions and 3/3 recoveries, survived 2/3 markup refactors. | Three authored tasks, 96 phases. No incremental detection or refactor-survival gain from extra review was observed; extra review cost more. |
-| Debuggers | Public-case diagnosis met its declared noninferiority checks. | 107 public cases; tool-free diagnosis does not establish autonomous repair advantage. |
+| Debuggers (historical: these skills were removed in 3.x and replaced by `e2e-debugger`) | Public-case diagnosis met its declared noninferiority checks. | 107 public cases; tool-free diagnosis does not establish autonomous repair advantage. |
 | Scanner and integration | Current regressions cover ESLint configuration/import handling, scanner tiers, installation collisions, probe safety and host routing. Selected native host and browser checks are preserved separately. | Offline CI proves current contracts; selected live runs prove their recorded snapshots and environments. |
 | Portable probes | Requested V2/V3 probes completed on Tags; requested V3 completed on Flashcards. | Two known authored apps. Initial failures, setup correction and two `CANNOT_VERIFY` controls are retained. Assertion sensitivity and app-fault detection are separate verdicts. |
 | Independent review pilot | On Choices and SensitivityUtils, generic and frozen-reviewer edits both detected the selected defects: 2 ties. | Confirmation cohort not launched. Reviewer used more actor time and input tokens in both pairs. |

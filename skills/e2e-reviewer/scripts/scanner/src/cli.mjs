@@ -109,12 +109,14 @@ function trustedModuleMap(declarations, baseline) {
 }
 
 
+const SOURCE_FILE = /\.(?:[cm]?[jt]sx?)$/i;
+
 // Bounded, read-only: is there any JavaScript or TypeScript file under the path outside the
 // directories every scan skips (node_modules/, dist/, build/ ...)? Files the inventory leaves out
 // for other reasons, such as this repository's own fixtures, count as present. Symbolic links are
 // not followed; an unreadable directory or the entry cap counts as "maybe", never as "none".
 function hasSourceFile(root, limit = 200_000) {
-  const source = /\.(?:[cm]?[jt]sx?)$/i;
+  const source = SOURCE_FILE;
   let seen = 0;
   const stack = [root];
   while (stack.length) {
@@ -134,6 +136,11 @@ function hasSourceFile(root, limit = 200_000) {
   }
   return false;
 }
+
+// An unreadable path is left to the inventory, which reports it.
+const isRegularFile = file => { try { return fs.statSync(file).isFile(); } catch { return false; } };
+
+const noSourceMessage = root => `No JavaScript or TypeScript files found under ${escaped(root)} (node_modules/, dist/, build/ and other output directories are never scanned). Nothing was scanned; pass the directory that holds your Playwright or Cypress tests.`;
 
 function argumentsFor(argv) {
   // --help anywhere is help, unless it is the value of an option that takes one.
@@ -228,6 +235,10 @@ if (process.argv.slice(2).includes('--check-report')) {
           throw new Error(`Path not found: ${escaped(args.root)}. Nothing was scanned; pass an existing test file or directory.`);
       }
     }
+    // A single file that is not JavaScript or TypeScript (for example notes.md) is the same missing input
+    // as a tree without one. Its report would otherwise read COMPLETE and exit 0 with nothing checked.
+    if (scanContract && !SOURCE_FILE.test(args.root) && isRegularFile(args.root))
+      throw new Error(noSourceMessage(args.root));
     let inventoryFailed = false;
     let baseline;
     try { testThrow('inventory'); baseline = inventory(args.root); }
@@ -242,7 +253,7 @@ if (process.argv.slice(2).includes('--check-report')) {
     // this repository's own fixtures) keep their normal report.
     if (scanContract && !inventoryFailed && baseline.complete && !baseline.candidates.length &&
         !baseline.errors?.length && !baseline.unanalyzed?.length && !hasSourceFile(args.root))
-      throw new Error(`No JavaScript or TypeScript files found under ${escaped(args.root)} (node_modules/, dist/, build/ and other output directories are never scanned). Nothing was scanned; pass the directory that holds your Playwright or Cypress tests.`);
+      throw new Error(noSourceMessage(args.root));
     // Inventory can reject a root before establishing its canonical identity.
     // Keep its rejection diagnostics and use only the requested path for report context.
     if (!baseline.root?.canonical) baseline.root = { canonical: path.resolve(args.root) };

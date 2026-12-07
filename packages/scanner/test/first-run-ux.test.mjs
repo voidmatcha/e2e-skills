@@ -149,6 +149,30 @@ test('a directory with no JavaScript or TypeScript file is a missing input in ev
   assert.doesNotMatch(missing.stderr, /No JavaScript or TypeScript files/);
 });
 
+test('a single file root that is not JavaScript or TypeScript is a missing input (exit 2)', t => {
+  const root = project(t);
+  fs.writeFileSync(path.join(root, 'notes.md'), 'hello\n');
+  for (const args of [['--format', 'text'], ['--format', 'json'], ['--format', 'text', '--allow-incomplete'],
+    ['--format', 'json', '--fail-on', 'none', '--allow-incomplete']]) {
+    const result = run(setup, ['scan', 'notes.md', ...args], root);
+    assert.equal(result.status, 2, args.join(' '));
+    assert.equal(result.stdout, '');
+    assert.doesNotMatch(result.stdout, /COMPLETE/);
+    assert.ok(result.stderr.startsWith('No JavaScript or TypeScript files found under "notes.md" (node_modules/, dist/, build/ and other output directories are never scanned). Nothing was scanned; pass the directory that holds your Playwright or Cypress tests.\nUsage: e2e-skills scan PATH '), result.stderr);
+  }
+  // False-positive guards: a TypeScript spec and a JavaScript spec given as the root still scan.
+  fs.writeFileSync(path.join(root, 'tests/b.spec.js'), [
+    "const { test, expect } = require('@playwright/test');",
+    "test('status', async ({ page }) => {",
+    "  await expect(page.getByRole('status')).toBeVisible();",
+    '});', ''].join('\n'));
+  for (const file of ['tests/a.spec.ts', 'tests/b.spec.js']) {
+    const scanned = run(setup, ['scan', file, '--format', 'json', '--fail-on', 'none'], root);
+    assert.doesNotMatch(scanned.stderr, /No JavaScript or TypeScript files/, file);
+    assert.equal(JSON.parse(scanned.stdout).files, 1, file);
+  }
+});
+
 test('scan argument mistakes get the scan usage, not the development-mode help', t => {
   const root = project(t);
   for (const [args, message] of [

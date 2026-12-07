@@ -1032,12 +1032,13 @@ try {
         check(not list(inner.glob(".e2e-rotten-green-flip-*.lock*")), "recover releases the stale file lock and guard")
 
     ownership = '''
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { acquireLock, releaseLock, breakStaleLock, withRewrittenFile, STATE_DIR } from %s;
 const root = process.argv[1], lock = path.join(root, STATE_DIR, 'lock');
 acquireLock(root);
-const replacement = { pid: process.pid, token: 'another-acquisition' };
+const replacement = { pid: process.pid, token: crypto.randomUUID() };
 fs.writeFileSync(lock, JSON.stringify(replacement));
 releaseLock();
 const repositoryReplacementKept = fs.existsSync(lock);
@@ -1058,7 +1059,7 @@ fs.mkdirSync(guard);
 let guarded = false;
 try { acquireLock(root); } catch (e) { guarded = e.code === 3; }
 const emptyGuardKept = fs.existsSync(guard) && !fs.existsSync(lock);
-fs.writeFileSync(path.join(guard, 'owner.json'), JSON.stringify({pid:999999,token:'interrupted'}));
+fs.writeFileSync(path.join(guard, 'owner.json'), JSON.stringify({pid:999999,token:crypto.randomUUID()}));
 let deadGuarded = false;
 try { acquireLock(root); } catch (e) { deadGuarded = e.code === 3; }
 const deadGuardKept = fs.existsSync(guard) && !fs.existsSync(lock);

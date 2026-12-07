@@ -297,6 +297,42 @@ class LauncherTests(unittest.TestCase):
             self.assertIn('standard paths are not tried', result.stderr)
         self.assertFalse(marker.exists(), 'group-writable override was executed')
 
+    def test_node_override_resolves_symlinks_without_realpath(self):
+        # macOS 12 and older ship no realpath; the launcher resolves with readlink and cd -P.
+        source = LAUNCHER.read_text()
+        self.assertNotRegex(source, r'(?m)^[^#]*\brealpath\b', 'launcher must not call realpath')
+        file = self.focused()
+        trusted = self.trusted_node()
+        real_dir = self.project / 'store/v24/bin'
+        real_dir.mkdir(parents=True)
+        (real_dir / 'node').symlink_to(trusted)
+        (self.project / 'current').symlink_to('store/v24')
+        relative = self.project / 'shims/node'
+        relative.parent.mkdir()
+        relative.symlink_to('../current/bin/node')
+        chain = self.project / 'chain/node'
+        chain.parent.mkdir()
+        chain.symlink_to(relative)
+        for value in (relative, chain):
+            result = self.run_scan(file, expected=1, environment={'E2E_SKILLS_NODE_BIN': str(value)})
+            self.assertIn('Summary: 1 total hit(s), 1 P0', result.stdout)
+        marker = self.project / 'LOOP_EXECUTED'
+        loop_a, loop_b = self.project / 'loop/a', self.project / 'loop/b'
+        loop_a.parent.mkdir()
+        loop_a.symlink_to(loop_b)
+        loop_b.symlink_to(loop_a)
+        writable = self.put('shared-real/node', '#!/bin/sh\ntouch "' + str(marker) + '"\nexit 0\n')
+        writable.chmod(0o775)
+        hidden = self.project / 'hidden/node'
+        hidden.parent.mkdir()
+        hidden.symlink_to('../shared-real/node')
+        for value in (loop_a, hidden):
+            result = self.run_scan(file, expected=2, environment={'E2E_SKILLS_NODE_BIN': str(value)})
+            self.assert_incomplete(result)
+            self.assertIn('was not used', result.stderr)
+            self.assertIn('e2e-skills doctor', result.stderr)
+        self.assertFalse(marker.exists(), 'a group-writable target behind a relative symlink was executed')
+
     def test_missing_node_error_names_paths_and_the_opt_in(self):
         file = self.clean()
         source = LAUNCHER.read_text()
@@ -311,9 +347,36 @@ class LauncherTests(unittest.TestCase):
                                 capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 2, result.stderr)
         for path in ('/opt/homebrew/bin/node', '/usr/local/bin/node', '/usr/bin/node', '/bin/node',
-                     'never uses node from PATH', 'E2E_SKILLS_NODE_BIN', 'node -p process.execPath'):
+                     'never uses node from PATH', 'E2E_SKILLS_NODE_BIN', 'node -p process.execPath',
+                     'e2e-skills doctor'):
             self.assertIn(path, result.stderr)
 
+
+    def test_old_node_at_a_standard_path_is_named(self):
+        # Ubuntu and Debian apt nodejs is older than 22: the message names that file.
+        file = self.clean()
+        source = LAUNCHER.read_text()
+        listed = 'for scanner_candidate in /opt/homebrew/bin/node /usr/local/bin/node /usr/bin/node /bin/node; do'
+        old = self.put('distro/node', '#!/bin/sh\nexit 2\n')
+        old.chmod(0o755)
+        variant = self.project / 'old-node.sh'
+        variant.write_text(source.replace(listed, 'for scanner_candidate in ' + str(self.project / 'absent/node') + ' ' + str(old) + '; do'))
+        self.sources[variant] = variant.read_bytes()
+        env = {key: value for key, value in os.environ.items()
+               if key not in ('E2E_SKILLS_NODE_BIN', 'NODE_OPTIONS', 'NODE_PATH', 'BASH_ENV', 'ENV')}
+        result = subprocess.run(['/bin/bash', '-p', str(variant), str(file)], cwd=self.project, env=env,
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn('the node at ' + str(old) + ' is older than 22 or does not run', result.stderr)
+        self.assertIn('e2e-skills doctor', result.stderr)
+        # False-positive guard: with no node at any listed path, no older file is named.
+        absent = self.project / 'none.sh'
+        absent.write_text(source.replace(listed, 'for scanner_candidate in ' + str(self.project / 'absent/node') + '; do'))
+        self.sources[absent] = absent.read_bytes()
+        result = subprocess.run(['/bin/bash', '-p', str(absent), str(file)], cwd=self.project, env=env,
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertNotIn('is older than 22', result.stderr)
 
 if __name__ == '__main__':
     unittest.main()

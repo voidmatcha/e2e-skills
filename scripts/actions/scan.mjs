@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { incompleteSummary, publicCause } from '../../packages/scanner/src/incomplete-summary.mjs';
 
-export const PACKAGE = '@voidmatcha/e2e-skills-scanner@3.10.0';
+export const PACKAGE = '@voidmatcha/e2e-skills-scanner@3.10.1';
 const inside = (root, target) => target === root || target.startsWith(root + path.sep);
 const clean = value => String(value).replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '?');
 

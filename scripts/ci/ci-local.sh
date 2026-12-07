@@ -187,6 +187,7 @@ run_python scripts/ci/test-python-invocation.py ||
 run_python scripts/ci/test-eval-schema.py ||
   fail "test-eval-schema.py"
 run_python scripts/ci/test-ci-scope.py || fail "test-ci-scope.py"
+run_python scripts/ci/test-skill-audit.py || fail "test-skill-audit.py"
 run_python scripts/ci/test-self-scan-view.py ||
   fail "test-self-scan-view.py"
 

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Sign-in demo</title>
+  </head>
+  <body>
+    <main>
+      <h1>Account</h1>
+      <button type="button" id="sign-in">Sign in</button>
+      <p id="greeting" role="status"></p>
+    </main>
+    <script>
+      // Sign-in is broken: the click handler never shows the greeting.
+      document.getElementById("sign-in").addEventListener("click", () => {});
+    </script>
+  </body>
+</html>

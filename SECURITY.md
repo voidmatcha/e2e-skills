@@ -20,6 +20,10 @@ This repository ships agent skills, plugin manifests, documentation, and local/C
 - scanner bypasses that allow P0 E2E smells to pass undetected,
 - supply-chain risk in GitHub Actions or dependency installation.
 
+## Third-party skill audits
+
+Two automated layers check the shipped skills. The HOL Plugin Scanner, including its Cisco skill scan, runs on every pull request and push to `main` and fails on high or critical findings; reviewed false positives are listed by exact path or rule in `.plugin-scanner.toml`. The Skill Security Audit workflow reads the published Gen Agent Trust Hub, Socket and Snyk verdicts from skills.sh weekly and fails on any non-pass verdict on `main`. Only the HOL scan runs on pull requests, and it uses no secrets.
+
 ## Network behavior
 
 `playwright-test-generator` is a router. It delegates browsing to the official Playwright agents only on loopback targets, because their browser has no origin allowlist; it refuses production, shared, unnamed and remote targets, installs nothing, writes no agent or MCP configuration, and runs the reviewer scanner followed by scoped test execution through the approved project test command. Proven generation errors allow at most two parent-owned repairs, each followed by the same scoped checks; required behavior and expected values are preserved. When the official agents are not set up it shows the setup guide and stops.

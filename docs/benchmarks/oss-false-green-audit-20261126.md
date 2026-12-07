@@ -4,7 +4,7 @@ This page records a static review of public open-source Playwright and Cypress s
 
 None of these cases has been reported upstream yet, so this page does not name projects, files, URLs or commits. Every snippet below is a minimal paraphrase with renamed identifiers. It keeps the shape of the defect, not the original code.
 
-This is a separate study from the 200-repository prevalence sample in the README's [Evidence and limits](../../README.md#evidence-and-limits) section. Do not add the two counts together.
+This is a separate study from the 200-repository prevalence sample in the FAQ's [Evidence and limits](../faq.md#evidence-and-limits) section. Do not add the two counts together.
 
 ## Counts
 

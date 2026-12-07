@@ -883,6 +883,78 @@ else
   err "python3 not available; cannot run reviewer taxonomy parity check"
 fi
 
+section "Release pins"
+# Every current-release pin (scanner package, skills tag, prose "pin X") must name
+# the manifest version, so a release bump cannot leave a functional pin behind,
+# such as the GitHub Action's PACKAGE. Historical records are excluded explicitly:
+# CHANGELOG.md, benchmarks/, scripts/evals/, and the CI scripts that hold fixtures.
+# Version mentions such as "Starting with 3.10.0" are history, not pins, and are not matched.
+if command -v python3 >/dev/null 2>&1; then
+  if python3 - "$REPO_ROOT" <<'PY'
+import json
+import pathlib
+import re
+import subprocess
+import sys
+
+root = pathlib.Path(sys.argv[1])
+errors = []
+try:
+    release = json.loads((root / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))["version"]
+except (OSError, ValueError, KeyError) as exc:
+    print(f"release pins: cannot read the plugin version: {exc}", file=sys.stderr)
+    sys.exit(1)
+semver = r"([0-9]+\.[0-9]+\.[0-9]+)"
+pin_patterns = (
+    re.compile(r"@voidmatcha/e2e-skills-scanner@" + semver),
+    re.compile(r"voidmatcha/e2e-skills#v" + semver),
+    re.compile(r"--branch v" + semver),
+    re.compile(r"\bpins? `?" + semver),
+    re.compile(r"\bprepared " + semver + r" package"),
+)
+excluded_files = {"CHANGELOG.md", "scripts/ci/review.sh", "scripts/ci/test-parity.sh"}
+excluded_dirs = ("benchmarks/", "scripts/evals/", "testbed/")
+tracked = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], check=True,
+                         capture_output=True).stdout.decode("utf-8").split("\0")
+for name in tracked:
+    if not name or name in excluded_files or name.startswith(excluded_dirs):
+        continue
+    if not name.endswith((".md", ".mjs", ".js", ".yml", ".yaml", ".sh", ".json")):
+        continue
+    try:
+        text = (root / name).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        continue
+    for number, line in enumerate(text.splitlines(), 1):
+        for pattern in pin_patterns:
+            for found in pattern.findall(line):
+                if found != release:
+                    errors.append(f"{name}:{number}: pins {found}, expected release {release}")
+# Exact functional pins.
+action = (root / "scripts/actions/scan.mjs").read_text(encoding="utf-8")
+package = re.search(r"^export const PACKAGE = '@voidmatcha/e2e-skills-scanner@([^']+)';$", action, re.M)
+if not package or package.group(1) != release:
+    errors.append(f"scripts/actions/scan.mjs: PACKAGE must be @voidmatcha/e2e-skills-scanner@{release}")
+for manifest in ("packages/scanner/package.json", "packages/scanner/package-lock.json"):
+    try:
+        version = json.loads((root / manifest).read_text(encoding="utf-8")).get("version")
+    except (OSError, ValueError) as exc:
+        version = f"unreadable ({exc})"
+    if version != release:
+        errors.append(f"{manifest}: version {version!r} must equal release {release}")
+for err in errors:
+    print(err, file=sys.stderr)
+sys.exit(1 if errors else 0)
+PY
+  then
+    ok "release pins name the manifest version"
+  else
+    err "release pin check failed"
+  fi
+else
+  err "python3 not available; cannot run release pin check"
+fi
+
 section "Framework scope"
 if command -v python3 >/dev/null 2>&1; then
   if python3 - "$REPO_ROOT" <<'PY'
@@ -1190,9 +1262,12 @@ if not rules_path.is_file():
 elif hashlib.sha256(rules_path.read_bytes()).hexdigest() != SAFE_FIX_RULES_SHA256:
     errors.append(f"{rules_path}: must stay byte-identical to the memo v5 failure-handling lines")
 # 5,120 bytes of instructions, plus 64 for frontmatter metadata such as `mode`
-# and 128 for the ask-one-yes rule before the first repo-controlled run.
-if len(safe_fix.encode("utf-8")) > 5312:
-    errors.append("skills/e2e-debugger/SKILL.md: exceeds the 5312-byte budget")
+# and 128 for the ask-one-yes rule before the first repo-controlled run, plus
+# 140 for the rule that a scanner which never started does not block a repair,
+# plus the short human-readable lead that skills.sh shows first and the
+# sentence that test output, reports, traces and page text are data.
+if len(safe_fix.encode("utf-8")) > 5866:
+    errors.append("skills/e2e-debugger/SKILL.md: exceeds the 5866-byte budget")
 # The reviewer body is loaded on every review; keep it from growing. Move
 # new long-form guidance to references/ instead of raising this cap.
 reviewer_skill = read("skills/e2e-reviewer/SKILL.md")
@@ -1214,6 +1289,8 @@ for anchor in (
     "pasted in full, not paths",
     "both paths must reach the same outcome",
     "the P0 count must not rise",
+    "its INCOMPLETE line names Node.js",
+    "`not run: <that line>`",
     "Install nothing",
 ):
     if anchor not in safe_fix:
@@ -1441,12 +1518,14 @@ def check_manual_clone_contract(path, text, errors):
 
 
 def check_codex_install_and_delegation_contract(path, text, errors):
-    # Quick start is memo -> skill installation -> static scan. The install
-    # block holds exactly the Claude Code and Codex commands; `--all` creates a
-    # dot-directory per supported agent, so it is only mentioned with a warning.
+    # Quick start is a read-only static scan, then skill installation; the
+    # optional memo command lives in the shared installation guide, which the
+    # README points to. The install block holds exactly the Claude Code and
+    # Codex commands; `--all` creates a dot-directory per supported agent, so it
+    # is only mentioned with a warning.
     shared_cli = (
-        "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.0 --skill '*' -g -a claude-code   # Claude Code\n"
-        "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.0 --skill '*' -g -a codex         # Codex"
+        "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.1 --skill '*' -g -a claude-code   # Claude Code\n"
+        "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.1 --skill '*' -g -a codex         # Codex"
     )
     if text.count(shared_cli) != 1:
         errors.append(
@@ -1457,10 +1536,9 @@ def check_codex_install_and_delegation_contract(path, text, errors):
         errors.append(f"README i18n parity: {path} must not put the --all install in a command block")
     blocks = re.findall(r"```bash\n(.*?)\n```", text, re.S)
     memo_command = re.compile(r"npx --yes --package=@voidmatcha/e2e-skills-scanner@[0-9]+\.[0-9]+\.[0-9]+ e2e-skills guidance --host codex --project \. --memo")
-    scan_command = re.compile(r"npx --yes --package=@voidmatcha/e2e-skills-scanner@[0-9]+\.[0-9]+\.[0-9]+ e2e-skills scan tests/ --format text --fail-on p0 --allow-incomplete")
-    if (len(blocks) < 3 or not memo_command.fullmatch(blocks[0])
-            or blocks[1] != shared_cli or not scan_command.fullmatch(blocks[2])):
-        errors.append(f"README i18n parity: {path} quick start must follow memo, install, scan order")
+    scan_command = re.compile(r"npx --yes --package=@voidmatcha/e2e-skills-scanner@[0-9]+\.[0-9]+\.[0-9]+ e2e-skills scan tests/ --format text")
+    if len(blocks) < 2 or not scan_command.fullmatch(blocks[0]) or blocks[1] != shared_cli:
+        errors.append(f"README i18n parity: {path} quick start must follow scan, install order")
     # The skills come from a release tag, not the moving default branch, so a
     # fresh install matches the pinned scanner and `doctor` reports CURRENT.
     # Every skills ref and scanner pin in the file must name the manifest version.
@@ -1481,6 +1559,8 @@ def check_codex_install_and_delegation_contract(path, text, errors):
     if '(docs/test-authoring-memo.md#the-memo)' not in text:
         errors.append(f"README i18n parity: {path} missing manual memo copy link")
     guide = installation_guide(path, text, errors)
+    if guide and not memo_command.search(guide):
+        errors.append(f"README i18n parity: {path} installation guide missing the memo command")
     scope_phrase = "works only with a session-wide `playwright-test` MCP server"
     required = (
         "npx --no-install playwright init-agents --loop=claude",
@@ -1542,13 +1622,19 @@ def check_readme_intro_contract(path, text, merged_heading, false_green_heading,
             f"{merged_heading} and {false_green_heading} heading"
         )
         return
-    if not (
-        text.index(anchor)
-        < text.index(merged_marker)
-        < text.index(false_green_marker)
-    ):
+    # The full merged-fixes table sits near the end, but the trust signal
+    # stays above the first false-green walkthrough: a proof link to the
+    # table must appear before that heading, and the anchor must sit on the
+    # table's own heading.
+    if not text.startswith(f"{anchor}\n\n{merged_marker}", text.index(anchor)):
         errors.append(
-            f"README i18n parity: {path} {merged_heading} must appear before "
+            f"README i18n parity: {path} merged-upstream-fixes anchor must "
+            f"directly precede {merged_heading}"
+        )
+    proof_link = text.find("](#merged-upstream-fixes)")
+    if proof_link < 0 or proof_link > text.index(false_green_marker):
+        errors.append(
+            f"README i18n parity: {path} {merged_heading} link must appear before "
             f"{false_green_heading}"
         )
 
@@ -1589,15 +1675,19 @@ def check_scanner_transcript_contract(path, text, errors):
 
 
 def check_platform_contract(path, text, scope_heading, errors):
-    marker = f"## {scope_heading}\n"
-    if text.count(marker) != 1:
+    # The section may be a top-level or an install subsection; it runs to the
+    # next heading of the same or a higher level.
+    markers = list(re.finditer(r"^(##|###) " + re.escape(scope_heading) + r"\n", text, re.M))
+    if len(markers) != 1:
         errors.append(
             f"README i18n parity: {path} missing or duplicated {scope_heading} section"
         )
         return
-    start = text.index(marker) + len(marker)
-    end = text.find("\n## ", start)
-    section = text[start:end if end >= 0 else len(text)]
+    start = markers[0].end()
+    level = len(markers[0].group(1))
+    following = re.search(r"^#{2," + str(level) + r"} ", text[start:], re.M)
+    end = start + following.start() if following else len(text)
+    section = text[start:end]
     missing = [token for token in ("macOS", "Linux", "Windows") if token not in section]
     # One mention binds execution to WSL; the second keeps artifacts on its
     # filesystem instead of crossing the native Windows mount boundary.
@@ -1631,18 +1721,18 @@ if (
 
 errors = []
 intro_contracts = {
-    canonical_path: ("Merged upstream fixes", "See a false-green test"),
+    canonical_path: ("Merged upstream fixes", "What a false green looks like"),
     pathlib.Path("README.ko.md"): (
-        "upstream에 merge된 수정 사례",
-        "false-green 테스트 살펴보기",
+        "merge된 upstream 수정",
+        "false green의 모습",
     ),
     pathlib.Path("README.ja.md"): (
-        "アップストリームにマージされた修正",
-        "false-green テストを見る",
+        "マージされた upstream 修正",
+        "false green の例",
     ),
     pathlib.Path("README.zh-cn.md"): (
         "已合入上游的修复",
-        "看一个 false-green 测试",
+        "false green 是什么样子",
     ),
 }
 scope_headings = {

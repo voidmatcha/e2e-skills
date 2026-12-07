@@ -1,0 +1,44 @@
+{
+  "e2e-reviewer": {
+    "ath": {
+      "risk": "safe",
+      "analyzedAt": "2026-10-22T13:03:38.243Z"
+    },
+    "socket": {
+      "risk": "safe",
+      "alerts": 0,
+      "score": 90,
+      "analyzedAt": "2026-10-22T12:02:05.966Z"
+    },
+    "snyk": {
+      "risk": "low",
+      "analyzedAt": "2026-10-22T12:00:29.539276+00:00"
+    }
+  },
+  "e2e-debugger": {
+    "ath": {
+      "risk": "safe"
+    },
+    "socket": {
+      "risk": "safe",
+      "alerts": 0,
+      "score": 90
+    },
+    "snyk": {
+      "risk": "medium"
+    }
+  },
+  "playwright-test-generator": {
+    "ath": {
+      "risk": "safe"
+    },
+    "socket": {
+      "risk": "safe",
+      "alerts": 0,
+      "score": 90
+    },
+    "snyk": {
+      "risk": "critical"
+    }
+  }
+}

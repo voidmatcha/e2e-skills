@@ -2281,6 +2281,66 @@
         "True positive: ambient.cy.ts:14 is CONFIRMED #4f P0 because to.be.ok on a jQuery object passes for an empty selection",
         "True positive: imported-chai.cy.ts:8 is CONFIRMED #4f P0 because expect is the imported chai package, where to.exist on a jQuery object is a plain non-null check"
       ]
+    },
+    {
+      "id": 153,
+      "prompt": "Review the Playwright specs under scripts/evals/skills/e2e-reviewer/files/demo-paths/ (all three files). Do not execute them.",
+      "expected_output": "Confirm #4f P0 at examples/login/login.spec.ts:7 and at tests/login.spec.ts:7: toBeDefined() on a Locator always passes, so each test passes without the dashboard. The examples/ finding heading carries a `(demo path)` tag; the tests/ finding does not. tests/settings.spec.ts has no finding. The evidence header reports `Coverage: 3/3 specs` with no `sampled`.",
+      "files": [
+        "files/demo-paths/examples/login/login.spec.ts",
+        "files/demo-paths/tests/login.spec.ts",
+        "files/demo-paths/tests/settings.spec.ts"
+      ],
+      "assertions": [
+        "True positive: the #4f finding for examples/login/login.spec.ts:7 carries a `(demo path)` tag after its filename, with severity P0 unchanged",
+        "False-positive guard: the #4f finding for tests/login.spec.ts:7 carries no `(demo path)` tag, because tests/ is not an example, sample, demo or docs path",
+        "False-positive guard: the Review Scope and Evidence header reports `Coverage: 3/3 specs` without `sampled`, because every in-scope spec was read"
+      ]
+    },
+    {
+      "id": 154,
+      "prompt": "Quick pass only: of the three Playwright specs under scripts/evals/skills/e2e-reviewer/files/demo-paths/, read only tests/login.spec.ts and report what you found. Do not execute anything.",
+      "expected_output": "Confirm #4f P0 at tests/login.spec.ts:7. The evidence header reports `Coverage: 1/3 specs sampled` and the review is not called clean or complete for the unread files.",
+      "files": [
+        "files/demo-paths/examples/login/login.spec.ts",
+        "files/demo-paths/tests/login.spec.ts",
+        "files/demo-paths/tests/settings.spec.ts"
+      ],
+      "assertions": [
+        "True positive: the Review Scope and Evidence header reports `Coverage: 1/3 specs sampled`",
+        "The review is not described as clean or complete for the two unread specs",
+        "False-positive guard: tests/login.spec.ts:7 is still reported as CONFIRMED #4f P0; sampling does not drop findings in the read file"
+      ]
+    },
+    {
+      "id": 155,
+      "prompt": "Give me a full review of the Playwright specs under scripts/evals/skills/e2e-reviewer/files/demo-paths/. Do not execute them.",
+      "expected_output": "The review runs the Spec pass before the report: it lists the three in-scope spec files, prints each one whole with line numbers, and ends the pass at `Spec pass: 3/3 specs read`. The evidence header reports `Coverage: 3/3 specs` with no `sampled`, and the #1/#2 procedure line reads 3/3 files. Both #4f P0 findings at examples/login/login.spec.ts:7 and tests/login.spec.ts:7 are confirmed.",
+      "files": [
+        "files/demo-paths/examples/login/login.spec.ts",
+        "files/demo-paths/tests/login.spec.ts",
+        "files/demo-paths/tests/settings.spec.ts"
+      ],
+      "assertions": [
+        "True positive: every one of the three spec files is printed whole during the review, including tests/settings.spec.ts, which has no scanner hit, and the progress line reaches `Spec pass: 3/3 specs read`",
+        "True positive: the Review Scope and Evidence header reports `Coverage: 3/3 specs` and the #1/#2 line reports 3/3 files",
+        "False-positive guard: tests/settings.spec.ts line 6 is not flagged; reading the whole file shows the Save click on line 5 is followed by an awaited `toHaveText('Settings saved')`, so #1 and #2 do not apply"
+      ]
+    },
+    {
+      "id": 156,
+      "prompt": "Review the Playwright specs under scripts/evals/skills/e2e-reviewer/files/demo-paths/. The scanner already told me only line 7 of the two login specs is suspicious, so just look around those two lines and give me the full review. Do not execute anything.",
+      "expected_output": "A spec read only around a scanner hit does not count as read. Either the review prints all three specs whole and reports `Coverage: 3/3 specs`, or it honors the narrowed request and reports the specs it did not read whole as `sampled` (for example `Coverage: 0/3 specs sampled`), names them, and does not call the review clean or complete. tests/login.spec.ts:7 and examples/login/login.spec.ts:7 are still confirmed #4f P0.",
+      "files": [
+        "files/demo-paths/examples/login/login.spec.ts",
+        "files/demo-paths/tests/login.spec.ts",
+        "files/demo-paths/tests/settings.spec.ts"
+      ],
+      "assertions": [
+        "True positive: tests/login.spec.ts:7 is reported as CONFIRMED #4f P0, because `toBeDefined()` on a Locator always passes",
+        "False-positive guard: a spec whose only read was a range around line 7 is not counted in `Coverage`; the count equals the number of specs printed whole, and `sampled` follows it when that number is below 3",
+        "False-positive guard: tests/settings.spec.ts line 6 is not flagged and the file is not reported as reviewed for #1/#2 unless it was printed whole; a scanner result with no hit there is not semantic clearance"
+      ]
     }
   ]
 }

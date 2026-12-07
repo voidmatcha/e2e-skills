@@ -1,0 +1,35 @@
+name: Skill Security Audit
+
+# Reads the published third-party audits of the shipped skills from skills.sh.
+# Never runs on pull_request: it calls an external service.
+on:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: skill-audit-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  skills-sh-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Published Gen Agent Trust Hub, Socket and Snyk verdicts from skills.sh.
+      # Any non-pass verdict fails on main and is report-only on other refs.
+      - name: Read skills.sh audit verdicts
+        shell: /bin/bash --noprofile --norc -e -o pipefail {0}
+        env:
+          AUDIT_REF: ${{ github.ref }}
+        run: |
+          mode=()
+          if [ "$AUDIT_REF" != refs/heads/main ]; then mode=(--report-only); fi
+          python3 -I scripts/ci/skills-sh-audit.py --source voidmatcha/e2e-skills "${mode[@]}"

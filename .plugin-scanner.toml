@@ -1,8 +1,8 @@
 # Exact reviewed false positives in current skills, helpers and test fixtures.
-# The pinned HOL scanner (plugin-scanner==2.0.864) flags credential-pattern
-# definitions, synthetic credentials and fixed-string test execution. Its Cisco
-# integration also flags documented browser/network capabilities and ordinary
-# skill frontmatter; the workflow separately disables that unreliable category.
+# The pinned HOL scanner (plugin-scanner==3.61.0 via action v1.2.821) flags
+# credential-pattern definitions, synthetic credentials and fixed-string test
+# execution. Its Cisco skill scan (cisco-ai-skill-scanner==2.0.12) now reports
+# repository-relative paths, so exact ignore_paths suppress its findings too.
 # Descriptor-verified module loads and length-framed stdin/RegExp.exec are
 # reviewed dynamic-execution/exfiltration false positives in the shipped helpers.
 # Historical benchmark files live in the pinned HF snapshot and have no ignores
@@ -60,4 +60,13 @@ ignore_paths = [
   # Lifecycle tests spawn process.execPath with argv arrays and JSON-serialized
   # temporary paths, never a shell string or untrusted project input.
   "packages/scanner/test/probe-lifecycle.test.mjs",
+  # Cisco COMMAND_INJECTION_JS_CHILD_PROCESS matches any spawnSync( call; this one
+  # reruns the bundled scanner as process.execPath with an argv array, no shell.
+  "skills/e2e-reviewer/scripts/scanner/src/check-report.mjs",
 ]
+
+[rules.severity_overrides]
+# Cisco DATA_EXFIL_JS_FS_ACCESS flags every fs read/write. Reading the user's test
+# files and writing local reports is what the reviewer scanner and probe runner do;
+# no flagged file sends data off the machine. Kept visible at medium, not dropped.
+DATA_EXFIL_JS_FS_ACCESS = "medium"
