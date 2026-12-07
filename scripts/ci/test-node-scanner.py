@@ -227,6 +227,23 @@ def command(argv: list[str], cwd: Path, env: dict, timeout: int) -> None:
         raise GateError(f'Node CI command failed with exit {status}')
 
 
+MAX_TEST_CONCURRENCY = 4
+
+
+def test_concurrency() -> int:
+    """Node test-file workers: one fewer than the cores, between 2 and 4.
+
+    E2E_NODE_TEST_CONCURRENCY (1-16) overrides it on a loaded host. The value
+    is read here, never forwarded into the clean test environment.
+    """
+    raw = os.environ.get('E2E_NODE_TEST_CONCURRENCY', '')
+    if raw:
+        if not re.fullmatch(r'[1-9][0-9]?', raw) or int(raw) > 16:
+            raise GateError('E2E_NODE_TEST_CONCURRENCY must be an integer from 1 through 16')
+        return int(raw)
+    return max(2, min(MAX_TEST_CONCURRENCY, (os.cpu_count() or 1) - 1))
+
+
 def run(source: Path, raw_node: str) -> None:
     source = source.resolve(strict=True)
     # Ignore ambient TMPDIR for the workspace and runtime trust checks.
@@ -254,7 +271,9 @@ def run(source: Path, raw_node: str) -> None:
             tests = sorted((view / PACKAGE / 'test').glob('*.test.mjs'))
             if not tests:
                 raise GateError('no Node scanner tests discovered')
-            command([str(node), '--test', '--test-concurrency=2', *map(str, tests)],
+            workers = test_concurrency()
+            print(f'node-scanner: test concurrency={workers}', flush=True)
+            command([str(node), '--test', f'--test-concurrency={workers}', *map(str, tests)],
                     view / PACKAGE, env, 1800)
         finally:
             if inventory(source, env) != original:

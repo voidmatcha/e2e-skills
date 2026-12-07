@@ -182,7 +182,7 @@ class NodeScannerGuards(unittest.TestCase):
                     self.assertEqual(file.read_bytes(), b'')
                 (cwd / 'node_modules').mkdir()
             else:
-                self.assertIn('--test-concurrency=2', argv)
+                self.assertIn(f'--test-concurrency={HELPER.test_concurrency()}', argv)
                 self.assertEqual(Path(argv[-1]).name, 'example.test.mjs')
                 self.assertTrue(Path(argv[-1]).is_file())
                 raise HELPER.GateError('intentional test failure')
@@ -198,6 +198,20 @@ class NodeScannerGuards(unittest.TestCase):
         self.assertFalse((self.source / 'packages/scanner/node_modules').exists())
         self.assertTrue((self.source / '.npmrc').exists())
         self.assertTrue(all(not cwd.exists() for _, cwd, _ in calls), 'only owned temporary workspaces are cleaned')
+
+    def test_concurrency_follows_cores_within_bounds_and_validates_override(self):
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop('E2E_NODE_TEST_CONCURRENCY', None)
+            for cores, expected in ((None, 2), (1, 2), (2, 2), (3, 2), (4, 3), (5, 4), (10, 4), (64, 4)):
+                with self.subTest(cores=cores), patch.object(HELPER.os, 'cpu_count', return_value=cores):
+                    self.assertEqual(HELPER.test_concurrency(), expected)
+        for raw, expected in (('1', 1), ('2', 2), ('16', 16)):
+            with self.subTest(raw=raw), patch.dict(os.environ, {'E2E_NODE_TEST_CONCURRENCY': raw}):
+                self.assertEqual(HELPER.test_concurrency(), expected)
+        for raw in ('0', '17', '-1', '2 ', 'four', '04', '1e1'):
+            with self.subTest(raw=raw), patch.dict(os.environ, {'E2E_NODE_TEST_CONCURRENCY': raw}):
+                with self.assertRaisesRegex(HELPER.GateError, 'E2E_NODE_TEST_CONCURRENCY'):
+                    HELPER.test_concurrency()
 
     def test_command_failure_and_timeout_cannot_report_success(self):
         child = Mock(pid=12345)

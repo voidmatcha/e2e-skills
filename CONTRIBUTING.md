@@ -77,6 +77,8 @@ E2E_SKILLS_NODE_BIN="$(command -v node)" /bin/bash -p scripts/ci/ci-local.sh
 
 The override clears the same checks as the defaults: it must be an absolute path to a regular executable file that is not group- or world-writable and does not live inside the repository. A Node the gate cannot trust fails the stage rather than being used.
 
+The Node scanner suite runs its test files with one worker fewer than the CPU cores, between 2 and 4. On a busy machine, lower it with `E2E_NODE_TEST_CONCURRENCY=2` (any integer from 1 to 16).
+
 Selected focused checks are listed below. The default gate validates the current product and common harness regressions using local fixtures; historical result replay is a separate opt-in command described under [Benchmark evidence](#benchmark-evidence).
 
 ```bash
