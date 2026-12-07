@@ -60,14 +60,14 @@ bash scripts/dev/reinstall-skills.sh
 
 `--plan` prints the selected groups and reasons without executing the suites. Shared security, syntax, documentation and contract checks always run during a scoped execution. The selector includes deleted paths and both sides of renames. Shared infrastructure changes, unknown paths or an unavailable comparison select the full suite. Scoped success lists what was omitted and does not claim full validation.
 
-Pull-request CI uses the same selector against the PR base. Main pushes and manual workflow runs execute the full suite. Before a release, run the full suite on the final stable snapshot:
+Pull-request CI uses the same selector against the PR base. Main pushes, a weekly schedule and manual workflow runs execute `--all`. Before a release, run `--all` on the final stable snapshot:
 
 ```bash
-/bin/bash -p scripts/ci/ci-local.sh --full
+/bin/bash -p scripts/ci/ci-local.sh --all
 /bin/bash -p scripts/ci/pre-push-security.sh
 ```
 
-No arguments still run the full suite; `--quiet` changes output only. A scoped run does not replace the release gate, the Linux shipped-script checks or the generator host smoke tests required for relevant behavior changes.
+No arguments still run the full product suite (`--full`); `--quiet` changes output only. `--all` adds two groups that guard no shipped behavior: `legacy`, the mechanism suites of the frozen 2026-10-22 shell scanner oracle (digest-pinned, not the Node product), and `experimental`, repository-only tooling (the `scripts/rotten-green/` assertion flip and the fixed-fault pilot in `scripts/evals/hybrid-check-pilot/`). A scoped run selects either group when its own paths change. A scoped run does not replace the release gate, the Linux shipped-script checks or the generator host smoke tests required for relevant behavior changes.
 
 `ci-local.sh` runs one Node.js stage and resolves Node from `/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin`, or `/bin`. If your Node comes from a version manager (nvm, fnm, asdf), point the gate at it explicitly:
 

@@ -35,6 +35,14 @@ class ScopeTests(unittest.TestCase):
             ('scripts/ast-grep-rules/sg-postfix-empty-expect.yml', {'postfix'}),
             ('examples/react-optimistic-write/index.html', {'evidence', 'selfscan'}),
             ('skills/e2e-debugger/SKILL.md', {'install', 'parity', 'verification'}),
+            ('scripts/rotten-green/flip.mjs', {'experimental', 'selfscan'}),
+            ('scripts/evals/rotten-green/cases.py', {'experimental'}),
+            ('scripts/ci/test-cypress-flip.py', {'experimental'}),
+            ('scripts/evals/hybrid-check-pilot/check.py', {'experimental', 'tooling'}),
+            ('scripts/ci/test-reviewer-check.py', {'experimental'}),
+            ('scripts/ci/test-scanner-worker-integration.py', {'legacy', 'scanner', 'tooling'}),
+            ('scripts/ci/fixtures/legacy-scanner/oracle.json.gz', {'legacy', 'scanner', 'tooling'}),
+            ('scripts/ci/lib/legacy_scanner_oracle.py', {'legacy', 'scanner', 'tooling'}),
         ):
             mode, _, groups = SCOPE.select([path])
             self.assertEqual(mode, 'scoped', path)
@@ -46,6 +54,9 @@ class ScopeTests(unittest.TestCase):
         all_skills = ['skills/' + name + '/SKILL.md' for name in (
             'e2e-debugger', 'e2e-reviewer', 'playwright-test-generator')]
         self.assertEqual(set(SCOPE.select(all_skills)[2]), set(SCOPE.GROUPS))
+        # Frozen and experimental groups never ride along with product edits.
+        self.assertFalse(set(SCOPE.EXTRA_GROUPS) & set(SCOPE.GROUPS))
+        self.assertFalse(set(SCOPE.EXTRA_GROUPS) & set(SCOPE.select(all_skills)[2]))
         # The removed debugger skills are no longer a known domain: a path that
         # brings one back is unknown and forces full CI, where review.sh fails.
         for path in ('skills/playwright-debugger/SKILL.md', 'skills/cypress-debugger/SKILL.md'):
@@ -169,12 +180,31 @@ class ScopeTests(unittest.TestCase):
             result = run('--full')
             self.assertEqual(result.returncode, 0, result.stdout)
             self.assertIn('all checks passed', result.stdout)
+            self.assertIn('--all only: legacy', result.stdout)
             self.assertIn('test-reviewer-scanner.py', log.read_text())
+            for frozen in ('test-scanner-worker-integration.py', 'test-rotten-green.py', 'test-reviewer-check.py'):
+                self.assertNotIn(frozen, log.read_text())
+            log.unlink()
+            result = run('--all')
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertIn('including frozen and experimental groups', result.stdout)
+            for suite in ('test-reviewer-scanner.py', 'test-scanner-worker-integration.py',
+                          'test-rotten-green.py', 'test-cypress-flip.py', 'test-reviewer-check.py'):
+                self.assertIn(suite, log.read_text())
+            log.unlink()
+            (root / 'scripts/rotten-green').mkdir()
+            (root / 'scripts/rotten-green/flip.mjs').write_text('change')
+            result = run('--changed', 'HEAD')
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertIn('test-rotten-green.py', log.read_text())
+            self.assertNotIn('test-reviewer-scanner.py', log.read_text())
+            (root / 'scripts/rotten-green/flip.mjs').unlink()
             (ci / 'test-generator-router.py').write_text('raise SystemExit(17)\n')
             result = run('--changed', 'HEAD')
             self.assertNotEqual(result.returncode, 0)
             self.assertIn('test-generator-router.py failed', result.stdout)
-            for args in (('--unknown',), ('--changed',), ('--full', '--changed', 'HEAD')):
+            for args in (('--unknown',), ('--changed',), ('--full', '--changed', 'HEAD'),
+                         ('--all', '--full'), ('--all', '--changed', 'HEAD')):
                 self.assertEqual(run(*args).returncode, 2)
             for flag in ('E2E_SKILLS_SKIP_CI_LOCAL', 'E2E_SKILLS_SKIP_SECURITY',
                          'E2E_SKILLS_SKIP_PARITY_SMOKE', 'E2E_SKILLS_SKIP_SMELL_SCAN'):

@@ -229,7 +229,10 @@ def main() -> None:
     assert 'const metadata = fs.statSync(process.execPath);' in workflow
     assert '(metadata.mode & 0o022) !== 0' in workflow
     assert "/bin/bash -p scripts/ci/ci-local.sh" in workflow
-    assert 'ci_args=(--full)' in workflow
+    assert 'ci_args=(--all)' in workflow
+    assert re.search(r'(?m)^  schedule:\n    - cron: "[^"]+"$', workflow), "weekly --all run"
+    assert 'run_python scripts/ci/test-scanner-try-catch-v1.py' in ci_local.split('if selected legacy;')[0], \
+        "current scan.sh suite must stay in the product groups"
     assert 'ci_args=(--changed "$CI_BASE_SHA")' in workflow
     assert 'if [[ "$CI_EVENT_NAME" == pull_request ]]; then' in workflow
     assert 'CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}' in workflow

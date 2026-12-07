@@ -4,6 +4,10 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Weekly --all run: frozen shell-oracle and experimental tooling suites
+  # also see host tool drift when main is quiet.
+  schedule:
+    - cron: "41 5 * * 1"
   workflow_dispatch:
 
 jobs:
@@ -79,7 +83,9 @@ jobs:
           CI_EVENT_NAME: ${{ github.event_name }}
           CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          ci_args=(--full)
+          # Main pushes, the weekly schedule and manual runs include the frozen
+          # and experimental groups; pull requests select from the PR diff.
+          ci_args=(--all)
           if [[ "$CI_EVENT_NAME" == pull_request ]]; then
             ci_args=(--changed "$CI_BASE_SHA")
           fi

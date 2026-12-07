@@ -10,6 +10,15 @@ import subprocess
 GROUPS = ('generator', 'verification', 'install', 'behavioral',
           'evidence', 'holdout', 'scanner', 'harness', 'fixtures', 'tooling',
           'preflight', 'postfix', 'parity', 'selfscan')
+# Frozen shell-oracle and experimental repository-tooling suites run in
+# `ci-local.sh --all`; a scoped run selects one only when its own paths change.
+EXTRA_GROUPS = ('legacy', 'experimental')
+EXPERIMENTAL_PATHS = ('scripts/rotten-green/', 'scripts/evals/rotten-green/',
+                      'scripts/evals/hybrid-check-pilot/')
+EXPERIMENTAL_FILES = ('scripts/evals/run-rotten-green-fixtures.py',
+                      'scripts/evals/run-cypress-flip-fixtures.py',
+                      'scripts/ci/test-rotten-green.py', 'scripts/ci/test-cypress-flip.py',
+                      'scripts/ci/test-reviewer-check.py', 'scripts/dev/linux-flip-check.sh')
 
 
 def select(paths):
@@ -40,8 +49,16 @@ def select(paths):
         elif path in ('scripts/evals/run-reviewer-holdout.py',
                       'scripts/evals/compare-reviewer-holdouts.py'):
             selected.update(('harness', 'holdout', 'behavioral'))
+        elif path.startswith(EXPERIMENTAL_PATHS) or path in EXPERIMENTAL_FILES:
+            selected.add('experimental')
+            if path.startswith('scripts/evals/hybrid-check-pilot/'):
+                # Its adapter contracts and Notepad fixture stay in tooling.
+                selected.add('tooling')
+        elif path.startswith('scripts/ci/fixtures/legacy-scanner/') or path == 'scripts/ci/lib/legacy_scanner_oracle.py':
+            # Node differential tests and ESLint-path suites also read the oracle.
+            selected.update(('legacy', 'scanner', 'tooling'))
         elif path.startswith(('scripts/ci/test-scanner-', 'scripts/ci/test-reviewer-scanner.')):
-            selected.update(('scanner', 'tooling', 'selfscan'))
+            selected.update(('scanner', 'tooling', 'selfscan', 'legacy'))
         elif path in ('scripts/pr-preflight.sh', 'scripts/ci/test-pr-preflight.py'):
             selected.add('preflight')
         elif path in ('scripts/verify-fixes.sh', 'scripts/ci/test-verify-fixes.py') or path.startswith('scripts/ast-grep-rules/'):
@@ -53,7 +70,7 @@ def select(paths):
         if path.endswith(('.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs', '.mts', '.cts')):
             selected.add('selfscan')
     return 'scoped', 'changed paths classified: ' + str(len(paths)), tuple(
-        group for group in GROUPS if group in selected)
+        group for group in GROUPS + EXTRA_GROUPS if group in selected)
 
 
 def changed_paths(root, base):
