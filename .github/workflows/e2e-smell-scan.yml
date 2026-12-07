@@ -153,8 +153,9 @@ jobs:
   live-fixture-reproduction:
     # Run the real browser matrix for every published main snapshot while
     # keeping pull-request feedback deterministic and fast. Manual dispatch
-    # remains available for an explicit rerun.
-    if: github.event_name != 'pull_request'
+    # remains available for an explicit rerun; the weekly schedule does not
+    # rerun it.
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: read

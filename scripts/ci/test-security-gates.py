@@ -245,7 +245,8 @@ def main() -> None:
     assert '< "$RUNNER_TEMP/ci-local-report.txt"' in workflow
     assert "tee ci-local-report.txt" not in workflow
     assert "live-fixture-reproduction:" in workflow
-    assert "if: github.event_name != 'pull_request'" in workflow
+    # Main pushes and manual runs only: not pull requests, not the weekly schedule.
+    assert "if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'" in workflow
 
     hol_workflow = HOL_WORKFLOW.read_text(encoding="utf-8")
     assert "config: .plugin-scanner.toml" in hol_workflow
