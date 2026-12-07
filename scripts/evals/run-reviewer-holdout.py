@@ -3619,6 +3619,25 @@ def semantic_oracle_words(value: str) -> set[str]:
     return set(semantic_oracle_tokens(value))
 
 
+@functools.lru_cache(maxsize=1)
+def disclosure_window_words(content: str) -> tuple[frozenset[str], ...]:
+    """Word sets around each disclosure phrase in one file, computed once.
+
+    The windows depend only on the file content, not on the label, so every
+    label of the same file reuses them. Scanning them per label made the
+    vendored TypeScript bundle cost seconds per holdout invocation.
+    """
+    disclosure_text = normalize_disclosure_text(content)
+    return tuple(
+        frozenset(
+            semantic_oracle_words(
+                disclosure_text[max(0, match.start() - 180) : match.end() + 180]
+            )
+        )
+        for match in ORACLE_DISCLOSURE_RE.finditer(disclosure_text)
+    )
+
+
 def answer_leak_description(
     content: str,
     label: dict,
@@ -3668,21 +3687,12 @@ def answer_leak_description(
         and source_line in normalized
     ):
         return "source snippet"
-    disclosure_text = normalize_disclosure_text(content)
     required_matches = min(3, len(distinctive_terms))
     if (
         required_matches >= 2
         and any(
-            len(
-                distinctive_terms
-                & semantic_oracle_words(
-                    disclosure_text[
-                        max(0, match.start() - 180) : match.end() + 180
-                    ]
-                )
-            )
-            >= required_matches
-            for match in ORACLE_DISCLOSURE_RE.finditer(disclosure_text)
+            len(distinctive_terms & window_words) >= required_matches
+            for window_words in disclosure_window_words(content)
         )
     ):
         return "natural-language answer disclosure"

@@ -66,6 +66,75 @@ class ReviewerHarnessTest(unittest.TestCase):
         cls.isolation.HOLDOUT = cls.runner
         cls.isolation.COMPARATOR = cls.comparator
 
+    def test_leak_scan_reuses_file_windows_without_changing_verdicts(self):
+        # Reference: the per-label disclosure scan before the per-file window
+        # word sets were computed once. Every verdict must stay identical.
+        r = self.runner
+        from collections import Counter
+        from pathlib import PurePosixPath
+        import re
+
+        def reference(content, label, counts):
+            norm = r.normalize_oracle_text
+            normalized = norm(content)
+            file_name = norm(label['file'])
+            if norm(f"{label['file']} {label['line']}") in normalized:
+                return 'answer location'
+            for match in re.finditer(re.escape(file_name), normalized):
+                window = normalized[max(0, match.start() - 160):min(len(normalized), match.end() + 160)]
+                if not re.search(rf"(?<!\d){label['line']}(?!\d)", window):
+                    continue
+                if norm(label['pattern_id']) in window and norm(label['severity']) in window:
+                    return 'answer tuple'
+            for match in re.finditer(re.escape(norm(PurePosixPath(label['file']).name)), normalized):
+                window = normalized[max(0, match.start() - 200):min(len(normalized), match.end() + 200)]
+                if (re.search(rf"(?<!\d){label['line']}(?!\d)", window)
+                        and norm(label['pattern_id']) in window):
+                    return 'paraphrased answer tuple'
+            source_line = norm(label['source_line'])
+            source_terms = r.semantic_oracle_words(label['source_line'])
+            distinctive = {term for term in source_terms if counts[term] <= 2}
+            if (len(source_line) >= 18 and len(distinctive) >= 2
+                    and len(source_terms) >= 3 and source_line in normalized):
+                return 'source snippet'
+            disclosure_text = r.normalize_disclosure_text(content)
+            required = min(3, len(distinctive))
+            if required >= 2 and any(
+                len(distinctive & r.semantic_oracle_words(
+                    disclosure_text[max(0, match.start() - 180):match.end() + 180]
+                )) >= required
+                for match in r.ORACLE_DISCLOSURE_RE.finditer(disclosure_text)
+            ):
+                return 'natural-language answer disclosure'
+            return None
+
+        _, cases = r.load_cases(r.DEFAULT_CASES)
+        labels = [label for case in cases for label in case['labels']]
+        counts = Counter()
+        for label in labels:
+            counts.update(r.semantic_oracle_words(label['source_line']))
+        skill = ROOT / 'skills/e2e-reviewer'
+        contents = [
+            path.read_bytes().decode('utf-8', errors='ignore')
+            for path in r.skill_files(skill)
+            if 'vendor' not in path.relative_to(skill).parts
+        ]
+        pairs = [(content, label) for content in contents for label in labels]
+        # Synthetic disclosures: each label's own terms swept across the edge
+        # of the 180-character window, after and before the phrase.
+        for label in labels:
+            terms = ' '.join(sorted(r.semantic_oracle_words(label['source_line'])))
+            for gap in range(150, 190):
+                pairs.append((f"real finding {'x' * gap} {terms}", label))
+                pairs.append((f"{terms} {'y' * gap} must be flagged", label))
+        verdicts = Counter()
+        for content, label in pairs:
+            expected = reference(content, label, counts)
+            self.assertEqual(expected, r.answer_leak_description(content, label, counts))
+            verdicts[expected] += 1
+        self.assertGreater(verdicts['natural-language answer disclosure'], 0)
+        self.assertGreater(verdicts[None], 0)
+
     def test_codex_stream_rejects_tools_without_persisting_private_payloads(self):
         r = self.runner
         private = 'private-stream-payload-canary'

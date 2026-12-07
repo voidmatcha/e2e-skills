@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Repository tooling
+
+- The reviewer holdout runner computes the disclosure-window word sets of each skill file once instead of once per corpus label. Leak verdicts are unchanged; a new harness test compares every verdict with the previous per-label scan over the built-in corpus, the skill surface and synthetic disclosures swept across the window edge. A fake-runner call went from 13.7 s to 4.5 s. The runner's bytes changed, so reports now record a new `evaluator_sha256`. `compare-reviewer-holdouts.py` accepts only reports whose `evaluator_sha256` matches the runner in the same checkout, so reports made before this change cannot be compared from this checkout: rerun every arm, or compare old reports from the commit that produced them. Published results are unaffected because they replay from the archived source.
+
 ## [3.10.1] - 2026-12-07
 
 ### Changed
