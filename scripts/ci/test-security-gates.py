@@ -272,7 +272,7 @@ def main() -> None:
     # Only the reviewed fs-access capability signal may be downgraded, never dropped.
     assert hol_overrides == {"DATA_EXFIL_JS_FS_ACCESS": "medium"}, hol_overrides
     assert "[rules.disabled]" not in hol_config and "disabled =" not in hol_config
-    assert 'cisco_skill_scan: "on"' in hol_workflow
+    assert 'cisco_skill_scan: "off"' in hol_workflow
     assert 'trust_repository_policy: "true"' in hol_workflow
 
     with tempfile.TemporaryDirectory(prefix="security-path-shadow-") as temporary:

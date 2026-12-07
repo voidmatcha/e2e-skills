@@ -34,7 +34,9 @@ jobs:
           # .plugin-scanner.toml (test fixtures with fake credentials, eval in
           # tests) are ignored and the job fails on them.
           trust_repository_policy: "true"
-          # The Cisco sub-check is requested but install_cisco stays false, so
-          # the action reports it as unavailable (low) rather than running it.
-          cisco_skill_scan: "on"
+          # Cisco skill scan stays off: with install_cisco false it never runs,
+          # and its "unavailable" result has no file location, which GitHub code
+          # scanning rejects on SARIF upload. Turning it on needs install_cisco
+          # and a fresh review of its findings first.
+          cisco_skill_scan: "off"
           cisco_policy: balanced
