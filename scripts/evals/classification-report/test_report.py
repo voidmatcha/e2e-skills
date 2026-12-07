@@ -107,10 +107,13 @@ class Measurements(unittest.TestCase):
             counts.update(runner.semantic_oracle_words(label["source_line"]))
         content = "Expected finding: transfer balance change"
         runner.normalize_disclosure_text.cache_clear()
+        runner.disclosure_window_words.cache_clear()
         self.assertEqual(runner.answer_leak_description(content, first, counts),
                          "natural-language answer disclosure")
         self.assertIsNone(runner.answer_leak_description(content, second, counts))
-        self.assertEqual(runner.normalize_disclosure_text.cache_info().hits, 1)
+        # The second label reuses the file's normalized disclosure windows.
+        self.assertEqual(runner.disclosure_window_words.cache_info().hits, 1)
+        self.assertEqual(runner.normalize_disclosure_text.cache_info().misses, 1)
         changed = "Expected finding: profile badge label"
         self.assertIsNone(runner.answer_leak_description(changed, first, counts))
         self.assertEqual(runner.answer_leak_description(changed, second, counts),
@@ -118,6 +121,7 @@ class Measurements(unittest.TestCase):
         # Changing file content cannot reuse a prior positive or negative verdict.
         self.assertIsNone(runner.answer_leak_description("ordinary prose", first, counts))
         self.assertEqual(runner.normalize_disclosure_text.cache_info().currsize, 1)
+        self.assertEqual(runner.disclosure_window_words.cache_info().currsize, 1)
 
     def test_html_escapes_all_input_surfaces_including_raw_json(self):
         class Tags(HTMLParser):
