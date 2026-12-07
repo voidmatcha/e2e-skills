@@ -124,6 +124,28 @@ claim_case() {
   [ $(( (CASE_INDEX - 1) % PARITY_SHARD_COUNT )) -eq "$PARITY_SHARD_INDEX" ]
 }
 
+# Each review mutation names the review.sh section that owns its check, so
+# the case runs only that section (review.sh --only). A wrong mapping cannot
+# pass silently: the expected message is then missing and the case fails.
+# Unmapped names fall back to the full review.
+review_sections_for_case() {
+  case "$1" in
+    "Check 7"*) printf '%s' "Docs orphan check" ;;
+    "Check "*|"Removed skills"*) printf '%s' "Reviewer taxonomy parity" ;;
+    "README "*) printf '%s' "README i18n parity" ;;
+    "Language guard"*) printf '%s' "Language" ;;
+    "Framework scope"*) printf '%s' "Framework scope" ;;
+    "Trigger fixtures"*) printf '%s' "Skill trigger fixtures" ;;
+    "Inline verdict"*|"e2e-debugger"*) printf '%s' "Inline verdict contract" ;;
+    "Release pins"*) printf '%s' "Release pins" ;;
+    "Frontmatter YAML guard"*|"SKILL.md "*|"Codex plugin guard"*|"OpenAI YAML"*)
+      printf '%s' "Public skill surface" ;;
+    *) printf '' ;;
+  esac
+}
+TARGETED_REVIEWS=0
+FULL_REVIEWS=0
+
 run_review_without_duplicate_security() {
   # ci-local runs the real security gate before entering this disposable-copy
   # mutation suite, and assert_security_fails below executes it again for every
@@ -133,9 +155,17 @@ run_review_without_duplicate_security() {
   # same unchanged gate for every case without creating a skip path in either
   # canonical script.
   local output_name="$1"
+  local sections="${2:-}"
   local security="scripts/ci/pre-push-security.sh"
   local review_output=""
+  local review_args=(--quiet)
   [ "$output_name" = "output" ] || return 2
+  if [ -n "$sections" ]; then
+    review_args+=("--only=$sections")
+    TARGETED_REVIEWS=$((TARGETED_REVIEWS + 1))
+  else
+    FULL_REVIEWS=$((FULL_REVIEWS + 1))
+  fi
   PARITY_SECURITY_BACKUP="${security}.parity-real"
   [ ! -e "$PARITY_SECURITY_BACKUP" ] || {
     echo "test-parity: stale security backup in disposable copy" >&2
@@ -154,7 +184,7 @@ run_review_without_duplicate_security() {
   }
 
   local status=0
-  review_output=$(/bin/bash scripts/ci/review.sh --quiet 2>&1) || status=$?
+  review_output=$(/bin/bash scripts/ci/review.sh "${review_args[@]}" 2>&1) || status=$?
   /bin/rm -f -- "$security"
   /bin/mv -- "$PARITY_SECURITY_BACKUP" "$security" || return 2
   PARITY_SECURITY_BACKUP=""
@@ -168,7 +198,7 @@ assert_fails() {
   local output=""
   local status=0
   claim_case || return 0
-  run_review_without_duplicate_security output || status=$?
+  run_review_without_duplicate_security output "$(review_sections_for_case "$name")" || status=$?
   if [ "$status" -eq 0 ]; then
     echo "  [FAIL] $name — review.sh exited 0 on the mutation (a warning is not a gate failure)" >&2
     echo "$output" | sed 's/^/         /' >&2
@@ -1414,7 +1444,7 @@ restore "$file"
 if [ "$PARITY_SHARD_INDEX" -ne 0 ]; then
   echo ""
   echo "========================================"
-  echo "  Drift smoke: $PASS passed, $FAIL failed"
+  echo "  Drift smoke: $PASS passed, $FAIL failed (review runs: $TARGETED_REVIEWS targeted, $FULL_REVIEWS full)"
   echo "========================================"
   [ "$FAIL" -gt 0 ] && exit 1
   exit 0
@@ -1681,7 +1711,7 @@ rm -rf "$SCAN_FIXDIR"
 
 echo ""
 echo "========================================"
-echo "  Drift smoke: $PASS passed, $FAIL failed"
+echo "  Drift smoke: $PASS passed, $FAIL failed (review runs: $TARGETED_REVIEWS targeted, $FULL_REVIEWS full)"
 echo "========================================"
 
 [ "$FAIL" -gt 0 ] && exit 1

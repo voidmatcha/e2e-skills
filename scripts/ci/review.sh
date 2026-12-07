@@ -15,7 +15,29 @@ builtin shopt -u expand_aliases
 builtin unalias -a 2>/dev/null || true
 
 QUIET=0
-[ "${1:-}" = "--quiet" ] && QUIET=1
+# --only=NAME[,NAME...] runs just the named sections (spaces as written in the
+# section headers). It exists for the parity drift smoke test, which proves
+# each mutation is caught by its own check; ci-local.sh and the pre-push hook
+# always run every section. A partial run says so in its summary line.
+REVIEW_ONLY=""
+REVIEW_SECTIONS="Eval metadata|Security|Public skill surface|Skill trigger fixtures|Skill description budget|Reviewer taxonomy parity|Release pins|Framework scope|Inline verdict contract|Markdown links|Docs orphan check|README i18n parity|Language"
+for review_arg in "$@"; do
+  case "$review_arg" in
+    --quiet) QUIET=1 ;;
+    --only=?*)
+      REVIEW_ONLY="${review_arg#--only=}"
+      IFS=',' read -r -a review_requested <<< "$REVIEW_ONLY"
+      for review_name in "${review_requested[@]}"; do
+        case "|$REVIEW_SECTIONS|" in
+          *"|$review_name|"*) ;;
+          *) echo "review.sh: unknown --only section: $review_name" >&2; exit 2 ;;
+        esac
+      done
+      ;;
+    *) echo "usage: review.sh [--quiet] [--only=SECTION[,SECTION...]]" >&2; exit 2 ;;
+  esac
+done
+review_selected() { [ -z "$REVIEW_ONLY" ] || [[ ",$REVIEW_ONLY," == *",$1,"* ]]; }
 
 SCRIPT_DIR="${BASH_SOURCE[0]%/*}"
 [ "$SCRIPT_DIR" = "${BASH_SOURCE[0]}" ] && SCRIPT_DIR="."
@@ -39,6 +61,7 @@ ok() { [ "$QUIET" = "1" ] || echo "  [OK] $*"; PASSED=$((PASSED + 1)); }
 section() { [ "$QUIET" = "1" ] || { echo ""; echo "-- $* --"; }; }
 repo_files() { /usr/bin/git ls-files -co --exclude-standard -- "$@" 2>/dev/null; }
 
+if review_selected "Eval metadata"; then
 section "Eval metadata"
 eval_log=$(mktemp "${TMPDIR:-/tmp}/e2e-skills-evals.XXXXXX")
 if /bin/bash ./scripts/validate-evals.sh >"$eval_log" 2>&1; then
@@ -130,6 +153,9 @@ else
   err "python3 not available; cannot run eval convention check"
 fi
 
+fi
+
+if review_selected "Security"; then
 section "Security"
 if [ "${E2E_SKILLS_SKIP_SECURITY:-}" = "1" ]; then
   err "refusing E2E_SKILLS_SKIP_SECURITY=1; standalone review requires security"
@@ -155,6 +181,9 @@ else
   ok "workflow uses the bundled scanner without retired backend settings"
 fi
 
+fi
+
+if review_selected "Public skill surface"; then
 section "Public skill surface"
 if command -v python3 >/dev/null 2>&1; then
   if python3 - <<'PY'
@@ -265,6 +294,9 @@ else
   err "python3 unavailable; public skill/OpenAI YAML checks did not run"
 fi
 
+fi
+
+if review_selected "Skill trigger fixtures"; then
 section "Skill trigger fixtures"
 if command -v python3 >/dev/null 2>&1; then
   if python3 - <<'PY'
@@ -302,6 +334,9 @@ fi
 #     skills entirely — so a long description silently loses its tail, and with it any trigger
 #     phrases parked at the end. Front-load the use case and trigger words.
 # WARN threshold leaves headroom to add triggers later without hitting the hard cap by surprise.
+fi
+
+if review_selected "Skill description budget"; then
 section "Skill description budget"
 if command -v python3 >/dev/null 2>&1; then
   desc_out=$(python3 - "$REPO_ROOT" <<'PY'
@@ -364,6 +399,9 @@ else
   err "python3 not available; cannot run skill description budget check"
 fi
 
+fi
+
+if review_selected "Reviewer taxonomy parity"; then
 section "Reviewer taxonomy parity"
 if command -v python3 >/dev/null 2>&1; then
   if python3 - <<'PY'
@@ -883,6 +921,9 @@ else
   err "python3 not available; cannot run reviewer taxonomy parity check"
 fi
 
+fi
+
+if review_selected "Release pins"; then
 section "Release pins"
 # Every current-release pin (scanner package, skills tag, prose "pin X") must name
 # the manifest version, so a release bump cannot leave a functional pin behind,
@@ -955,6 +996,9 @@ else
   err "python3 not available; cannot run release pin check"
 fi
 
+fi
+
+if review_selected "Framework scope"; then
 section "Framework scope"
 if command -v python3 >/dev/null 2>&1; then
   if python3 - "$REPO_ROOT" <<'PY'
@@ -1179,6 +1223,9 @@ else
   err "python3 not available; cannot run skill trigger boundary check"
 fi
 
+fi
+
+if review_selected "Inline verdict contract"; then
 section "Inline verdict contract"
 # AGENTS.md rule 5: there are no dedicated subagents. Every verdict is reached
 # inline from one source of truth: the per-pattern contracts for reviewer
@@ -1310,6 +1357,9 @@ else
   err "python3 not available; cannot run inline verdict contract check"
 fi
 
+fi
+
+if review_selected "Markdown links"; then
 section "Markdown links"
 if command -v python3 >/dev/null 2>&1; then
   if python3 - <<'PY'
@@ -1365,6 +1415,9 @@ else
   err "python3 not available; cannot run markdown link check"
 fi
 
+fi
+
+if review_selected "Docs orphan check"; then
 section "Docs orphan check"
 if command -v python3 >/dev/null 2>&1; then
   if python3 - <<'PY'
@@ -1431,6 +1484,9 @@ else
   err "python3 not available; cannot run docs orphan check"
 fi
 
+fi
+
+if review_selected "README i18n parity"; then
 section "README i18n parity"
 if command -v python3 >/dev/null 2>&1; then
   if python3 - <<'PY'
@@ -1928,6 +1984,9 @@ else
   err "python3 unavailable; README i18n parity check did not run"
 fi
 
+fi
+
+if review_selected "Language"; then
 section "Language"
 if command -v python3 >/dev/null 2>&1; then
   language_hits=$(mktemp "${TMPDIR:-/tmp}/e2e-skills-language-hits.XXXXXX")
@@ -1989,9 +2048,15 @@ else
   err "python3 unavailable; language check did not run"
 fi
 
+fi
+
 echo ""
 echo "========================================"
-echo "  Review: $PASSED passed, $WARNINGS warnings, $ERRORS errors"
+if [ -n "$REVIEW_ONLY" ]; then
+  echo "  Review (partial, --only=$REVIEW_ONLY): $PASSED passed, $WARNINGS warnings, $ERRORS errors"
+else
+  echo "  Review: $PASSED passed, $WARNINGS warnings, $ERRORS errors"
+fi
 echo "========================================"
 
 [ "$ERRORS" -gt 0 ] && exit 1

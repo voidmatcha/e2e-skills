@@ -197,6 +197,10 @@ def main() -> None:
     for check in early_checks:
         assert ci_local.count(check) == 1, f"CI must run {check} exactly once"
     assert ci_local.index('step "Python isolation bootstrap"') < ci_local.index('step "Shell syntax"') < ci_local.index('step "Source and security contracts"') < ci_local.index('step "Review checks"')
+    # review.sh --only exists for the parity drift smoke test; gates run every section.
+    for gate in (CI_LOCAL, ROOT / "scripts/hooks/pre-push"):
+        gate_text = gate.read_text(encoding="utf-8")
+        assert "review.sh" in gate_text and "--only" not in gate_text, f"{gate.name} must run every review section"
     for historical in ("test-reviewer-evidence-v3.py", "test-reviewer-release-v1.py", "test-reviewer-holdout-v22.py"):
         assert historical not in ci_local, "historical evidence belongs in ci-evidence.sh"
 
