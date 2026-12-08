@@ -15,6 +15,8 @@
 
 ### Documentation
 
+- Agent setup now distinguishes generation-only gaps from review blockers, continues after confirmed scanner findings, preserves incomplete coverage, carries the original review request forward without another approval, and provides a concrete continuation prompt when a new session is needed.
+
 - `SETUP.md`: step-by-step setup written for a coding agent to follow (detect the host, install the pinned skills, verify with `e2e-skills doctor`, run the read-only scan, offer a review), asking before anything that writes project files.
 - README: the install section opens with a one-line prompt that points a coding agent at `SETUP.md` (all four languages).
 - README: the definition paragraph says findings are written for the agent to act on (line, evidence and fix).
