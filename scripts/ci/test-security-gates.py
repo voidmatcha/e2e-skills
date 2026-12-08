@@ -26,6 +26,8 @@ HOL_SCANNER_FALSE_POSITIVE_PATHS = {
     "scripts/ci/test-local-eslint-node.py",
     "scripts/evals/node-scanner-spike/local-eslint/run.mjs",
     "packages/scanner/test/credentials.test.mjs",
+    # Doctor redaction test uses a fixed fake secret, never a credential.
+    "packages/scanner/test/setup-doctor.test.mjs",
     "packages/scanner/test/config-context.test.mjs",
     "packages/scanner/test/probe-error-linkage.test.mjs",
     "packages/scanner/test/probe-cypress.test.mjs",

@@ -14,6 +14,8 @@ ignore_paths = [
   "scripts/ci/test-local-eslint-node.py",
   "scripts/evals/node-scanner-spike/local-eslint/run.mjs",
   "packages/scanner/test/credentials.test.mjs",
+  # Synthetic do-not-print-secret marker verifies doctor never emits private config values.
+  "packages/scanner/test/setup-doctor.test.mjs",
   # eval is source text parsed as a fixture, never executed by this test.
   "packages/scanner/test/config-context.test.mjs",
   # Context.eval( is part of a literal Cypress stack-frame string in fixture data, never executed.
