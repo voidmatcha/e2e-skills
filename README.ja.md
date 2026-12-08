@@ -22,9 +22,9 @@
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <strong>日本語</strong> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=4ea4346871a507084b708022a9673fa84bbc89e45c6702cb9acd181b76b25142; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=0f46e403f36750dee33bc272e5e9a594c850451a34b70d9d65eb215089382cb0; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
-**false-green テスト**とは、名前で示した動作が壊れていても成功する E2E（エンドツーエンド）テストのことです（always-passing test、vacuous assertion とも呼ばれます）。`e2e-skills` は、Claude Code、Codex、その他 50 以上のコーディング agent で使える、Playwright と Cypress の E2E テスト向けオープンソース skill 3 つと、無料のコマンドライン scanner です。スイートの中の false-green テストを見つけ、そうならないテストの作成と修正を手伝います。
+**false-green テスト**とは、名前で示した動作が壊れていても成功する E2E（エンドツーエンド）テストのことです（always-passing test、vacuous assertion とも呼ばれます）。`e2e-skills` は、Claude Code、Codex、その他 50 以上のコーディング agent で使える、Playwright と Cypress の E2E テスト向けオープンソース skill 3 つと、無料のコマンドライン scanner です。スイートの中の false-green テストを見つけ、そうならないテストの作成と修正を手伝います。指摘はエージェントがそのまま対応できるよう、行、根拠、修正案をまとめて示します。
 
 - **よくあります。** 主に人が保守する人気プロジェクト（スター 1,000 以上）の約 20 件に 1 件が、ログイン、決済、データ削除といった重要なフローの false-green テストを抱えています。そのうち 7 件では、実際に機能を壊してもテストは成功したままでした（[方法と限界](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)）。
 - **ほとんどを検出できます。** 検査前に分けておいた 2 組の実際のバグでは、maintainer が後で修正した false green 179 件のうち 145 件を pipeline が検出しました（[方法と限界](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)）。

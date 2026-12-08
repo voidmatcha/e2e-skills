@@ -22,7 +22,7 @@
 <strong>English</strong> | <a href="README.ko.md">한국어</a> | <a href="README.ja.md">日本語</a> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-A **false-green test** is an end-to-end test that passes even when the behavior it names is broken (also called an always-passing test or a vacuous assertion). `e2e-skills` provides three open-source skills for Playwright and Cypress end-to-end (E2E) testing with Claude Code, Codex and 50+ other coding agents, plus a free command-line scanner. They find false-green tests in your suite and help you write and fix tests that cannot pass that way.
+A **false-green test** is an end-to-end test that passes even when the behavior it names is broken (also called an always-passing test or a vacuous assertion). `e2e-skills` provides three open-source skills for Playwright and Cypress end-to-end (E2E) testing with Claude Code, Codex and 50+ other coding agents, plus a free command-line scanner. They find false-green tests in your suite and help you write and fix tests that cannot pass that way. Each finding is written for your agent to act on: the line, the evidence and a fix.
 
 - **They are common.** About 1 in 20 popular, human-maintained projects (1k+ stars) ships a false-green test of a critical flow such as sign-in, payments or data deletion; in seven of them we broke the feature and the test stayed green ([method and limits](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)).
 - **It catches most of them.** On two sets of real bugs set aside before testing, the pipeline caught 145 of 179 false greens that maintainers later fixed ([method and limits](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)).
