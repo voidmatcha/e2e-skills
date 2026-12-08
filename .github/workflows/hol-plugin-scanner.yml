@@ -40,3 +40,12 @@ jobs:
           # and a fresh review of its findings first.
           cisco_skill_scan: "off"
           cisco_policy: balanced
+
+      - name: Retain scanner report on failure
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hol-plugin-scanner-report
+          path: ai-plugin-scanner.sarif
+          if-no-files-found: warn
+          retention-days: 14

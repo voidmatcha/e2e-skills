@@ -256,6 +256,11 @@ def main() -> None:
 
     hol_workflow = HOL_WORKFLOW.read_text(encoding="utf-8")
     assert "config: .plugin-scanner.toml" in hol_workflow
+    retention_step = hol_workflow.split("- name: Retain scanner report on failure", 1)[1]
+    assert "if: always()" in retention_step
+    assert "path: ai-plugin-scanner.sarif" in retention_step
+    assert "if-no-files-found: warn" in retention_step
+    assert "continue-on-error" not in hol_workflow, "report retention must not weaken the scan gate"
     assert HOL_CONFIG.is_file(), "missing narrow HOL scanner false-positive policy"
     hol_config = HOL_CONFIG.read_text(encoding="utf-8")
     scanner_section = re.search(
