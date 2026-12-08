@@ -22,7 +22,7 @@
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <strong>日本語</strong> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=383088caf2b3b8178bc268be1cfa2c429b67aca9f0d2c302469e6b40ac9eaeb6; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=7ec64011a18fcb4b8f30f68b16b6c0ce5311f6e7f353db330229e7d6e0fdafc3; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **false-green テスト**とは、名前で示した動作が壊れていても成功する E2E（エンドツーエンド）テストのことです（always-passing test、vacuous assertion とも呼ばれます）。`e2e-skills` は、Claude Code、Codex、その他 50 以上のコーディング agent で使える、Playwright と Cypress の E2E テスト向けオープンソース skill 3 つと、無料のコマンドライン scanner です。スイートの中の false-green テストを見つけ、そうならないテストの作成と修正を手伝います。指摘はエージェントがそのまま対応できるよう、行、根拠、修正案をまとめて示します。
 
@@ -472,7 +472,7 @@ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.1 e2e-skills scan path/t
 - [ローカル E2E ルールブリッジと推奨 lint](docs/installation.md#optional-project-lint)
 - [ロードマップ](docs/roadmap.md)
 - [ESLint を入口に](docs/eslint-front-door.md)
-- デモ動画の [MP4](docs/assets/demo.mp4) と [GIF](docs/assets/demo.gif)
+- デモ動画の [MP4](docs/assets/demo.mp4)
 
 </details>
 

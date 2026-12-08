@@ -470,7 +470,7 @@ Bundled checks read `.ts`, `.js`, `.tsx`, `.jsx`, `.mts`, `.mjs`, `.cts`, and `.
 - [Local E2E rule bridge and recommended lint](docs/installation.md#optional-project-lint)
 - [Roadmap](docs/roadmap.md)
 - [ESLint as the front door](docs/eslint-front-door.md)
-- Demo video as [MP4](docs/assets/demo.mp4) or [GIF](docs/assets/demo.gif)
+- Demo video as [MP4](docs/assets/demo.mp4)
 
 </details>
 

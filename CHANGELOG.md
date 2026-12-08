@@ -8,6 +8,7 @@
 - README: the install section opens with a one-line prompt that points a coding agent at `SETUP.md` (all four languages).
 - README: the definition paragraph says findings are written for the agent to act on (line, evidence and fix).
 - README: the top image is now a real finding on `examples/locator-truthiness` (the line, why it always passes, the fix) rendered from scanner and reviewer output; it replaces the 1.5 MB banner with a 77 KB PNG.
+- README image weight: the GIF download link is dropped (the inline short GIF and the MP4 cover it); the Kimi screenshot is resized and recompressed (238 KB to 45 KB) and the inline demo GIF is re-optimized (969 KB to 681 KB, same 71 frames and 7.2 s).
 
 ## [3.10.1] - 2026-12-07
 
