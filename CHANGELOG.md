@@ -9,6 +9,10 @@
 - `ci-local.sh --all` adds two groups that guard no shipped behavior and leave the default `--full` run: `legacy` (the mechanism suites of the frozen 2026-10-22 shell scanner oracle, plus the legacy half of the rule-cap suite) and `experimental` (the `scripts/rotten-green/` assertion flip and the fixed-fault pilot). Hosted CI runs `--all` on main pushes, on a new weekly schedule and on manual runs; `--all` is the release gate. A scoped run selects either group when its own paths change. The current `scan.sh` checks that sat in the frozen stage (try/catch detection, scanning with network denied) stay in the product groups. Measured directly, the moved suites take 354 s (legacy 188 s, legacy rule cap 80 s, experimental 86 s).
 - `review.sh --only=SECTION[,SECTION...]` runs just the named sections and labels its summary as partial. The parity drift smoke test uses it so each mutation case runs only the section that owns its check; a case mapped to the wrong section fails because its expected message is missing, and unmapped cases still run the full review. `ci-local.sh` and the pre-push hook always run every section, and a security-gate test pins that. `review.sh` now rejects unknown arguments. The drift smoke test went from 122 s to 46 s.
 
+### Correction
+
+- The 3.10.1 notes said the HOL Plugin Scanner runs its Cisco skill scan on every push and pull request. It never ran: the workflow left `install_cisco` false, so the action reported the sub-check as unavailable. Since `65277eab` the workflow sets `cisco_skill_scan: "off"`, because that location-less result made GitHub code scanning reject the SARIF upload; turning it on needs `install_cisco` and a review of its findings. Since `b75af2c7` the workflow sets `trust_repository_policy: "true"`, which action v1.2.821 requires before the reviewed exceptions in `.plugin-scanner.toml` affect the verdict.
+
 ## [3.10.1] - 2026-12-07
 
 ### Changed
