@@ -159,7 +159,7 @@ Two more merged fixes look similar but did not make a test always pass. They are
 ## Find these shapes in your suite
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.1 e2e-skills scan tests/ --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.2 e2e-skills scan tests/ --format text
 ```
 
 On minimal copies of the ten shapes above, scanner 3.10.1 reports shapes 1 to 6 and 8 to 10 as confirmed P0 findings or P0 candidates, and shape 7 as a P1 candidate; real code is less tidy, so treat that as a smoke check, not a catch rate. `e2e-reviewer` then reads each one in context and decides whether the test really can pass while the feature is broken. See the [README](../README.md) for installation.

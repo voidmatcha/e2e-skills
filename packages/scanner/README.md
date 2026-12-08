@@ -10,7 +10,7 @@
 ## Quick start
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.1 e2e-skills scan path/to/tests --format text --fail-on p0 --allow-incomplete
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.2 e2e-skills scan path/to/tests --format text --fail-on p0 --allow-incomplete
 ```
 
 `INCOMPLETE` means some code was not analysed: exit 0 with `INCOMPLETE` is not a clean result. The text report groups causes under **Why incomplete** and lists locations under "Unresolved analysis"; `--format json` adds `incompleteSummary` and retains all locations under `execution.diagnostics`. Terms are explained in the [glossary](https://github.com/voidmatcha/e2e-skills/blob/main/docs/scanner-cli.md#glossary).

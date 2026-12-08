@@ -201,6 +201,7 @@ run_python scripts/ci/test-python-invocation.py ||
 run_python scripts/ci/test-eval-schema.py ||
   fail "test-eval-schema.py"
 run_python scripts/ci/test-ci-scope.py || fail "test-ci-scope.py"
+run_python scripts/ci/test-frozen-suite-runner.py || fail "test-frozen-suite-runner.py"
 run_python scripts/ci/test-skill-audit.py || fail "test-skill-audit.py"
 run_python scripts/ci/test-self-scan-view.py ||
   fail "test-self-scan-view.py"
@@ -294,6 +295,7 @@ run_python scripts/ci/test-codex-manifest.py ||
   fail "test-codex-manifest.py"
 run_python scripts/ci/test-codex-smoke-contract.py ||
   fail "test-codex-smoke-contract.py"
+run_python scripts/evals/host-first-use/test_smoke.py || fail "host-first-use/test_smoke.py"
 run_python scripts/ci/test-reinstall-skills.py ||
   fail "test-reinstall-skills.py"
 "$NODE_BIN" --test scripts/ci/test-all-in-one-install-node.mjs ||
@@ -361,30 +363,9 @@ fi
 
 if selected legacy; then
 step "Frozen shell oracle mechanism contracts (not Node product)"
-run_python scripts/ci/test-scanner-scope-graph.py ||
-  fail "test-scanner-scope-graph.py"
-run_python scripts/ci/test-scanner-scope-watch.py ||
-  fail "test-scanner-scope-watch.py"
-run_python scripts/ci/test-scanner-scope-lexer.py ||
-  fail "test-scanner-scope-lexer.py"
-run_python scripts/ci/test-scanner-scope-paths.py ||
-  fail "test-scanner-scope-paths.py"
-run_python scripts/ci/test-scanner-scope-worker.py ||
-  fail "test-scanner-scope-worker.py"
-run_python scripts/ci/test-scanner-worker-integration.py ||
-  fail "test-scanner-worker-integration.py"
-run_python scripts/ci/test-scanner-catch-discovery.py ||
-  fail "test-scanner-catch-discovery.py"
-run_python scripts/ci/test-scanner-conditional-discovery.py ||
-  fail "test-scanner-conditional-discovery.py"
-run_python scripts/ci/test-scanner-conditional-integration.py ||
-  fail "test-scanner-conditional-integration.py"
-run_python scripts/ci/test-scanner-assertion-token-guard.py ||
-  fail "test-scanner-assertion-token-guard.py"
-run_python scripts/ci/test-scanner-rule-scope-predicate-cache.py ||
-  fail "test-scanner-rule-scope-predicate-cache.py"
-run_python scripts/ci/test-scanner-bounded-rule-v1.py LegacyBoundedRuleTests ||
-  fail "test-scanner-bounded-rule-v1.py LegacyBoundedRuleTests"
+# Keep the original twelve suite invocations and every test inside them. Only
+# independent process-owned fixture roots overlap, with at most two suites.
+run_python scripts/ci/run-frozen-suites.py || fail "run-frozen-suites.py"
 
 fi
 

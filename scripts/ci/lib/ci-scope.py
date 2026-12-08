@@ -54,6 +54,8 @@ def select(paths):
             if path.startswith('scripts/evals/hybrid-check-pilot/'):
                 # Its adapter contracts and Notepad fixture stay in tooling.
                 selected.add('tooling')
+        elif path in ('scripts/ci/run-frozen-suites.py', 'scripts/ci/test-frozen-suite-runner.py'):
+            selected.add('legacy')
         elif path.startswith('scripts/ci/fixtures/legacy-scanner/') or path == 'scripts/ci/lib/legacy_scanner_oracle.py':
             # Node differential tests and ESLint-path suites also read the oracle.
             selected.update(('legacy', 'scanner', 'tooling'))

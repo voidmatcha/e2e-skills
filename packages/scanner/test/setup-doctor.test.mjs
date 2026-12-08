@@ -496,3 +496,85 @@ test('generation blocks a differing project generator that could shadow the curr
   assert.equal(report.capabilities.generation.status, 'BLOCKED');
   assert.ok(report.capabilities.generation.blockers.some(entry => entry.component === 'generator' && entry.status === 'DUPLICATE_SKILL_COPIES'));
 });
+
+test('Codex reports exact disabled skill directives without claiming effective session readiness', async () => {
+  const f = fixture(), reviewer = installReviewer(f.home, 'codex'), config = path.join(f.home, '.codex/config.toml');
+  fs.mkdirSync(path.dirname(config), { recursive: true });
+  const prefix = '[private_service]\ntoken="do-not-print-secret"\n';
+  fs.writeFileSync(config, prefix + '[[skills.config]]\nname="e2e-reviewer"\nenabled=false\n');
+  const before = snapshotFiles(f.home);
+  const report = await doctor(repo, setup, { host: 'codex', scannerNode: availableNode }, { HOME: f.home });
+  assert.equal(report.capabilities.review.status, 'FILES_READY', 'file readiness is separate from session configuration');
+  assert.equal(report.capabilities.review.session, 'UNKNOWN');
+  assert.equal(report.session_configuration.status, 'CHECK_REQUIRED');
+  assert.equal(report.session_configuration.effective_session, 'UNKNOWN');
+  assert.ok(report.session_configuration.checks.some(entry => entry.path === config && entry.skill_path === path.join(reviewer, 'SKILL.md') && entry.status === 'DISABLED' && entry.selector === 'name'));
+  assert.ok(report.session_configuration.required_probes.every(entry => entry.status === 'NOT_RUN'));
+  assert.equal(JSON.stringify(report).includes('do-not-print-secret'), false);
+  assert.ok(report.next_steps.some(step => step.includes('observed host configuration needs verification before invoking')));
+  assert.equal(report.next_steps.some(step => step.includes('invoke e2e-reviewer now without asking again')), false);
+  assert.deepEqual(snapshotFiles(f.home), before);
+});
+test('Codex last matching name/path skill rule wins inside a config, with project scope kept conditional', async () => {
+  const f = fixture(), reviewer = installReviewer(f.home, 'codex'), config = path.join(f.home, '.codex/config.toml'), project = path.join(f.home, 'project');
+  fs.mkdirSync(path.dirname(config), { recursive: true }); fs.mkdirSync(path.join(project, '.codex'), { recursive: true });
+  const target = path.join(reviewer, 'SKILL.md');
+  fs.writeFileSync(config, `[[skills.config]]\nname="e2e-reviewer"\nenabled=false\n[[skills.config]]\npath=${JSON.stringify(target)}\nenabled=true\n`);
+  fs.writeFileSync(path.join(project, '.codex/config.toml'), '[[skills.config]]\nname="e2e-reviewer"\nenabled=false\n');
+  const report = await doctor(repo, setup, { host: 'codex', project, scannerNode: availableNode }, { HOME: f.home });
+  const checks = report.session_configuration.checks.filter(entry => entry.skill_path === target);
+  assert.deepEqual(checks.map(({ scope, status, rule_index }) => ({ scope, status, rule_index })), [
+    { scope: 'user', status: 'ENABLED', rule_index: 1 }, { scope: 'project', status: 'DISABLED', rule_index: 0 }]);
+  assert.equal(report.session_configuration.effective_session, 'UNKNOWN');
+  assert.ok(report.session_configuration.unobserved.some(item => item.includes('project trust')));
+});
+test('a generator-only disabled rule does not tell a ready reviewer to stop', async () => {
+  const f = fixture(); installReviewer(f.home, 'codex');
+  fs.mkdirSync(path.join(f.home, '.codex'), { recursive: true });
+  fs.writeFileSync(path.join(f.home, '.codex/config.toml'), '[[skills.config]]\nname="playwright-test-generator"\nenabled=false\n');
+  const report = await doctor(repo, setup, { host: 'codex', scannerNode: availableNode }, { HOME: f.home });
+  assert.equal(report.session_configuration.status, 'CHECK_REQUIRED');
+  assert.ok(report.session_configuration.checks.every(entry => entry.skill === 'playwright-test-generator'));
+  assert.ok(report.next_steps.some(step => step.includes('invoke e2e-reviewer now without asking again')));
+});
+test('invalid skill selectors and unsafe config files stay unknown without leaking file contents', async () => {
+  const f = fixture(), config = path.join(f.home, '.codex/config.toml'); installReviewer(f.home, 'codex');
+  fs.mkdirSync(path.dirname(config), { recursive: true });
+  const run = () => doctor(repo, setup, { host: 'codex', scannerNode: availableNode }, { HOME: f.home });
+  for (const content of ['[[skills.config]]\npath="relative/SKILL.md"\nenabled=false\n', '[[skills.config]]\nname="e2e-reviewer"\npath="/tmp/SKILL.md"\nenabled=false\n', '[skills]\nconfig="do-not-print-invalid-value"\n']) {
+    fs.writeFileSync(config, content);
+    const report = await run();
+    assert.ok(report.session_configuration.checks.some(entry => entry.path === config && entry.status === 'INVALID_SKILL_RULES'));
+    assert.equal(JSON.stringify(report.session_configuration).includes('do-not-print-invalid-value'), false);
+    assert.equal(report.capabilities.review.session, 'UNKNOWN');
+  }
+  fs.unlinkSync(config);
+  const secret = path.join(f.home, 'secret'); fs.writeFileSync(secret, 'do-not-read-secret'); fs.symlinkSync(secret, config);
+  const unsafe = await run();
+  assert.ok(unsafe.session_configuration.checks.some(entry => entry.path === config && entry.status === 'UNREADABLE_OR_INVALID'));
+  assert.equal(JSON.stringify(unsafe).includes('do-not-read-secret'), false);
+});
+test('Claude plugin switches are observed by scope and do not attest the selected running plugin', async () => {
+  const f = fixture(), project = path.join(f.home, 'project'); installReviewer(f.home, 'claude');
+  fs.mkdirSync(path.join(project, '.claude'), { recursive: true });
+  const user = path.join(f.home, '.claude/settings.json'), local = path.join(project, '.claude/settings.local.json');
+  fs.writeFileSync(user, '{"enabledPlugins":{"e2e-skills@voidmatcha":false},"env":{"SECRET":"do-not-print"}}');
+  fs.writeFileSync(local, '{"enabledPlugins":{"e2e-skills@voidmatcha":true}}');
+  const report = await doctor(repo, setup, { host: 'claude', project, scannerNode: availableNode }, { HOME: f.home });
+  assert.deepEqual(report.session_configuration.checks.map(({ scope, path: file, status, plugin }) => ({ scope, path: file, status, plugin })), [
+    { scope: 'user', path: user, status: 'DISABLED', plugin: 'e2e-skills@voidmatcha' }, { scope: 'project', path: local, status: 'ENABLED', plugin: 'e2e-skills@voidmatcha' }]);
+  assert.equal(report.session_configuration.effective_session, 'UNKNOWN');
+  assert.equal(JSON.stringify(report).includes('do-not-print'), false);
+});
+test('a clean config inspection requests explicit runtime probes and never promotes UNKNOWN', async () => {
+  const f = fixture(); installReviewer(f.home, 'codex');
+  const report = await doctor(repo, setup, { host: 'codex', scannerNode: availableNode }, { HOME: f.home });
+  assert.equal(report.session_configuration.status, 'NO_OBSERVED_BLOCKERS');
+  assert.deepEqual(report.session_configuration.checks, []);
+  assert.equal(report.session_configuration.effective_session, 'UNKNOWN');
+  assert.equal(report.readiness, 'UNKNOWN'); assert.equal(report.session_tools, 'UNKNOWN');
+  assert.ok(report.session_configuration.required_probes.some(entry => entry.capability === 'review' && entry.action.includes('loaded skill path') && entry.status === 'NOT_RUN'));
+  const { doctorSummary } = await import('../src/setup-cli.mjs');
+  assert.match(doctorSummary(report, f.home), /Session configuration: NO_OBSERVED_BLOCKERS; effective running session UNKNOWN/);
+  assert.match(doctorSummary(report, f.home), /Session probes NOT_RUN/);
+});

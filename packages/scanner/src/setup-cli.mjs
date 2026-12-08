@@ -371,6 +371,68 @@ export function managerNode(home, version = nodeVersionOutput, uid = process.get
   }
   return null;
 }
+// These observations describe selected configuration files, not the effective
+// configuration of a running host. CLI/profile/managed settings and project
+// trust can change which rules actually apply.
+function sessionConfiguration(report, opts, env, setup, parseToml) {
+  const checks = [];
+  const base = opts.host === 'codex' ? env.CODEX_HOME ?? path.join(env.HOME, '.codex') : env.CLAUDE_CONFIG_DIR ?? path.join(env.HOME, '.claude');
+  const project = opts.project ? fs.realpathSync(opts.project) : null;
+  const sources = opts.host === 'codex'
+    ? [{ scope: 'user', path: path.join(base, 'config.toml') }, ...(project ? [{ scope: 'project', path: path.join(project, '.codex/config.toml') }] : [])]
+    : [{ scope: 'user', path: path.join(base, 'settings.json') }, ...(project ? ['settings.json', 'settings.local.json'].map(name => ({ scope: 'project', path: path.join(project, '.claude', name) })) : [])];
+  const note = (source, status, detail = {}) => checks.push({ ...source, status, ...detail });
+  for (const source of sources) {
+    if (!exists(source.path)) continue;
+    let parsed;
+    try {
+      setup.safePath(source.path);
+      const raw = boundedRead(source.path, MAX_SKILL_MD);
+      if (!raw) { note(source, 'UNREADABLE'); continue; }
+      parsed = opts.host === 'codex' ? parseToml(raw.toString('utf8')) : JSON.parse(raw.toString('utf8'));
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw Error('invalid configuration');
+    } catch { note(source, 'UNREADABLE_OR_INVALID'); continue; }
+    if (opts.host === 'codex') {
+      const rules = parsed.skills?.config;
+      if (rules === undefined) continue;
+      if (!Array.isArray(rules)) { note(source, 'INVALID_SKILL_RULES'); continue; }
+      const invalid = rules.some(rule => !rule || typeof rule !== 'object' || Array.isArray(rule) ||
+        (typeof rule.path === 'string') === (typeof rule.name === 'string') ||
+        (rule.path !== undefined && (typeof rule.path !== 'string' || !path.isAbsolute(rule.path))) ||
+        (rule.name !== undefined && (typeof rule.name !== 'string' || !rule.name)) || typeof rule.enabled !== 'boolean');
+      if (invalid) { note(source, 'INVALID_SKILL_RULES'); continue; }
+      for (const name of skills) {
+        const targets = report.skills.filter(entry => entry.name === name).map(entry => path.join(entry.path, 'SKILL.md'));
+        if (project) targets.push(path.join(project, '.agents/skills', name, 'SKILL.md'));
+        for (const target of [...new Set(targets)]) {
+          // Last matching entry wins within one config file. A name matches
+          // every copy of that skill; a path selects exactly one SKILL.md.
+          const matches = rules.map((rule, index) => ({ rule, index })).filter(({ rule }) => rule.name === name || (rule.path && path.resolve(rule.path) === target));
+          if (!matches.length) continue;
+          const { rule, index } = matches.at(-1);
+          note(source, rule.enabled ? 'ENABLED' : 'DISABLED', { skill: name, skill_path: target, rule_index: index, selector: rule.name ? 'name' : 'path' });
+        }
+      }
+    } else {
+      const plugins = parsed.enabledPlugins;
+      if (plugins === undefined) continue;
+      if (!plugins || typeof plugins !== 'object' || Array.isArray(plugins)) { note(source, 'INVALID_PLUGIN_RULES'); continue; }
+      for (const [plugin, enabled] of Object.entries(plugins)) {
+        if (!plugin.startsWith('e2e-skills@')) continue;
+        note(source, typeof enabled !== 'boolean' ? 'INVALID_PLUGIN_RULES' : enabled ? 'ENABLED' : 'DISABLED', { plugin });
+      }
+    }
+  }
+  return {
+    status: checks.some(entry => entry.status !== 'ENABLED') ? 'CHECK_REQUIRED' : 'NO_OBSERVED_BLOCKERS',
+    effective_session: 'UNKNOWN', checks,
+    unobserved: ['running session skill loading', 'CLI and profile overrides', 'managed settings', 'ancestor project configuration and project trust', 'tool approvals and browser state'],
+    required_probes: [
+      { capability: 'review', status: 'NOT_RUN', action: 'In the selected host session, verify e2e-reviewer is available and invoke it for the requested E2E folder read-only. Record the loaded skill path, scan status and limitations.' },
+      { capability: 'generation', status: 'NOT_RUN', action: 'In the selected host session, verify the official planner and generator roles and required MCP tools are visible, approvals are granted and the browser can start before generating tests.' },
+    ],
+  };
+}
 // Filesystem readiness is capability-specific. It never attests that a running
 // host has loaded a skill, granted approvals, or opened a browser.
 function capabilityReadiness(report, root) {
@@ -512,7 +574,11 @@ export async function doctor(root, setup, opts, env, check = setup.checkSetup) {
   if (opts.project && report.project.status === 'DEPENDENCIES_MISSING') report.next_steps.unshift("Install the project's Playwright dependencies and review its playwright.config.* using the official Playwright setup guidance; doctor installs nothing. Do this before any install step below.");
   if (report.mcp_configuration.some(entry => entry.scope === 'user' && entry.status === 'CONFIGURED_UNVERIFIED')) report.next_steps.push('User-scoped playwright-test configuration was found. The project status describes the installer-managed project config only; verify the active host configuration before changing setup.');
   report.capabilities = capabilityReadiness(report, root);
-  if (report.capabilities.review.status === 'FILES_READY') report.next_steps.push('The reviewer files and scanner runtime are ready for a read-only review. Generation-only requirements do not block it. If a review was already requested, invoke e2e-reviewer now without asking again; verify the skill is available in this session.');
+  report.session_configuration = sessionConfiguration(report, opts, env, setup, parseToml);
+  const reviewConfigurationChecks = report.session_configuration.checks.filter(entry => entry.status !== 'ENABLED' && (!entry.skill || entry.skill === 'e2e-reviewer'));
+  if (report.session_configuration.status === 'CHECK_REQUIRED') report.next_steps.push('Observed host configuration needs a session check: inspect session_configuration.checks for disabled, invalid or unreadable settings at the exact reported paths. A file directive is not proof of the effective running configuration; verify project trust and overrides in the selected host. Doctor changed nothing.');
+  if (report.capabilities.review.status === 'FILES_READY' && reviewConfigurationChecks.length) report.next_steps.push('The reviewer files and scanner runtime passed their checks, but observed host configuration needs verification before invoking the reviewer. Use session_configuration.checks and required_probes; do not reinstall or restart automatically.');
+  else if (report.capabilities.review.status === 'FILES_READY') report.next_steps.push('The reviewer files and scanner runtime are ready for a read-only review. Generation-only requirements do not block it. If a review was already requested, invoke e2e-reviewer now without asking again; verify the skill is available in this session.');
   else report.next_steps.push('Scanner-backed review is blocked by capabilities.review.blockers; resolve only those named runtime or reviewer items first. Do not overwrite or delete existing skill copies automatically.');
   report.next_steps.push('Restart the selected host only if this session cannot load the installed skill or after a configuration change that requires it. If restarting, carry forward the absolute project and E2E folder paths, host, installed release, completed steps, scan status and limitations in a copyable read-only continuation prompt. Installation and scanning alone do not complete a review. For generation, review MCP approvals and session tools and verify browser availability separately.');
   return report;
@@ -526,6 +592,11 @@ export function doctorSummary(report, home = null) {
   const blocking = report.requirements.length + (report.server_check && report.server_check.status !== 'SERVER_VERIFIED' ? 1 : 0);
   lines.push(`e2e-skills doctor (${report.host === 'claude' ? 'Claude Code' : 'Codex'}): ${blocking ? `${blocking} item(s) need attention (exit 1)` : 'nothing missing in the files doctor can read (exit 0)'}. The JSON above is the full report.`);
   if (report.capabilities) for (const [name, capability] of Object.entries(report.capabilities)) lines.push(`${name}: ${capability.status}${capability.blockers.length ? ` (${capability.blockers.map(entry => entry.component + ': ' + entry.status).join('; ')})` : '; session loading remains UNKNOWN'}.`);
+  if (report.session_configuration) {
+    lines.push(`Session configuration: ${report.session_configuration.status}; effective running session UNKNOWN.`);
+    for (const entry of report.session_configuration.checks) lines.push(`  ${entry.scope} ${entry.skill ?? entry.plugin ?? 'configuration'}: ${entry.status} at ${short(entry.path)}${entry.skill_path ? ` (skill ${short(entry.skill_path)})` : ''}.`);
+    lines.push('Session probes NOT_RUN: load and invoke the installed reviewer read-only; for generation also verify official roles, MCP tools, approvals and browser startup.');
+  }
   lines.push('Skills:');
   for (const name of [...new Set(required.map(entry => entry.name))]) {
     const satisfied = required.find(entry => entry.name === name && entry.satisfied_by);

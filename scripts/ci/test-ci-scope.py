@@ -43,6 +43,8 @@ class ScopeTests(unittest.TestCase):
             ('scripts/ci/test-scanner-worker-integration.py', {'legacy', 'scanner', 'tooling'}),
             ('scripts/ci/fixtures/legacy-scanner/oracle.json.gz', {'legacy', 'scanner', 'tooling'}),
             ('scripts/ci/lib/legacy_scanner_oracle.py', {'legacy', 'scanner', 'tooling'}),
+            ('scripts/ci/run-frozen-suites.py', {'legacy'}),
+            ('scripts/ci/test-frozen-suite-runner.py', {'legacy'}),
         ):
             mode, _, groups = SCOPE.select([path])
             self.assertEqual(mode, 'scoped', path)
@@ -182,13 +184,13 @@ class ScopeTests(unittest.TestCase):
             self.assertIn('all checks passed', result.stdout)
             self.assertIn('--all only: legacy', result.stdout)
             self.assertIn('test-reviewer-scanner.py', log.read_text())
-            for frozen in ('test-scanner-worker-integration.py', 'test-rotten-green.py', 'test-reviewer-check.py'):
+            for frozen in ('run-frozen-suites.py', 'test-rotten-green.py', 'test-reviewer-check.py'):
                 self.assertNotIn(frozen, log.read_text())
             log.unlink()
             result = run('--all')
             self.assertEqual(result.returncode, 0, result.stdout)
             self.assertIn('including frozen and experimental groups', result.stdout)
-            for suite in ('test-reviewer-scanner.py', 'test-scanner-worker-integration.py',
+            for suite in ('test-reviewer-scanner.py', 'run-frozen-suites.py',
                           'test-rotten-green.py', 'test-cypress-flip.py', 'test-reviewer-check.py'):
                 self.assertIn(suite, log.read_text())
             log.unlink()

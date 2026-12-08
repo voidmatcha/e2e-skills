@@ -77,7 +77,7 @@ E2E_SKILLS_NODE_BIN="$(command -v node)" /bin/bash -p scripts/ci/ci-local.sh
 
 The override clears the same checks as the defaults: it must be an absolute path to a regular executable file that is not group- or world-writable and does not live inside the repository. A Node the gate cannot trust fails the stage rather than being used.
 
-The Node scanner suite runs its test files with one worker fewer than the CPU cores, between 2 and 4. On a busy machine, lower it with `E2E_NODE_TEST_CONCURRENCY=2` (any integer from 1 to 16).
+The Node scanner suite runs its test files with one worker fewer than the CPU cores, between 2 and 4. On a busy machine, lower it with `E2E_NODE_TEST_CONCURRENCY=2` (any integer from 1 to 16). The `--all` frozen shell-oracle group overlaps at most two independent suite processes and keeps all twelve invocations and their assertions; `python3 scripts/ci/run-frozen-suites.py --workers 1` runs the same inventory serially for diagnosis.
 
 Selected focused checks are listed below. The default gate validates the current product and common harness regressions using local fixtures; historical result replay is a separate opt-in command described under [Benchmark evidence](#benchmark-evidence).
 
@@ -94,6 +94,10 @@ python3 scripts/ci/test-generator-router.py
 python3 scripts/ci/test-external-evidence.py
 python3 scripts/dev/reviewer-contract.py
 ```
+
+### Installed host workflow smoke
+
+The opt-in [first-use host smoke](scripts/evals/host-first-use/README.md) freezes the candidate skills, starts a fresh Codex or Claude process, and checks actual skill/source reads, scanner execution, a positive finding and an unavailable-runtime response. It retains raw transcripts and pre/post input hashes in a new external output directory. `python3 scripts/evals/host-first-use/test_smoke.py` tests the harness offline in ordinary CI; live model calls remain opt-in and consume the selected host's usage. These bounded workflow checks do not establish global installation, browser readiness or reviewer accuracy. Quota and unavailable-host outcomes remain inconclusive.
 
 ### Reviewer accuracy and behavior validation
 

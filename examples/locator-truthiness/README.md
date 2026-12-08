@@ -23,5 +23,5 @@ npm run test:e2e
 The scanner reports the false green without running anything:
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.1 e2e-skills scan tests/ --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.2 e2e-skills scan tests/ --format text
 ```

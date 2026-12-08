@@ -21,8 +21,8 @@ Tell the user what you are about to run before each command. Do not treat every 
 Run the line for your host. It installs `e2e-reviewer`, `e2e-debugger` and `playwright-test-generator` into your user-level skill folder, from the pinned release tag.
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.1 --skill '*' -g -a claude-code   # Claude Code
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.1 --skill '*' -g -a codex         # Codex
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.2 --skill '*' -g -a claude-code   # Claude Code
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.2 --skill '*' -g -a codex         # Codex
 ```
 
 ## 4. Verify the install
@@ -30,12 +30,16 @@ npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.1 --skill '*' -g -a code
 Run this from the project root:
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.1 e2e-skills doctor --host claude --project .
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.2 e2e-skills doctor --host claude --project .
 ```
 
 Use `--host codex` for Codex. `doctor` is read-only: it prints a JSON report on stdout and a short summary with numbered next steps on stderr. Show the user the summary and inspect the JSON, not just the exit code or overall readiness. Exit 1 means something it checked is missing or different; report the named items and route them by capability:
 
 When the report includes `capabilities`, use `capabilities.review.blockers` for review setup and `capabilities.generation.blockers` only for generation. `FILES_READY` means the installed files and scanner runtime passed their checks, not that the current session loaded the skill; `session` remains `UNKNOWN`. Older scanner releases omit these fields: apply the individual checks below instead.
+
+When present, inspect `session_configuration.checks` as well. It reports observed Codex skill enable/disable rules and Claude plugin switches, with their source file and scope; unreadable or invalid settings require inspection. `CHECK_REQUIRED` is a diagnostic about those files, not proof that the running session is disabled. Project trust, parent project settings, CLI/profile overrides and managed settings can change what applies. A disabled generator alone does not prevent review; resolve observations affecting `e2e-reviewer`, its plugin or unreadable shared configuration before invoking it. Do not change configuration automatically.
+
+`session_configuration.required_probes` lists checks that `doctor` has **not run**. In the current host session, verify the reviewer is available, load the installed skill and record its actual path, then perform the requested read-only review and retain the scan status and limitations. For generation, separately verify the official planner/generator roles, MCP tools, approvals and browser startup. `NO_OBSERVED_BLOCKERS`, `FILES_READY` and a successful server check do not prove these session checks passed. Report any runtime probe that cannot be completed as unresolved; do not replace `UNKNOWN` with a ready claim from configuration files alone.
 
 - Missing generation-only setup does not block review. Missing official Playwright agents, project MCP setup, browser readiness or session tool approval affect generation; continue with the read-only scan and review when the reviewer and scanner are available. Do not run generation setup unless the user asks for test generation.
 - A missing or rejected scanner runtime blocks the scanner-backed review even if `doctor` exits 0: inspect `scanner_node` and report its next steps. Do not claim that a successful `node --version` proves the bundled scanner can find Node.js. Do not edit shell profiles or install a runtime automatically.
@@ -49,7 +53,7 @@ If the host cannot load the newly installed reviewer in this session, finish the
 Find the folder that holds the E2E specs (for example `tests/e2e`, `e2e` or `cypress/e2e`). If more than one is plausible, ask the user which one. Leave out example, demo and template folders. Then run:
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.1 e2e-skills scan <e2e-folder> --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.2 e2e-skills scan <e2e-folder> --format text
 ```
 
 The scan does not execute tests or install the project's packages. Show the user the Status and Next lines, confirmed findings and coverage limitations.

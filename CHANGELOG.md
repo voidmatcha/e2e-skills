@@ -2,12 +2,21 @@
 
 ## [Unreleased]
 
+## [3.10.2] - 2026-12-08
+
 ### Fixed
+
+- The scanner confirms nested Playwright OR fallbacks such as `expect((value || true) || fallback).toBeTruthy()` as P0 `#4a`. The proof follows only OR expressions to a truthy literal with a bounded depth; intervening AND, unresolved leaves, negated matchers and strict-Boolean mismatches stay outside this new proof. Positive and precision guards cover the development regression; historical holdout accuracy is not remeasured.
+- `doctor` reports observed Codex skill enable/disable rules and Claude plugin switches, with exact configuration paths and unreadable/invalid states. File readiness remains separate from effective session readiness; explicit runtime probes remain `NOT_RUN` until performed in the host.
 
 - `doctor` separates scanner, review and generation file readiness, with named blockers and session readiness still `UNKNOWN`. A verified reviewer no longer inherits missing generation setup. Same-version plugin content and conflicting reviewer copies are checked, and restart guidance applies only when needed. Executable tests cover both hosts, missing runtimes, modified copies and unchanged project files.
 - The scanner confirms Cypress literal-arithmetic sleeps such as `cy.wait(2 * 1000)` and `cy.wait(1000 + 500)` as P1 `#9b`. It proves only bounded, finite numeric-literal addition and multiplication; unresolved values, alias waits and mutated Cypress receivers are not promoted. This closes a development regression case, not a measured improvement on the historical holdouts.
 
 ### Repository tooling
+
+- The full release gate runs the twelve independent frozen shell-oracle suite invocations with at most two processes, preserving their test inventory, original arguments and ordered logs. Every suite is awaited and any failure fails the stage; the frozen oracle is unchanged.
+
+- A repeatable opt-in first-use smoke retains actual Codex/Claude tool evidence, frozen candidate inputs and before/after hashes for a targeted review and an unavailable-runtime case. Offline regressions guard the scorer and failure paths. A source-copy smoke does not claim installer or global-session certification.
 
 - The CLI versus frozen-shell policy differential overlaps at most two independent fixture roots. All four scenarios, four policies, fresh oracle and CLI executions, and original assertions remain; no release-gate coverage was moved or removed for this change.
 

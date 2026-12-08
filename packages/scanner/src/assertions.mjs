@@ -1047,6 +1047,18 @@ export function assertions(bytes, filename, { scope } = {}) {
   }
   // `expect(x || true).toBeTruthy()`: a `||` with a truthy literal operand is
   // truthy whatever `x` is. `x ?? <defined literal>` is never undefined.
+  function truthyOrOperand(node, depth = 0) {
+    node = unwrap(node);
+    if (depth > 16) return false;
+    // Grouping another OR does not change its always-truthy result. Require
+    // the same literal proof at a leaf; AND, nullish coalescing, calls and
+    // named values cannot inherit that proof from one nested operand.
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.BarBarToken)
+      return truthyOrOperand(node.left, depth + 1) || truthyOrOperand(node.right, depth + 1);
+    return truthyLiteral(node);
+  }
+  // Keep Chai's candidate-only literal slice independent of the recursive
+  // Playwright truthiness proof; strict Chai booleans have different semantics.
   function truthyLiteral(node) {
     node = unwrap(node);
     if (node.kind === ts.SyntaxKind.TrueKeyword) return true;
@@ -1131,7 +1143,7 @@ export function assertions(bytes, filename, { scope } = {}) {
     const isTrue = node => unwrap(node).kind === ts.SyntaxKind.TrueKeyword;
     const vacuous = operator === ts.SyntaxKind.BarBarToken
       ? name === 'toBe' ? isTrue(subject.left) || isTrue(subject.right) && booleanValue(subject.left)
-        : truthyLiteral(subject.right) || truthyLiteral(subject.left)
+        : truthyOrOperand(subject.right) || truthyOrOperand(subject.left)
       : operator === ts.SyntaxKind.QuestionQuestionToken && name === 'toBeDefined' && definedLiteral(subject.right);
     // `x || true` under toBe(true) with x not provably boolean passes for
     // every boolean or falsy x: a review candidate, not a confirmed defect.

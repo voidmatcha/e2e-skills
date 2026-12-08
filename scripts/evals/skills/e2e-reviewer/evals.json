@@ -2354,6 +2354,18 @@
         "True positive: fixed-duration.cy.ts:6 cy.wait(1000 + 500, { log: false }) is confirmed #9b P1; an options argument does not change the fixed duration.",
         "False-positive guard: fixed-duration.cy.ts:7 cy.wait('@ready') waits for the route alias registered at line 3, not a hard-coded duration, so it is not #9b."
       ]
+    },
+    {
+      "id": 158,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/nested-fallback.spec.ts for always-passing assertions. Do not run project tests.",
+      "expected_output": "Confirm #4a P0 at line 7: the nested OR expression is always truthy even when the status is absent. Do not flag line 8 as invariant: it can be false when both observed states are false.",
+      "files": [
+        "files/nested-fallback.spec.ts"
+      ],
+      "assertions": [
+        "True positive: nested-fallback.spec.ts:7 is CONFIRMED #4a P0 because the inner value || true is always truthy and the outer OR preserves that result.",
+        "False-positive guard: nested-fallback.spec.ts:8 is not #4a: the intervening AND can produce false when other is false, and value is a real visibility observation."
+      ]
     }
   ]
 }
