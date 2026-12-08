@@ -1893,7 +1893,7 @@ for path in translations:
             f"README i18n parity: {path} has {fences} code fences, "
             f"README.md has {en_fences}"
         )
-    if "docs/assets/hero.png" not in text:
+    if "docs/assets/finding-locator-truthiness.png" not in text:
         errors.append(f"README i18n parity: {path} missing hero image")
     if 'README.md">English' not in text:
         errors.append(f"README i18n parity: {path} missing language switcher")

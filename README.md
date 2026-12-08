@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/assets/hero.png" alt="e2e-skills: find Playwright and Cypress tests that pass while the feature is broken." width="100%" />
+  <img src="docs/assets/finding-locator-truthiness.png" alt="A P0 finding at tests/sign-in.spec.mjs:7: expect(page.getByText('Welcome back')).toBeTruthy() always passes because a Locator object always exists, even though the sign-in click handler is empty. The scanner confirms it and the reviewer gives the fix: await expect(page.getByText('Welcome back')).toBeVisible()." width="100%" />
 </div>
 
 <h1 align="center">E2E Skills</h1>

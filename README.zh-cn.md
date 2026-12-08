@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/assets/hero.png" alt="e2e-skills：找出在功能已经损坏时仍然通过的 Playwright 和 Cypress 测试。" width="100%" />
+  <img src="docs/assets/finding-locator-truthiness.png" alt="tests/sign-in.spec.mjs:7 的 P0 问题：expect(page.getByText('Welcome back')).toBeTruthy() 因为 Locator 对象总是存在，即使登录点击处理函数为空也会通过。scanner 确认了它，reviewer 给出修复：await expect(page.getByText('Welcome back')).toBeVisible()。" width="100%" />
 </div>
 
 <h1 align="center">E2E Skills</h1>
@@ -21,7 +21,7 @@
 <p align="center">
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <a href="README.ja.md">日本語</a> | <strong>简体中文</strong>
 </p>
-<!-- README-CANONICAL-REVISION: sha256=0f46e403f36750dee33bc272e5e9a594c850451a34b70d9d65eb215089382cb0; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=383088caf2b3b8178bc268be1cfa2c429b67aca9f0d2c302469e6b40ac9eaeb6; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **false green 测试**指的是，即使它所命名的行为已经损坏，测试仍然通过的端到端测试（也称为 always-passing test 或 vacuous assertion）。`e2e-skills` 提供三个面向 Playwright 和 Cypress 端到端（E2E）测试的开源 skill，可配合 Claude Code、Codex 以及 50 多种其他 AI 编程 agent 使用，另附一个免费的命令行 scanner。它们帮你找出测试集中的 false green 测试，并协助编写和修复不会这样通过的测试。每条发现都写给 agent 直接处理：包含行号、证据和修复方法。
 

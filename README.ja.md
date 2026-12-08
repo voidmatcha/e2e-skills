@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/assets/hero.png" alt="e2e-skills: 機能が壊れていても成功する Playwright と Cypress のテストを見つけます。" width="100%" />
+  <img src="docs/assets/finding-locator-truthiness.png" alt="tests/sign-in.spec.mjs:7 の P0 指摘: expect(page.getByText('Welcome back')).toBeTruthy() は Locator オブジェクトが常に存在するため、サインインのクリックハンドラーが空でも成功します。スキャナーが確認し、レビュアーが修正案 await expect(page.getByText('Welcome back')).toBeVisible() を示します。" width="100%" />
 </div>
 
 <h1 align="center">E2E Skills</h1>
@@ -22,7 +22,7 @@
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <strong>日本語</strong> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=0f46e403f36750dee33bc272e5e9a594c850451a34b70d9d65eb215089382cb0; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=383088caf2b3b8178bc268be1cfa2c429b67aca9f0d2c302469e6b40ac9eaeb6; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **false-green テスト**とは、名前で示した動作が壊れていても成功する E2E（エンドツーエンド）テストのことです（always-passing test、vacuous assertion とも呼ばれます）。`e2e-skills` は、Claude Code、Codex、その他 50 以上のコーディング agent で使える、Playwright と Cypress の E2E テスト向けオープンソース skill 3 つと、無料のコマンドライン scanner です。スイートの中の false-green テストを見つけ、そうならないテストの作成と修正を手伝います。指摘はエージェントがそのまま対応できるよう、行、根拠、修正案をまとめて示します。
 

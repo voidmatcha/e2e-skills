@@ -7,6 +7,7 @@
 - `SETUP.md`: step-by-step setup written for a coding agent to follow (detect the host, install the pinned skills, verify with `e2e-skills doctor`, run the read-only scan, offer a review), asking before anything that writes project files.
 - README: the install section opens with a one-line prompt that points a coding agent at `SETUP.md` (all four languages).
 - README: the definition paragraph says findings are written for the agent to act on (line, evidence and fix).
+- README: the top image is now a real finding on `examples/locator-truthiness` (the line, why it always passes, the fix) rendered from scanner and reviewer output; it replaces the 1.5 MB banner with a 77 KB PNG.
 
 ## [3.10.1] - 2026-12-07
 
