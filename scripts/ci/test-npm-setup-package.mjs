@@ -44,8 +44,8 @@ try {
   assert.equal(fs.existsSync(path.join(stage, 'setup-runtime')), false, 'author pack starts without generated payload');
   assert.equal(metadata.scripts.prepack, 'node scripts/build-setup-runtime.mjs');
   for (const hook of ['install', 'postinstall', 'prepare']) assert.equal(metadata.scripts[hook], undefined, 'no consumer setup lifecycle hook');
-  function run(args, expected = 0, cwd = stage) {
-    const result = spawnSync(node, args, { cwd, env, encoding: 'utf8', timeout: 60000, maxBuffer: 32 * 1024 * 1024 });
+  function run(args, expected = 0, cwd = stage, timeout = 60000) {
+    const result = spawnSync(node, args, { cwd, env, encoding: 'utf8', timeout, maxBuffer: 32 * 1024 * 1024 });
     if (result.error) throw result.error;
     assert.equal(result.status, expected, `command exit: ${args.join(' ')}\n${result.stderr}\n${result.stdout}`);
     return result.stdout;
@@ -90,7 +90,11 @@ try {
   verifyRuntime(path.join(extract, 'package/setup-runtime'));
   // Exercise npm dependency resolution in the extracted consumer, not source node_modules.
   fs.copyFileSync(path.join(source, 'package-lock.json'), path.join(extract, 'package/package-lock.json'));
-  run([npm, 'ci', '--ignore-scripts', '--audit=false', '--fund=false', '--registry=https://registry.npmjs.org', '--userconfig=' + userconfig, '--globalconfig=' + globalconfig, '--cache=' + path.join(temporary, 'npm-cache')], 0, path.join(extract, 'package'));
+  // The only call that reaches the network: a cold-cache install from the live
+  // registry. It usually takes about 10 s, but single registry requests took
+  // 31-33 s on 2026-12-08 and the 60 s local budget then failed CI. A slow
+  // registry gets 300 s; an unreachable one still fails here.
+  run([npm, 'ci', '--ignore-scripts', '--audit=false', '--fund=false', '--registry=https://registry.npmjs.org', '--userconfig=' + userconfig, '--globalconfig=' + globalconfig, '--cache=' + path.join(temporary, 'npm-cache')], 0, path.join(extract, 'package'), 300000);
   const cli = path.join(extract, 'package/src/setup-cli.mjs');
   assert.match(run([cli, '--help']), /Usage: e2e-skills/); assert.deepEqual(fs.readdirSync(home), [], 'help leaves HOME untouched');
   for (const host of ['codex', 'claude']) {
