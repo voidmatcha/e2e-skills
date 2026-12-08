@@ -35,6 +35,8 @@ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.1 e2e-skills doctor --ho
 
 Use `--host codex` for Codex. `doctor` is read-only: it prints a JSON report on stdout and a short summary with numbered next steps on stderr. Show the user the summary and inspect the JSON, not just the exit code or overall readiness. Exit 1 means something it checked is missing or different; report the named items and route them by capability:
 
+When the report includes `capabilities`, use `capabilities.review.blockers` for review setup and `capabilities.generation.blockers` only for generation. `FILES_READY` means the installed files and scanner runtime passed their checks, not that the current session loaded the skill; `session` remains `UNKNOWN`. Older scanner releases omit these fields: apply the individual checks below instead.
+
 - Missing generation-only setup does not block review. Missing official Playwright agents, project MCP setup, browser readiness or session tool approval affect generation; continue with the read-only scan and review when the reviewer and scanner are available. Do not run generation setup unless the user asks for test generation.
 - A missing or rejected scanner runtime blocks the scanner-backed review even if `doctor` exits 0: inspect `scanner_node` and report its next steps. Do not claim that a successful `node --version` proves the bundled scanner can find Node.js. Do not edit shell profiles or install a runtime automatically.
 - A missing, disabled, unreadable or unexpected reviewer copy blocks invoking that skill until resolved. Report the exact path and status; do not overwrite or delete an existing copy automatically. An unrelated missing generator or debugger does not prevent a review with a verified reviewer.

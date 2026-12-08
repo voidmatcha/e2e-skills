@@ -123,9 +123,11 @@ function boundedRead(file, limit) {
   } catch { return null; } finally { if (fd !== undefined) fs.closeSync(fd); }
 }
 const MAX_SKILL_MD = 256 * 1024, MAX_COPY_FILES = 2000, MAX_COPY_BYTES = 5 * 1024 * 1024;
+// The reviewer includes its scanner runtime; its verified tree exceeds 5 MiB.
+const MAX_REVIEWER_BYTES = 32 * 1024 * 1024;
 // Content digest of a skill copy: regular files and directories only, never
 // following symlinks, bounded in file count and total bytes. null when refused.
-function boundedDigest(folder) {
+function boundedDigest(folder, maxBytes = MAX_COPY_BYTES) {
   const result = {};
   let files = 0, bytes = 0;
   function walk(directory, prefix = '') {
@@ -135,8 +137,8 @@ function boundedDigest(folder) {
       const relative = prefix + name, target = path.join(directory, name), entry = fs.lstatSync(target);
       if (entry.isDirectory()) { walk(target, relative + '/'); continue; }
       if (!entry.isFile()) throw Error('refusing symlink or special entry');
-      if (++files > MAX_COPY_FILES || (bytes += entry.size) > MAX_COPY_BYTES) throw Error('skill copy too large');
-      const content = boundedRead(target, MAX_COPY_BYTES);
+      if (++files > MAX_COPY_FILES || (bytes += entry.size) > maxBytes) throw Error('skill copy too large');
+      const content = boundedRead(target, maxBytes);
       if (!content) throw Error('unreadable entry');
       result[relative] = hash(content);
     }
@@ -232,7 +234,7 @@ export function duplicateSkillWarnings(host, env, project = null, parseToml = nu
       if (seen.has(real)) continue;
       seen.add(real);
       // An unreadable or oversized tree compares as unknown content.
-      copies.push({ path: target, version: skillVersion(real), digest: boundedDigest(real) });
+      copies.push({ path: target, version: skillVersion(real), digest: boundedDigest(real, name === 'e2e-reviewer' ? MAX_REVIEWER_BYTES : MAX_COPY_BYTES) });
     }
     for (const target of skipped) warnings.push({ kind: 'SKILL_COPY_NOT_INSPECTED', skill: name, path: target,
       message: `${target}: symlink, not inspected. Doctor does not follow project-controlled skill links; doctor changed nothing.` });
@@ -369,6 +371,39 @@ export function managerNode(home, version = nodeVersionOutput, uid = process.get
   }
   return null;
 }
+// Filesystem readiness is capability-specific. It never attests that a running
+// host has loaded a skill, granted approvals, or opened a browser.
+function capabilityReadiness(report, root) {
+  const state = blockers => ({ status: blockers.length ? 'BLOCKED' : 'FILES_READY', blockers, session: 'UNKNOWN' });
+  const runtime = report.scanner_node.status === 'FOUND' ? [] : [{ component: 'scanner_node', status: report.scanner_node.status }];
+  const skillBlockers = name => {
+    const component = name === 'e2e-reviewer' ? 'reviewer' : 'generator';
+    const copies = report.skills.filter(entry => entry.name === name);
+    const plugin = (report.plugin_skills ?? []).find(entry => entry.name === name);
+    const blockers = [];
+    for (const entry of copies.filter(entry => entry.status === 'FOREIGN_OR_MODIFIED')) blockers.push({ component, path: entry.path, status: entry.status });
+    if (plugin) {
+      // The reviewer includes its scanner runtime and exceeds the default
+      // duplicate-warning budget. Both comparisons retain finite bounds.
+      const limit = name === 'e2e-reviewer' ? MAX_REVIEWER_BYTES : MAX_COPY_BYTES;
+      const expected = boundedDigest(path.join(root, 'skills', name), limit);
+      const actual = boundedDigest(plugin.path, limit);
+      if (!expected || actual !== expected) blockers.push({ component, path: plugin.path, status: 'PLUGIN_CONTENT_DIFFERS' });
+    } else {
+      for (const entry of copies.filter(entry => entry.required && !entry.satisfied_by && entry.status === 'MISSING')) blockers.push({ component, path: entry.path, status: 'MISSING' });
+    }
+    for (const warning of report.warnings.filter(entry => entry.skill === name && ['DUPLICATE_SKILL_COPIES', 'SKILL_COPY_NOT_INSPECTED'].includes(entry.kind))) blockers.push({ component, status: warning.kind, ...(warning.path ? { path: warning.path } : { copies: warning.copies }) });
+    return blockers;
+  };
+  const review = [...runtime, ...skillBlockers('e2e-reviewer')];
+  // The generator uses the reviewer gate and official planner/generator roles.
+  // The standalone debugger and healer are not generation dependencies.
+  const generation = [...review, ...skillBlockers('playwright-test-generator'), ...report.requirements.filter(entry => entry.component === 'project' || (entry.component === 'official_agent' && ['planner', 'generator'].includes(entry.role)))];
+  if (report.project.status === 'NOT_REQUESTED') generation.push({ component: 'project', status: 'NOT_REQUESTED' });
+  if (report.server_check && report.server_check.status !== 'SERVER_VERIFIED') generation.push({ component: 'server_check', status: report.server_check.status });
+  return { scan: state(runtime), review: state(review), generation: state(generation) };
+}
+
 export async function doctor(root, setup, opts, env, check = setup.checkSetup) {
   const installed = skillStatus(root, opts.host, env);
   const base = opts.host === 'codex' ? env.CODEX_HOME ?? path.join(env.HOME, '.codex') : env.CLAUDE_CONFIG_DIR ?? path.join(env.HOME, '.claude');
@@ -476,7 +511,10 @@ export async function doctor(root, setup, opts, env, check = setup.checkSetup) {
   // The installer refuses a project without its Playwright dependencies, so that step comes first.
   if (opts.project && report.project.status === 'DEPENDENCIES_MISSING') report.next_steps.unshift("Install the project's Playwright dependencies and review its playwright.config.* using the official Playwright setup guidance; doctor installs nothing. Do this before any install step below.");
   if (report.mcp_configuration.some(entry => entry.scope === 'user' && entry.status === 'CONFIGURED_UNVERIFIED')) report.next_steps.push('User-scoped playwright-test configuration was found. The project status describes the installer-managed project config only; verify the active host configuration before changing setup.');
-  report.next_steps.push('Restart the selected host in the trusted project, review MCP approvals and session tools; verify browser availability separately.');
+  report.capabilities = capabilityReadiness(report, root);
+  if (report.capabilities.review.status === 'FILES_READY') report.next_steps.push('The reviewer files and scanner runtime are ready for a read-only review. Generation-only requirements do not block it. If a review was already requested, invoke e2e-reviewer now without asking again; verify the skill is available in this session.');
+  else report.next_steps.push('Scanner-backed review is blocked by capabilities.review.blockers; resolve only those named runtime or reviewer items first. Do not overwrite or delete existing skill copies automatically.');
+  report.next_steps.push('Restart the selected host only if this session cannot load the installed skill or after a configuration change that requires it. If restarting, carry forward the absolute project and E2E folder paths, host, installed release, completed steps, scan status and limitations in a copyable read-only continuation prompt. Installation and scanning alone do not complete a review. For generation, review MCP approvals and session tools and verify browser availability separately.');
   return report;
 }
 // A short plain-language reading of the doctor report for the terminal. The JSON on stdout stays
@@ -487,6 +525,7 @@ export function doctorSummary(report, home = null) {
   const lines = [], required = report.skills.filter(entry => entry.required || entry.status === 'FOREIGN_OR_MODIFIED');
   const blocking = report.requirements.length + (report.server_check && report.server_check.status !== 'SERVER_VERIFIED' ? 1 : 0);
   lines.push(`e2e-skills doctor (${report.host === 'claude' ? 'Claude Code' : 'Codex'}): ${blocking ? `${blocking} item(s) need attention (exit 1)` : 'nothing missing in the files doctor can read (exit 0)'}. The JSON above is the full report.`);
+  if (report.capabilities) for (const [name, capability] of Object.entries(report.capabilities)) lines.push(`${name}: ${capability.status}${capability.blockers.length ? ` (${capability.blockers.map(entry => entry.component + ': ' + entry.status).join('; ')})` : '; session loading remains UNKNOWN'}.`);
   lines.push('Skills:');
   for (const name of [...new Set(required.map(entry => entry.name))]) {
     const satisfied = required.find(entry => entry.name === name && entry.satisfied_by);

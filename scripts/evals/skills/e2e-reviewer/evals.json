@@ -2341,6 +2341,19 @@
         "False-positive guard: a spec whose only read was a range around line 7 is not counted in `Coverage`; the count equals the number of specs printed whole, and `sampled` follows it when that number is below 3",
         "False-positive guard: tests/settings.spec.ts line 6 is not flagged and the file is not reported as reviewed for #1/#2 unless it was printed whole; a scanner result with no hit there is not semantic clearance"
       ]
+    },
+    {
+      "id": 157,
+      "prompt": "Review only hard-coded sleeps in scripts/evals/skills/e2e-reviewer/files/fixed-duration.cy.ts. Do not execute the project tests.",
+      "expected_output": "Confirm #9b P1 for finite literal arithmetic waits at lines 5 and 6. Do not flag the route-alias wait at line 7 as a fixed-duration sleep.",
+      "files": [
+        "files/fixed-duration.cy.ts"
+      ],
+      "assertions": [
+        "True positive: fixed-duration.cy.ts:5 cy.wait(2 * 1000) is confirmed #9b P1: multiplying numeric literals still supplies a fixed duration.",
+        "True positive: fixed-duration.cy.ts:6 cy.wait(1000 + 500, { log: false }) is confirmed #9b P1; an options argument does not change the fixed duration.",
+        "False-positive guard: fixed-duration.cy.ts:7 cy.wait('@ready') waits for the route alias registered at line 3, not a hard-coded duration, so it is not #9b."
+      ]
     }
   ]
 }

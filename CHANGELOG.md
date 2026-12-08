@@ -2,7 +2,14 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `doctor` separates scanner, review and generation file readiness, with named blockers and session readiness still `UNKNOWN`. A verified reviewer no longer inherits missing generation setup. Same-version plugin content and conflicting reviewer copies are checked, and restart guidance applies only when needed. Executable tests cover both hosts, missing runtimes, modified copies and unchanged project files.
+- The scanner confirms Cypress literal-arithmetic sleeps such as `cy.wait(2 * 1000)` and `cy.wait(1000 + 500)` as P1 `#9b`. It proves only bounded, finite numeric-literal addition and multiplication; unresolved values, alias waits and mutated Cypress receivers are not promoted. This closes a development regression case, not a measured improvement on the historical holdouts.
+
 ### Repository tooling
+
+- The CLI versus frozen-shell policy differential overlaps at most two independent fixture roots. All four scenarios, four policies, fresh oracle and CLI executions, and original assertions remain; no release-gate coverage was moved or removed for this change.
 
 - The reviewer holdout runner computes the disclosure-window word sets of each skill file once instead of once per corpus label. Leak verdicts are unchanged; a new harness test compares every verdict with the previous per-label scan over the built-in corpus, the skill surface and synthetic disclosures swept across the window edge. A fake-runner call went from 13.7 s to 4.5 s. The runner's bytes changed, so reports now record a new `evaluator_sha256`. `compare-reviewer-holdouts.py` accepts only reports whose `evaluator_sha256` matches the runner in the same checkout, so reports made before this change cannot be compared from this checkout: rerun every arm, or compare old reports from the commit that produced them. Published results are unaffected because they replay from the archived source.
 - The Node scanner suite in `ci-local.sh` runs test files with one worker fewer than the CPU cores, between 2 and 4, instead of always 2. `E2E_NODE_TEST_CONCURRENCY` (1 to 16) overrides it on a loaded host. On a 10-core Mac the suite went from 385 s to 200-215 s in three runs, each with 1,409 passed and 2 skipped tests.

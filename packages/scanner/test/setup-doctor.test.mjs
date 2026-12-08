@@ -376,3 +376,123 @@ test('doctor recommends a version-manager Node.js 22+ for E2E_SKILLS_NODE_BIN wi
   assert.equal(unsafe.next_steps.some(step => step.startsWith('Found Node.js')), false);
   assert.equal(fs.existsSync(executed), false);
 });
+
+const availableNode = () => ({ status: 'FOUND', path: '/usr/bin/node', source: 'test fixture' });
+function installReviewer(home, host) {
+  const target = path.join(home, host === 'claude' ? '.claude/skills' : '.agents/skills', 'e2e-reviewer');
+  fs.cpSync(path.join(repo, 'skills/e2e-reviewer'), target, { recursive: true });
+  return target;
+}
+for (const host of ['codex', 'claude']) {
+  test(host + ' review readiness does not inherit generation dependencies or unrelated missing skills', async () => {
+    const f = fixture(), project = path.join(f.home, 'cypress-project'); fs.mkdirSync(project);
+    installReviewer(f.home, host);
+    fs.writeFileSync(path.join(project, 'cypress.config.js'), 'throw new Error("must not execute");');
+    const before = snapshotFiles(f.home);
+    const report = await doctor(repo, setup, { host, project, scannerNode: availableNode }, { HOME: f.home }, () => assert.fail('server executed'));
+    assert.equal(report.project.status, 'DEPENDENCIES_MISSING');
+    assert.ok(report.requirements.length > 0, 'aggregate doctor retains its compatibility contract');
+    assert.deepEqual(report.capabilities.review, { status: 'FILES_READY', blockers: [], session: 'UNKNOWN' });
+    assert.equal(report.capabilities.generation.status, 'BLOCKED');
+    assert.equal(report.capabilities.scan.status, 'FILES_READY');
+    assert.equal(report.readiness, 'UNKNOWN');
+    assert.ok(report.next_steps.some(step => step.includes('invoke e2e-reviewer now without asking again')));
+    assert.ok(report.next_steps.some(step => step.startsWith('Restart the selected host only if')));
+    assert.deepEqual(snapshotFiles(f.home), before, 'readiness neither loads project code nor writes setup');
+  });
+  test(host + ' review readiness names missing, modified and runtime blockers independently', async () => {
+    const f = fixture();
+    const run = scanner => doctor(repo, setup, { host, scannerNode: scanner }, { HOME: f.home }, () => assert.fail('server executed'));
+    const missing = await run(availableNode);
+    assert.equal(missing.capabilities.review.status, 'BLOCKED');
+    assert.ok(missing.capabilities.review.blockers.some(entry => entry.component === 'reviewer' && entry.status === 'MISSING' && entry.path.endsWith('/e2e-reviewer')));
+    assert.equal(missing.capabilities.scan.status, 'FILES_READY');
+    const target = installReviewer(f.home, host);
+    const noRuntime = await run(() => ({ status: 'MISSING', checked: [] }));
+    assert.deepEqual(noRuntime.capabilities.review.blockers, [{ component: 'scanner_node', status: 'MISSING' }]);
+    const rejected = await run(() => ({ status: 'OVERRIDE_REJECTED', override: 'node' }));
+    assert.equal(rejected.capabilities.review.blockers[0].status, 'OVERRIDE_REJECTED');
+    fs.appendFileSync(path.join(target, 'SKILL.md'), '\nlocal user edit\n');
+    const before = snapshotFiles(f.home), modified = await run(availableNode);
+    assert.ok(modified.capabilities.review.blockers.some(entry => entry.path === target && entry.status === 'FOREIGN_OR_MODIFIED'));
+    assert.ok(modified.next_steps.some(step => step.includes('Do not overwrite or delete existing skill copies automatically')));
+    assert.deepEqual(snapshotFiles(f.home), before);
+  });
+}
+test('review readiness verifies plugin content even when its metadata version matches', async () => {
+  const f = fixture(), plugin = path.join(f.home, '.claude/plugins/cache/e2e-skills/current');
+  fs.cpSync(path.join(repo, 'skills/e2e-reviewer'), path.join(plugin, 'skills/e2e-reviewer'), { recursive: true });
+  fs.writeFileSync(path.join(f.home, '.claude/plugins/installed_plugins.json'), JSON.stringify({ plugins: {
+    'e2e-skills@voidmatcha': [{ scope: 'user', installPath: plugin }] } }));
+  const run = () => doctor(repo, setup, { host: 'claude', scannerNode: availableNode }, { HOME: f.home });
+  assert.equal((await run()).capabilities.review.status, 'FILES_READY');
+  fs.appendFileSync(path.join(plugin, 'skills/e2e-reviewer/SKILL.md'), '\nmodified without version change\n');
+  const report = await run();
+  assert.equal(report.plugin_skills[0].version, report.plugin_skills[0].bundled_version);
+  assert.deepEqual(report.capabilities.review.blockers, [{ component: 'reviewer', path: path.join(plugin, 'skills/e2e-reviewer'), status: 'PLUGIN_CONTENT_DIFFERS' }]);
+});
+test('a canonical copy alone does not establish Claude projection readiness', async () => {
+  const f = fixture(); installReviewer(f.home, 'codex');
+  const report = await doctor(repo, setup, { host: 'claude', scannerNode: availableNode }, { HOME: f.home });
+  assert.equal(report.capabilities.review.status, 'BLOCKED');
+  assert.ok(report.capabilities.review.blockers.some(entry => entry.path === path.join(f.home, '.claude/skills/e2e-reviewer') && entry.status === 'MISSING'));
+});
+test('a project reviewer with the same version but different content blocks ambiguous loading', async () => {
+  const f = fixture(), project = path.join(f.home, 'project');
+  installReviewer(f.home, 'codex');
+  const local = path.join(project, '.agents/skills/e2e-reviewer');
+  fs.cpSync(path.join(repo, 'skills/e2e-reviewer'), local, { recursive: true });
+  fs.appendFileSync(path.join(local, 'SKILL.md'), '\nproject override\n');
+  const report = await doctor(repo, setup, { host: 'codex', project, scannerNode: availableNode }, { HOME: f.home });
+  assert.equal(report.capabilities.review.status, 'BLOCKED');
+  assert.ok(report.capabilities.review.blockers.some(entry => entry.status === 'DUPLICATE_SKILL_COPIES' && entry.copies.some(copy => copy.path === local)));
+});
+// Stub the trusted runtime's project planning only: these tests isolate the
+// capability dependency contract from dependency installation and MCP startup.
+const generationSetup = {
+  ...setup,
+  inspectHostConfiguration: () => ({ official_agents: ['planner', 'generator', 'healer'].map(role => ({ role, status: role === 'healer' ? 'MISSING' : 'PRESENT_UNVERIFIED' })), mcp_configuration: [] }),
+  projectDependencies: () => ({}),
+  planMcp: () => {},
+};
+for (const host of ['codex', 'claude']) {
+  test(host + ' generation does not require the standalone debugger or unused healer', async () => {
+    const f = fixture(), project = path.join(f.home, 'project'); fs.mkdirSync(project);
+    installReviewer(f.home, host);
+    const generator = path.join(f.home, host === 'claude' ? '.claude/skills' : '.agents/skills', 'playwright-test-generator');
+    fs.cpSync(path.join(repo, 'skills/playwright-test-generator'), generator, { recursive: true });
+    const run = () => doctor(repo, generationSetup, { host, project, scannerNode: availableNode }, { HOME: f.home });
+    const ready = await run();
+    assert.equal(ready.project.status, 'CURRENT');
+    assert.ok(ready.requirements.some(entry => entry.path?.endsWith('/e2e-debugger')));
+    assert.ok(ready.requirements.some(entry => entry.component === 'official_agent' && entry.role === 'healer'));
+    assert.deepEqual(ready.capabilities.generation, { status: 'FILES_READY', blockers: [], session: 'UNKNOWN' });
+    fs.appendFileSync(path.join(generator, 'SKILL.md'), '\nlocal generator edit\n');
+    const modified = await run();
+    assert.equal(modified.capabilities.review.status, 'FILES_READY');
+    assert.deepEqual(modified.capabilities.generation.blockers, [{ component: 'generator', path: generator, status: 'FOREIGN_OR_MODIFIED' }]);
+  });
+}
+test('generation verifies same-version plugin content independently of reviewer readiness', async () => {
+  const f = fixture(), project = path.join(f.home, 'project'), plugin = path.join(f.home, '.claude/plugins/cache/e2e-skills/current'); fs.mkdirSync(project);
+  for (const name of ['e2e-reviewer', 'playwright-test-generator']) fs.cpSync(path.join(repo, 'skills', name), path.join(plugin, 'skills', name), { recursive: true });
+  fs.writeFileSync(path.join(f.home, '.claude/plugins/installed_plugins.json'), JSON.stringify({ plugins: {
+    'e2e-skills@voidmatcha': [{ scope: 'user', installPath: plugin }] } }));
+  const run = () => doctor(repo, generationSetup, { host: 'claude', project, scannerNode: availableNode }, { HOME: f.home });
+  assert.equal((await run()).capabilities.generation.status, 'FILES_READY');
+  fs.appendFileSync(path.join(plugin, 'skills/playwright-test-generator/SKILL.md'), '\nchanged generator\n');
+  const report = await run();
+  assert.equal(report.capabilities.review.status, 'FILES_READY');
+  assert.deepEqual(report.capabilities.generation.blockers, [{ component: 'generator', path: path.join(plugin, 'skills/playwright-test-generator'), status: 'PLUGIN_CONTENT_DIFFERS' }]);
+});
+test('generation blocks a differing project generator that could shadow the current user copy', async () => {
+  const f = fixture(), project = path.join(f.home, 'project'); installReviewer(f.home, 'codex');
+  const source = path.join(repo, 'skills/playwright-test-generator'), local = path.join(project, '.agents/skills/playwright-test-generator');
+  fs.cpSync(source, path.join(f.home, '.agents/skills/playwright-test-generator'), { recursive: true });
+  fs.cpSync(source, local, { recursive: true });
+  fs.appendFileSync(path.join(local, 'SKILL.md'), '\nproject generator override\n');
+  const report = await doctor(repo, generationSetup, { host: 'codex', project, scannerNode: availableNode }, { HOME: f.home });
+  assert.equal(report.capabilities.review.status, 'FILES_READY');
+  assert.equal(report.capabilities.generation.status, 'BLOCKED');
+  assert.ok(report.capabilities.generation.blockers.some(entry => entry.component === 'generator' && entry.status === 'DUPLICATE_SKILL_COPIES'));
+});

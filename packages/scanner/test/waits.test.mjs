@@ -71,3 +71,29 @@ test('Cypress global writes invalidate numeric waits through shared scope', () =
   }
   assert.equal(run('function f(cy){cy.wait=custom;}\ncy.wait(100);','example.cy.ts').findings.length,1);
 });
+
+test('literal duration arithmetic proves Cypress fixed waits without coercing aliases or unknown values', () => {
+  const result = run([
+    "cy.visit('/');",
+    'cy.wait(2 * 1000);',
+    'cy.wait(1000 + 500, {log: false});',
+    'cy.wait((2 * (1000 + 500)));',
+    "cy.wait('@load');",
+    "cy.wait(1000 + '@load');",
+    'cy.wait(2 * delay);',
+    'cy.wait(2n * 1000n);',
+    'cy.wait(Infinity * 1000);',
+    'cy.wait(1e308 * 1e308);',
+    'cy.wait(2 * readDelay());',
+    'function other(cy) { cy.wait(2 * 1000); }',
+  ].join('\n'), 'example.cy.ts');
+  assert.deepEqual(result.findings.map(item => [item.patternId, item.line, item.disposition]),
+    [['#9b', 2, 'confirmed'], ['#9b', 3, 'confirmed'], ['#9b', 4, 'confirmed']]);
+  assert.deepEqual(result.diagnostics, []);
+});
+
+test('mutated Cypress global does not confirm literal arithmetic wait durations', () => {
+  const result = run('cy.wait = custom;\ncy.wait(2 * 1000);', 'example.cy.ts');
+  assert.deepEqual(result.findings, []);
+  assert.ok(result.diagnostics.some(item => /mutated Cypress global/.test(item.message)));
+});

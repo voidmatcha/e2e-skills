@@ -68,6 +68,7 @@ Run `e2e-skills scan --help` for the rest.
 
 - `e2e-skills install --host codex|claude`: install the e2e-skills Agent Skills for a host.
 - `e2e-skills doctor --host codex|claude`: read-only check of installed skills, registrations and MCP configuration. JSON on stdout, a short summary with next steps on stderr.
+  The `capabilities` object separates scan, review and generation file readiness (`FILES_READY` or `BLOCKED`, with named `blockers`). Missing generation setup does not block review. `session: UNKNOWN` still requires checking that the running host can load the skill; restart only if needed. Aggregate exit codes remain unchanged.
 - `e2e-skills --version`: print the package version.
 - `e2e-skills guidance --host codex|claude --project PATH --memo --policy`: opt-in test-authoring memo and failure policy; `--memo`, `--policy`, or both are required.
 - `e2e-skills check`: evidence-backed assertion and POST probes on a trusted project.

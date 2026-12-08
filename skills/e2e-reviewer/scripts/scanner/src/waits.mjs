@@ -4,6 +4,24 @@
 import { member, unwrap, walk, isWritten, ts, PLAYWRIGHT_TEST_MODULES } from './source.mjs';
 import { createReceivers } from './receivers.mjs';
 
+// Common fixed-duration units (`2 * 1000`, `1000 + 500`) are still sleeps.
+// Prove only literal numeric addition/multiplication: no names, coercion,
+// arbitrary calls, BigInt or unbounded/non-finite constant evaluation.
+function literalDuration(node, depth = 0) {
+  node = unwrap(node);
+  if (depth > 16) return null;
+  if (ts.isNumericLiteral(node)) {
+    const value = Number(node.text);
+    return Number.isFinite(value) && value >= 0 ? value : null;
+  }
+  if (!ts.isBinaryExpression(node) ||
+      ![ts.SyntaxKind.PlusToken, ts.SyntaxKind.AsteriskToken].includes(node.operatorToken.kind)) return null;
+  const left = literalDuration(node.left, depth + 1), right = literalDuration(node.right, depth + 1);
+  if (left === null || right === null) return null;
+  const value = node.operatorToken.kind === ts.SyntaxKind.PlusToken ? left + right : left * right;
+  return Number.isFinite(value) ? value : null;
+}
+
 export function waits(bytes, filename, { scope } = {}) {
   const receivers = createReceivers(bytes, filename, { scope });
   if (receivers.diagnostics.length) return { findings: [], diagnostics: receivers.diagnostics };
@@ -54,7 +72,7 @@ export function waits(bytes, filename, { scope } = {}) {
       if (!provenance.complete) diagnostic(access.object, provenance.reasons.join('; '));
       if (provenance.kind !== 'cypress-runtime' || !provenance.complete) return;
       const value = unwrap(node.arguments[0]);
-      if (ts.isNumericLiteral(value)) patternId = '#9b';
+      if (ts.isNumericLiteral(value) || literalDuration(value) !== null) patternId = '#9b';
       else if (ts.isIdentifier(value) && node.arguments.length === 1) { patternId = '#9b'; disposition = 'candidate'; }
     }
     if (!patternId) return;
