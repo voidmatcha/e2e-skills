@@ -56,6 +56,12 @@ It prints confirmed problems first, then candidates for review. Exit 1 means it 
 
 ## Install the skills
 
+Or give your coding agent this prompt:
+
+```text
+Read https://github.com/voidmatcha/e2e-skills/blob/main/SETUP.md, set up e2e-skills, then review my E2E tests.
+```
+
 ```bash
 npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.1 --skill '*' -g -a claude-code   # Claude Code
 npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.1 --skill '*' -g -a codex         # Codex

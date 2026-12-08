@@ -22,7 +22,7 @@
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <strong>日本語</strong> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=139432f52533b72564f75ecc31d3096605419159e280f7553c497c1fc67c01ea; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=4ea4346871a507084b708022a9673fa84bbc89e45c6702cb9acd181b76b25142; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **false-green テスト**とは、名前で示した動作が壊れていても成功する E2E（エンドツーエンド）テストのことです（always-passing test、vacuous assertion とも呼ばれます）。`e2e-skills` は、Claude Code、Codex、その他 50 以上のコーディング agent で使える、Playwright と Cypress の E2E テスト向けオープンソース skill 3 つと、無料のコマンドライン scanner です。スイートの中の false-green テストを見つけ、そうならないテストの作成と修正を手伝います。
 
@@ -57,6 +57,12 @@ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.1 e2e-skills scan tests/
 確認済みの問題を先に、続いてレビューすべき候補を表示します。終了コード 1 は、確認済みの重大（P0）な問題が見つかったことを示します。`INCOMPLETE` はコードの一部を解析できなかったことを意味するため、リポジトリのルートではなく E2E フォルダーをスキャンしてください（[スキャナーガイド](docs/scanner-cli.md)）。
 
 ## skill をインストールする
+
+または、コーディングエージェントに次のプロンプトを渡してください。
+
+```text
+Read https://github.com/voidmatcha/e2e-skills/blob/main/SETUP.md, set up e2e-skills, then review my E2E tests.
+```
 
 ```bash
 npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.1 --skill '*' -g -a claude-code   # Claude Code

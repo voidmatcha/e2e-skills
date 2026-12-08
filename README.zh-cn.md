@@ -21,7 +21,7 @@
 <p align="center">
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <a href="README.ja.md">日本語</a> | <strong>简体中文</strong>
 </p>
-<!-- README-CANONICAL-REVISION: sha256=139432f52533b72564f75ecc31d3096605419159e280f7553c497c1fc67c01ea; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=4ea4346871a507084b708022a9673fa84bbc89e45c6702cb9acd181b76b25142; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **false green 测试**指的是，即使它所命名的行为已经损坏，测试仍然通过的端到端测试（也称为 always-passing test 或 vacuous assertion）。`e2e-skills` 提供三个面向 Playwright 和 Cypress 端到端（E2E）测试的开源 skill，可配合 Claude Code、Codex 以及 50 多种其他 AI 编程 agent 使用，另附一个免费的命令行 scanner。它们帮你找出测试集中的 false green 测试，并协助编写和修复不会这样通过的测试。
 
@@ -56,6 +56,12 @@ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.1 e2e-skills scan tests/
 它会先输出已确认的问题，再输出待审查的候选。退出码 1 表示发现了已确认的严重（P0）问题。`INCOMPLETE` 表示部分代码未被分析；请扫描 E2E 目录，而不是仓库根目录（[scanner 指南](docs/scanner-cli.md)）。
 
 ## 安装 skill
+
+或者，把下面这段提示交给你的编码 agent：
+
+```text
+Read https://github.com/voidmatcha/e2e-skills/blob/main/SETUP.md, set up e2e-skills, then review my E2E tests.
+```
 
 
 ```bash

@@ -5,6 +5,7 @@
 ### Documentation
 
 - `SETUP.md`: step-by-step setup written for a coding agent to follow (detect the host, install the pinned skills, verify with `e2e-skills doctor`, run the read-only scan, offer a review), asking before anything that writes project files.
+- README: the install section opens with a one-line prompt that points a coding agent at `SETUP.md` (all four languages).
 
 ## [3.10.1] - 2026-12-07
 
