@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/assets/hero.png" alt="e2e-skills: 기능이 제대로 동작하지 않아도 통과하는 Playwright, Cypress 테스트를 찾습니다." width="100%" />
+  <img src="docs/assets/finding-locator-truthiness.png" alt="tests/sign-in.spec.mjs:7의 P0 문제: expect(page.getByText('Welcome back')).toBeTruthy()는 Locator 객체가 항상 있으므로, 로그인 클릭 핸들러가 비어 있어도 통과합니다. scanner가 확인하고 reviewer가 수정안 await expect(page.getByText('Welcome back')).toBeVisible()을 제시합니다." width="100%" />
 </div>
 
 <h1 align="center">E2E Skills</h1>
@@ -22,9 +22,9 @@
 <a href="README.md">English</a> | <strong>한국어</strong> | <a href="README.ja.md">日本語</a> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=139432f52533b72564f75ecc31d3096605419159e280f7553c497c1fc67c01ea; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=7ec64011a18fcb4b8f30f68b16b6c0ce5311f6e7f353db330229e7d6e0fdafc3; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
-**false-green 테스트**는 이름에 적힌 동작이 제대로 동작하지 않는데도 통과하는 E2E 테스트입니다(always-passing test, vacuous assertion이라고도 합니다). `e2e-skills`는 Claude Code, Codex를 비롯한 50개 이상의 coding agent에서 쓰는 Playwright와 Cypress E2E 테스트용 오픈소스 skill 3개와 무료 command line scanner로 구성됩니다. 테스트에서 false-green 테스트를 찾고, 그렇게 통과할 수 없는 테스트를 작성하고 고치도록 돕습니다.
+**false-green 테스트**는 이름에 적힌 동작이 제대로 동작하지 않는데도 통과하는 E2E 테스트입니다(always-passing test, vacuous assertion이라고도 합니다). `e2e-skills`는 Claude Code, Codex를 비롯한 50개 이상의 coding agent에서 쓰는 Playwright와 Cypress E2E 테스트용 오픈소스 skill 3개와 무료 command line scanner로 구성됩니다. 테스트에서 false-green 테스트를 찾고, 그렇게 통과할 수 없는 테스트를 작성하고 고치도록 돕습니다. 결과는 agent가 바로 처리할 수 있도록 문제마다 줄, 근거, 수정안을 담습니다.
 
 - **흔합니다.** star 1k 이상이고 사람이 관리하는 인기 프로젝트 약 20곳 중 1곳에, 로그인, 결제, 데이터 삭제 같은 핵심 흐름을 검사하는 false-green 테스트가 있습니다. 그중 7곳에서는 일부러 기능이 동작하지 않게 바꿔 봤는데도 테스트가 계속 통과했습니다([방법과 한계](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)).
 - **대부분 잡아냅니다.** 테스트 전에 따로 떼어 둔 실제 버그 두 묶음에서, 나중에 maintainer가 고친 false green 179개 중 145개를 잡았습니다([방법과 한계](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)).
@@ -57,6 +57,12 @@ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.1 e2e-skills scan tests/
 확정된 문제를 먼저 보여주고, 그다음 리뷰가 필요한 후보를 보여줍니다. 종료 코드 1은 확정된 핵심(P0) 문제를 찾았다는 뜻입니다. `INCOMPLETE`는 코드 일부를 분석하지 못했다는 뜻이니, 저장소 루트 대신 E2E 폴더를 지정해 주세요([scanner 가이드](docs/scanner-cli.md)).
 
 ## skill 설치
+
+또는 coding agent에게 이 prompt를 주세요.
+
+```text
+Read https://github.com/voidmatcha/e2e-skills/blob/main/SETUP.md, set up e2e-skills, then review my E2E tests.
+```
 
 ```bash
 npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.1 --skill '*' -g -a claude-code   # Claude Code
@@ -466,7 +472,7 @@ reviewer에도 같은 scanner가 포함되어 있습니다. scanner는 코드 �
 - [로컬 E2E 규칙 브리지와 권장 lint](docs/installation.md#optional-project-lint)
 - [로드맵](docs/roadmap.md)
 - [ESLint를 첫 관문으로](docs/eslint-front-door.md)
-- 데모 영상 [MP4](docs/assets/demo.mp4), [GIF](docs/assets/demo.gif)
+- 데모 영상 [MP4](docs/assets/demo.mp4)
 
 </details>
 

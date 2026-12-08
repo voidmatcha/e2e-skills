@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/assets/hero.png" alt="e2e-skills：找出在功能已经损坏时仍然通过的 Playwright 和 Cypress 测试。" width="100%" />
+  <img src="docs/assets/finding-locator-truthiness.png" alt="tests/sign-in.spec.mjs:7 的 P0 问题：expect(page.getByText('Welcome back')).toBeTruthy() 因为 Locator 对象总是存在，即使登录点击处理函数为空也会通过。scanner 确认了它，reviewer 给出修复：await expect(page.getByText('Welcome back')).toBeVisible()。" width="100%" />
 </div>
 
 <h1 align="center">E2E Skills</h1>
@@ -21,9 +21,9 @@
 <p align="center">
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <a href="README.ja.md">日本語</a> | <strong>简体中文</strong>
 </p>
-<!-- README-CANONICAL-REVISION: sha256=139432f52533b72564f75ecc31d3096605419159e280f7553c497c1fc67c01ea; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=7ec64011a18fcb4b8f30f68b16b6c0ce5311f6e7f353db330229e7d6e0fdafc3; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
-**false green 测试**指的是，即使它所命名的行为已经损坏，测试仍然通过的端到端测试（也称为 always-passing test 或 vacuous assertion）。`e2e-skills` 提供三个面向 Playwright 和 Cypress 端到端（E2E）测试的开源 skill，可配合 Claude Code、Codex 以及 50 多种其他 AI 编程 agent 使用，另附一个免费的命令行 scanner。它们帮你找出测试集中的 false green 测试，并协助编写和修复不会这样通过的测试。
+**false green 测试**指的是，即使它所命名的行为已经损坏，测试仍然通过的端到端测试（也称为 always-passing test 或 vacuous assertion）。`e2e-skills` 提供三个面向 Playwright 和 Cypress 端到端（E2E）测试的开源 skill，可配合 Claude Code、Codex 以及 50 多种其他 AI 编程 agent 使用，另附一个免费的命令行 scanner。它们帮你找出测试集中的 false green 测试，并协助编写和修复不会这样通过的测试。每条发现都写给 agent 直接处理：包含行号、证据和修复方法。
 
 - **它们很常见。** 在主要由人维护的热门项目（1k+ star）中，约每 20 个就有 1 个存在检验登录、支付或数据删除等关键流程的 false green 测试；其中 7 个项目里，我们弄坏了功能，测试依然是绿的（[方法与局限](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)）。
 - **大多数都能检出。** 在测试前留出的两组真实缺陷上，整条流水线检出了维护者后来修复的 179 个 false green 中的 145 个（[方法与局限](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)）。
@@ -56,6 +56,12 @@ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.1 e2e-skills scan tests/
 它会先输出已确认的问题，再输出待审查的候选。退出码 1 表示发现了已确认的严重（P0）问题。`INCOMPLETE` 表示部分代码未被分析；请扫描 E2E 目录，而不是仓库根目录（[scanner 指南](docs/scanner-cli.md)）。
 
 ## 安装 skill
+
+或者，把下面这段提示交给你的编码 agent：
+
+```text
+Read https://github.com/voidmatcha/e2e-skills/blob/main/SETUP.md, set up e2e-skills, then review my E2E tests.
+```
 
 
 ```bash
@@ -473,7 +479,7 @@ reviewer 内置了相同的 scanner。它会区分报告机械确认的发现和
 - [本地 E2E 规则桥接与推荐 lint](docs/installation.md#optional-project-lint)
 - [路线图](docs/roadmap.md)
 - [以 ESLint 为第一道关口](docs/eslint-front-door.md)
-- 演示视频：[MP4](docs/assets/demo.mp4)、[GIF](docs/assets/demo.gif)
+- 演示视频：[MP4](docs/assets/demo.mp4)
 
 </details>
 

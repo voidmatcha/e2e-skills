@@ -13,6 +13,14 @@
 
 - The 3.10.1 notes said the HOL Plugin Scanner runs its Cisco skill scan on every push and pull request. It never ran: the workflow left `install_cisco` false, so the action reported the sub-check as unavailable. Since `65277eab` the workflow sets `cisco_skill_scan: "off"`, because that location-less result made GitHub code scanning reject the SARIF upload; turning it on needs `install_cisco` and a review of its findings. Since `b75af2c7` the workflow sets `trust_repository_policy: "true"`, which action v1.2.821 requires before the reviewed exceptions in `.plugin-scanner.toml` affect the verdict.
 
+### Documentation
+
+- `SETUP.md`: step-by-step setup written for a coding agent to follow (detect the host, install the pinned skills, verify with `e2e-skills doctor`, run the read-only scan, offer a review), asking before anything that writes project files.
+- README: the install section opens with a one-line prompt that points a coding agent at `SETUP.md` (all four languages).
+- README: the definition paragraph says findings are written for the agent to act on (line, evidence and fix).
+- README: the top image is now a real finding on `examples/locator-truthiness` (the line, why it always passes, the fix) rendered from scanner and reviewer output; it replaces the 1.5 MB banner with a 77 KB PNG.
+- README image weight: the GIF download link is dropped (the inline short GIF and the MP4 cover it); the Kimi screenshot is resized and recompressed (238 KB to 45 KB) and the inline demo GIF is re-optimized (969 KB to 681 KB, same 71 frames and 7.2 s).
+
 ## [3.10.1] - 2026-12-07
 
 ### Changed

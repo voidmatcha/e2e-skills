@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/assets/hero.png" alt="e2e-skills: 機能が壊れていても成功する Playwright と Cypress のテストを見つけます。" width="100%" />
+  <img src="docs/assets/finding-locator-truthiness.png" alt="tests/sign-in.spec.mjs:7 の P0 指摘: expect(page.getByText('Welcome back')).toBeTruthy() は Locator オブジェクトが常に存在するため、サインインのクリックハンドラーが空でも成功します。スキャナーが確認し、レビュアーが修正案 await expect(page.getByText('Welcome back')).toBeVisible() を示します。" width="100%" />
 </div>
 
 <h1 align="center">E2E Skills</h1>
@@ -22,9 +22,9 @@
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <strong>日本語</strong> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=139432f52533b72564f75ecc31d3096605419159e280f7553c497c1fc67c01ea; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=7ec64011a18fcb4b8f30f68b16b6c0ce5311f6e7f353db330229e7d6e0fdafc3; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
-**false-green テスト**とは、名前で示した動作が壊れていても成功する E2E（エンドツーエンド）テストのことです（always-passing test、vacuous assertion とも呼ばれます）。`e2e-skills` は、Claude Code、Codex、その他 50 以上のコーディング agent で使える、Playwright と Cypress の E2E テスト向けオープンソース skill 3 つと、無料のコマンドライン scanner です。スイートの中の false-green テストを見つけ、そうならないテストの作成と修正を手伝います。
+**false-green テスト**とは、名前で示した動作が壊れていても成功する E2E（エンドツーエンド）テストのことです（always-passing test、vacuous assertion とも呼ばれます）。`e2e-skills` は、Claude Code、Codex、その他 50 以上のコーディング agent で使える、Playwright と Cypress の E2E テスト向けオープンソース skill 3 つと、無料のコマンドライン scanner です。スイートの中の false-green テストを見つけ、そうならないテストの作成と修正を手伝います。指摘はエージェントがそのまま対応できるよう、行、根拠、修正案をまとめて示します。
 
 - **よくあります。** 主に人が保守する人気プロジェクト（スター 1,000 以上）の約 20 件に 1 件が、ログイン、決済、データ削除といった重要なフローの false-green テストを抱えています。そのうち 7 件では、実際に機能を壊してもテストは成功したままでした（[方法と限界](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)）。
 - **ほとんどを検出できます。** 検査前に分けておいた 2 組の実際のバグでは、maintainer が後で修正した false green 179 件のうち 145 件を pipeline が検出しました（[方法と限界](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)）。
@@ -57,6 +57,12 @@ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.1 e2e-skills scan tests/
 確認済みの問題を先に、続いてレビューすべき候補を表示します。終了コード 1 は、確認済みの重大（P0）な問題が見つかったことを示します。`INCOMPLETE` はコードの一部を解析できなかったことを意味するため、リポジトリのルートではなく E2E フォルダーをスキャンしてください（[スキャナーガイド](docs/scanner-cli.md)）。
 
 ## skill をインストールする
+
+または、コーディングエージェントに次のプロンプトを渡してください。
+
+```text
+Read https://github.com/voidmatcha/e2e-skills/blob/main/SETUP.md, set up e2e-skills, then review my E2E tests.
+```
 
 ```bash
 npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.1 --skill '*' -g -a claude-code   # Claude Code
@@ -466,7 +472,7 @@ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.1 e2e-skills scan path/t
 - [ローカル E2E ルールブリッジと推奨 lint](docs/installation.md#optional-project-lint)
 - [ロードマップ](docs/roadmap.md)
 - [ESLint を入口に](docs/eslint-front-door.md)
-- デモ動画の [MP4](docs/assets/demo.mp4) と [GIF](docs/assets/demo.gif)
+- デモ動画の [MP4](docs/assets/demo.mp4)
 
 </details>
 
