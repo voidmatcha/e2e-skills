@@ -6,9 +6,10 @@ import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { SCAN_HELP } from './scan-usage.mjs';
+import { inventory, verifyRuntime, SETUP_SKILLS as skills } from './setup-runtime-integrity.mjs';
+export { verifyRuntime } from './setup-runtime-integrity.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const HELP = 'Usage: e2e-skills install --host codex|claude [--project PATH] [--dry-run]\n       e2e-skills doctor --host codex|claude [--project PATH] [--check-server]\n       e2e-skills guidance --host codex|claude --project PATH [--memo] [--policy] [--dry-run]\n       e2e-skills scan PATH [scanner flags]\n       e2e-skills check [check subcommands/flags]\n       e2e-skills --version\nDoctor is read-only. --check-server executes trusted project code for MCP initialize/tools/list only. Session tools, approvals and browser readiness remain UNKNOWN.\nGuidance writes only the requested --memo/--policy text, between marker comments, into the project\'s CLAUDE.md (claude) or AGENTS.md (codex); no other command writes it.\n';
-const skills = ['e2e-debugger', 'e2e-reviewer', 'playwright-test-generator'];
 // Next steps print the runnable form the README uses: `e2e-skills` is not on PATH after an npx run.
 function npxCommand(args) {
   let version = null;
@@ -23,31 +24,6 @@ export const GUIDANCE = {
   memo: { name: 'test-authoring-memo', sha256: '10b500f843c0daa3c0f3383b0891c16c604401c754f0427708bdd89fc9213999' },
   policy: { name: 'test-failure-policy', sha256: 'e9f906cc241a6a8dcd629c418fd72cbb62c4d369567be32b5ee3ff65266503b3' },
 };
-function inventory(folder, directories = []) {
-  const result = {};
-  function walk(directory, prefix = '') {
-    if (!fs.lstatSync(directory).isDirectory() || fs.lstatSync(directory).isSymbolicLink()) throw Error(`not a regular directory: ${directory}`);
-    for (const name of fs.readdirSync(directory).sort()) {
-      const relative = prefix + name, target = path.join(directory, name), stat = fs.lstatSync(target);
-      if (stat.isDirectory()) { directories.push(relative); walk(target, relative + '/'); }
-      else if (stat.isFile()) result[relative] = hash(fs.readFileSync(target));
-      else throw Error(`refusing symlink or special entry: ${target}`);
-    }
-  }
-  walk(folder);
-  return result;
-}
-export function verifyRuntime(root = path.resolve(here, '../setup-runtime')) {
-  const directories = [];
-  const actual = inventory(root, directories);
-  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'inventory.json'), 'utf8'));
-  delete actual['inventory.json'];
-  const expectedDirectories = new Set(Object.keys(actual).flatMap(name => { const parts = name.split('/'); return parts.slice(0, -1).map((_, index) => parts.slice(0, index + 1).join('/')); }));
-  if (directories.some(name => !expectedDirectories.has(name))) throw Error('unexpected empty directory in setup-runtime');
-  if (manifest.version !== 1 || !manifest.files || Array.isArray(manifest.files) || Object.keys(actual).length !== Object.keys(manifest.files).length || Object.entries(actual).some(([name, digest]) => manifest.files[name]?.sha256 !== digest || manifest.files[name]?.size !== fs.statSync(path.join(root, name)).size || manifest.files[name]?.mode !== (fs.statSync(path.join(root, name)).mode & 0o777))) throw Error('setup-runtime integrity mismatch; reinstall the package or rebuild from a reviewed checkout');
-  for (const required of ['scripts/dev/setup.mjs', 'install.sh', ...skills.map(name => `skills/${name}/SKILL.md`)]) if (!actual[required]) throw Error(`setup-runtime inventory missing required file: ${required}`);
-  return root;
-}
 export function requireSetupNode(version = process.versions.node) {
   const [major, minor] = version.split('.').map(Number);
   if (!(major > 22 || (major === 22 && minor >= 20))) throw Error('install/doctor require Node.js 22.20+');

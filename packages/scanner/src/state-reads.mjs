@@ -2,7 +2,7 @@
 // Bounded #4c-4e direct awaited reads. These are review candidates: an
 // intentionally stable value read is not necessarily a defect.
 import { createReceivers } from './receivers.mjs';
-import { unwrap, walk, isWritten, ts } from './source.mjs';
+import { dot, unwrap, walk, isWritten, ts } from './source.mjs';
 const READS = new Set(['isVisible', 'isDisabled', 'isEnabled', 'isChecked', 'isHidden',
   'isEditable', 'textContent', 'innerText', 'getAttribute', 'inputValue',
   'allTextContents', 'allInnerTexts', 'count']);
@@ -11,11 +11,6 @@ const READS = new Set(['isVisible', 'isDisabled', 'isEnabled', 'isChecked', 'isH
 // version implements either state method.
 const LEGACY_BOOLEAN_READS = new Set(['isAttached', 'isFocused']);
 const BOOLEAN_READS = new Set(['isVisible', 'isDisabled', 'isEnabled', 'isChecked', 'isHidden', 'isEditable']);
-function dot(node) {
-  node = unwrap(node);
-  return ts.isPropertyAccessExpression(node) && !node.questionDotToken
-    ? { object: node.expression, name: node.name.text } : null;
-}
 export function stateReads(bytes, filename, { scope } = {}) {
   const receivers = createReceivers(bytes, filename, { scope });
   const { source, checker } = receivers;

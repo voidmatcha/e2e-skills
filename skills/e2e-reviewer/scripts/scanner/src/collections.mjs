@@ -2,13 +2,7 @@
 // Raw absence/iteration candidates. Matching a shape does not establish that
 // a selector is broken, a collection empty, or an assertion bypassed.
 import { createReceivers } from './receivers.mjs';
-import { unwrap, walk, ts } from './source.mjs';
-
-function dot(node) {
-  node = unwrap(node);
-  return ts.isPropertyAccessExpression(node) && !node.questionDotToken
-    ? { object: node.expression, name: node.name.text } : null;
-}
+import { dot, unwrap, walk, ts } from './source.mjs';
 
 export function collections(bytes, filename, { scope } = {}) {
   const receivers = createReceivers(bytes, filename, { scope });

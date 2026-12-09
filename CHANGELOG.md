@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [3.10.3] - 2026-12-09
 
 ### Fixed
 
@@ -11,6 +11,12 @@
 - Keep unsupported Cypress wait expressions source-linked and incomplete; literal network alias waits remain distinct from sleeps.
 - Prove a suite-local Page/Locator initialized by a single first-statement `beforeEach` assignment for direct tests in the same suite. Conditional setup, other hooks, closures, escaping aliases, other uses of the source fixture and property mutation remain unresolved.
 - Preserve line and column for action-analysis diagnostics, including repeated causes at different calls.
+
+### Changed
+
+- Remove formatting-only discovery limits for zero timeouts, catch callbacks, soft assertions and Cypress accessible names. Multiline and awaited forms retain the same provenance requirements and candidate/confirmed distinction; these regression fixes do not remeasure historical accuracy.
+- Share direct-property AST recognition and scanner mode capabilities instead of duplicating them across detectors and CLI branches. Existing modes and option validation remain available.
+- Separate setup-runtime integrity verification from the setup CLI so the release builder runs without importing CLI dependencies. Preserve tamper checks and the existing verification export.
 
 ### Verification
 

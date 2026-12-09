@@ -48,15 +48,33 @@ test('Playwright dynamic names without exact are inexact candidates; with exact 
   const cy=run("cy.findByRole('link',{name:value});",'example.cy.ts');
   assert.deepEqual(cy.findings,[]);assert.match(cy.diagnostics[0].message,/dynamic accessible name/);
 });
-test('mutated Cypress global and Cypress multiline boundary remain diagnostic; Playwright multiline is a candidate',()=>{
+test('mutated Cypress global remains diagnostic; multiline calls preserve candidates',()=>{
   const mutated=run("cy.findByRole=custom;cy.findByRole('link',{name:/Job/});",'example.cy.ts');
   assert.deepEqual(mutated.findings,[]);assert.ok(mutated.diagnostics.length);
   const cyMultiline=run("cy.findByRole('link',{\nname:/Job/});",'example.cy.ts');
-  assert.deepEqual(cyMultiline.findings,[]);assert.match(cyMultiline.diagnostics[0].message,/same-line/);
+  assert.deepEqual(cyMultiline.diagnostics,[]);assert.deepEqual(cyMultiline.findings.map(f=>[f.line,f.disposition]),[[1,'candidate']]);
   const multiline=run(body("page\n.getByRole('link',{\nname:'Job'});"));
   assert.deepEqual(multiline.diagnostics,[]);assert.deepEqual(multiline.findings.map(f=>[f.line,f.patternId]),[[3,'#10c']]);
 });
 test('missing scope and malformed source stay diagnostic',()=>{
   assert.match(accessibleNames(Buffer.from(''),'example.ts').diagnostics[0].message,/pinned scope/);
   assert.ok(run('function (').diagnostics.length);
+});
+
+test('Cypress role-name candidates depend on the regex AST rather than raw-line spelling',()=>{
+  for(const call of [
+    "cy . findByRole(\n'link', {\n'name': /Job/\n});",
+    "cy.findByRole('link', {name: /Job(s)?/});",
+    "cy.findByRole('link', {name: /Job\\/details/});",
+    "cy.findByRole('link', {name: /[)/]/});",
+  ]) {
+    const result=run(call,'example.cy.ts');
+    assert.deepEqual(result.diagnostics,[],call);
+    assert.deepEqual(result.findings.map(f=>[f.patternId,f.severity,f.disposition]),[['#10c','P1','candidate']],call);
+  }
+  for(const call of [
+    "cy . findByRole('link', {name: /^Job(s)?/});",
+    "cy.findByRole('link', {name: 'Job(s)'});",
+    "function helper(cy){cy . findByRole('link', {name: /Job(s)?/});}",
+  ]) assert.deepEqual(run(call,'guard.cy.ts').findings,[],call);
 });

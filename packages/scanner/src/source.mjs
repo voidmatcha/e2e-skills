@@ -61,6 +61,13 @@ export function literalString(node) {
   return null;
 }
 
+// Direct non-optional property access only; unlike member(), this never accepts computed access.
+export function dot(node) {
+  node = unwrap(node);
+  return ts.isPropertyAccessExpression(node) && !node.questionDotToken
+    ? { object: node.expression, name: node.name.text } : null;
+}
+
 export function member(node) {
   node = unwrap(node);
   if (ts.isPropertyAccessExpression(node)) return { object: node.expression, name: node.name.text };

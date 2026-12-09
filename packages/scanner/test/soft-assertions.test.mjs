@@ -16,8 +16,8 @@ function run(text, name='example.spec.ts') {
 
 test('proven direct, aliased and namespace expect soft calls remain P1 semantic candidates',()=>{
   const result=run("import {expect as verify} from '@playwright/test';\nimport * as pw from '@playwright/test';\nverify.soft(form).toBeVisible();\nawait verify.soft(form).toBeVisible();\nfunction helper(){return pw.expect.soft(form).toBeVisible();}\n");
-  assert.equal(result.diagnostics.length,2);
-  assert.deepEqual(result.findings.map(f=>[f.line,f.patternId,f.severity,f.disposition]),[3].map(n=>[n,'#18','P1','candidate']));
+  assert.deepEqual(result.diagnostics,[]);
+  assert.deepEqual(result.findings.map(f=>[f.line,f.patternId,f.severity,f.disposition]),[3,4,5].map(n=>[n,'#18','P1','candidate']));
 });
 
 test('direct namespace binding is a candidate on an unawaited line',()=>{
@@ -25,15 +25,16 @@ test('direct namespace binding is a candidate on an unawaited line',()=>{
   assert.deepEqual(result.diagnostics,[]);assert.equal(result.findings.length,1);
 });
 
-test('multiline and later same-line occurrences retain legacy discovery gaps',()=>{
+test('multiline and later same-line occurrences preserve semantic candidates',()=>{
   const result=run("import {expect} from '@playwright/test';\nexpect\n .soft(form).toBeVisible();\nexpect.soft(a).toBeVisible(); expect.soft(b).toBeVisible();\n");
-  assert.equal(result.diagnostics.length,2);assert.deepEqual(result.findings.map(f=>f.line),[4]);
+  assert.deepEqual(result.diagnostics,[]);assert.deepEqual(result.findings.map(f=>f.line),[2,4,4]);
+  assert.notEqual(result.findings[1].column,result.findings[2].column);
 });
 
 test('independent terminal details are candidates only, never automatic overuse findings',()=>{
   const result=run("import {expect} from '@playwright/test';\nawait expect.soft(name).toHaveText('Alice');\nawait expect.soft(locale).toHaveText('en');\n");
-  assert.deepEqual(result.findings,[]);assert.equal(result.diagnostics.length,2);
-  assert.ok(result.diagnostics.every(d=>/legacy unawaited/.test(d.message)));
+  assert.deepEqual(result.diagnostics,[]);
+  assert.deepEqual(result.findings.map(f=>[f.line,f.disposition]),[[2,'candidate'],[3,'candidate']]);
 });
 
 test('foreign, locally shadowed, reassigned and type-only expect cannot establish provenance',()=>{

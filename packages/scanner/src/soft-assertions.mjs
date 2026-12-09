@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Raw #18 semantic candidates, never a verdict based on soft-call counts.
-// Preserve legacy's unawaited physical-line-start discovery boundary. Proven
-// awaited/returned/inline/multiline calls are coverage-gap diagnostics only.
+// Direct calls retain their candidate status across await/return and layout.
 // Independent terminal details remain legitimate; review must prove a critical
 // prerequisite and dependent work without an intervening hard gate.
 // Configured expect calls, optional/computed access and extracted soft aliases
@@ -30,14 +29,6 @@ export function softAssertions(bytes, filename, {scope} = {}) {
       return;
     }
     const start = callee.getStart(source), position = source.getLineAndCharacterOfPosition(start);
-    const lineStart = source.getPositionOfLineAndCharacter(position.line,0);
-    const prefix = source.text.slice(lineStart,start);
-    const opening = source.text.slice(start,node.arguments.pos);
-    if (!/^[ \t\r]*$/.test(prefix) ||
-        !/^[A-Za-z_$][A-Za-z0-9_$]*(?:[ \t]*\.[ \t]*expect)?[ \t]*\.[ \t]*soft[ \t]*\([ \t]*$/.test(opening)) {
-      diagnostics.push({start,length:node.end-start,message:'soft assertion is outside legacy unawaited physical-line-start discovery; semantic review required'});
-      return;
-    }
     findings.push({patternId:'#18',severity:'P1',disposition:'candidate',origin:'ast',file:filename,
       line:position.line+1,column:position.character+1,start,end:node.end});
   });

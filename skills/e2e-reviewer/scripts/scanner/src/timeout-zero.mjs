@@ -194,10 +194,6 @@ export function timeoutZero(bytes, filename, { scope } = {}) {
       diagnostic(node, 'timeout requires one direct literal options object with an unambiguous numeric value'); return;
     }
     const start = option.entry.name.getStart(source), position = source.getLineAndCharacterOfPosition(start);
-    const actionLine = source.getLineAndCharacterOfPosition(node.expression.getStart(source)).line;
-    if (position.line - actionLine > 8) {
-      diagnostic(node, 'timeout option exceeds legacy eight-line lookback'); return;
-    }
     if (!findings.some(finding => finding.line === position.line + 1)) findings.push({ patternId: '#4g', severity: 'P1',
       disposition: typed ? 'candidate' : 'confirmed', origin: 'ast', file: filename, line: position.line + 1, column: position.character + 1,
       start, end: option.entry.end,

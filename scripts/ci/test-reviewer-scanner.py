@@ -4442,7 +4442,7 @@ def assert_empty_catch_best_effort_and_lifecycle_exemptions() -> None:
 
 
 def assert_empty_catch_syntax_requires_semantic_confirmation() -> None:
-    # Soft assertion ownership and outer finally outcome remain unresolved.
+    # Catch outcome remains a candidate; awaited soft calls are independently recognized.
     """Retain true candidates without promoting receiver spelling into P0 proof."""
     with tempfile.TemporaryDirectory(prefix="e2e-reviewer-catch-semantic-") as temp:
         target = Path(temp) / "semantic.spec.ts"
@@ -4476,10 +4476,10 @@ def assert_empty_catch_syntax_requires_semantic_confirmation() -> None:
         target.write_text(source, encoding="utf-8")
         expected_lines = {3, 4, 5, 6, 7, 10, 11, 14, 19, 24}
         for policy in ("p0", "p0-candidate"):
-            # A finally that throws still fails the test, so only the soft
-            # assertion's ownership stays unresolved.
-            result = node_scan(target, {"E2E_SMELL_FAIL_ON": policy}, expected_diagnostics=source_diagnostics(target, [('analysis-unknown', 'softAssertions', 'semantic.spec.ts', 173, "expect.soft(page.getByRole('main'))")]))
-            assert result.returncode == 2, result.stdout  # Exact retained diagnostics take precedence over policy.
+            result = node_scan(target, {"E2E_SMELL_FAIL_ON": policy})
+            assert result.returncode == (1 if policy == "p0-candidate" else 0), result.stdout
+            soft = [finding for finding in result.report["findings"] if finding["patternId"] == "#18"]
+            assert [(finding["line"], finding["severity"], finding["disposition"]) for finding in soft] == [(4, "P1", "candidate")], soft
             assert not canonical_section(result.report, "[P0] #3"), result.stdout
             candidates = canonical_section(result.report, "[P0?][LLM-TRIAGE] #3 Possible empty catch with unresolved test-outcome impact")
             observed_lines = {
@@ -4570,7 +4570,7 @@ def assert_empty_catch_value_conversions_and_aliases_remain_candidates() -> None
 
 
 def assert_empty_catch_attached_assertions_remain_candidates() -> None:
-    # A soft assertion can record failure outside this catch; keep its independent diagnostic.
+    # A soft assertion can record failure outside this catch; keep its independent candidate.
     """Preserve both existing FP guards and attached async assertion candidates."""
     with tempfile.TemporaryDirectory(prefix="e2e-reviewer-oracle-attach-") as temp:
         root = Path(temp)
@@ -4586,8 +4586,10 @@ def assert_empty_catch_attached_assertions_remain_candidates() -> None:
             "});\n",
             encoding="utf-8",
         )
-        result = node_scan(target, {"E2E_SMELL_FAIL_ON": "p0"}, expected_diagnostics=source_diagnostics(target, [('analysis-unknown', 'softAssertions', 'attach.spec.ts', 187, "expect.soft(page.locator('.r'))")]))
-        assert result.returncode == 2, result.stdout
+        result = node_scan(target, {"E2E_SMELL_FAIL_ON": "p0"})
+        assert result.returncode == 0, result.stdout
+        soft = [finding for finding in result.report["findings"] if finding["patternId"] == "#18"]
+        assert [(finding["line"], finding["severity"], finding["disposition"]) for finding in soft] == [(4, "P1", "candidate")], soft
         assert (
             not canonical_section(result.report, "[P0] #3")
         ), result.stdout

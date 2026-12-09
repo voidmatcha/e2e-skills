@@ -732,7 +732,6 @@ export function catchHandlers(bytes, filename, { scope, waitTimeouts } = {}) {
     const empty = ts.isBlock(callback.body) && callback.body.statements.length === 0;
     if (!empty && ts.isBlock(callback.body) || returnedRejection(callback.body) || hasCleanup(call)) return false;
     const start = access.name.getStart(source), position = source.getLineAndCharacterOfPosition(start);
-    if (source.getLineAndCharacterOfPosition(call.end).line - position.line > 12) return false;
     findings.push({ patternId: '#3', severity: 'P0', disposition: 'candidate', origin: 'ast',
       variant: empty ? 'empty' : 'fallback', file: filename, line: position.line + 1,
       column: position.character + 1, start, end: call.end,
@@ -1850,10 +1849,6 @@ export function catchHandlers(bytes, filename, { scope, waitTimeouts } = {}) {
       diagnostic(node, 'unsupported #3 callback syntax'); return;
     }
     const start = callee.name.getStart(source), position = source.getLineAndCharacterOfPosition(start);
-    const endPosition = source.getLineAndCharacterOfPosition(node.end);
-    if (endPosition.line - position.line > 12) {
-      diagnostic(node, 'catch callback exceeds legacy 12-line lookahead'); return;
-    }
     if (hasCleanup(node) || trailingCleanup(node) || reverifiedWait(node) || collectedErrors(node) || observedOriginalAwait(node)) return;
     if (animationSettle(node) || teardownCatch(node) || pollFallback(node) || messageOnlyBody(node)) return;
     const parameterized = callback.parameters.length > 0;

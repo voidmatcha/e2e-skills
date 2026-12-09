@@ -8,7 +8,7 @@ metadata:
   testing-types: e2e
   languages: typescript,javascript
   mode: read-only-by-default,edits-on-request
-  version: "3.10.2"
+  version: "3.10.3"
 ---
 
 # E2E Test Scenario Quality Review

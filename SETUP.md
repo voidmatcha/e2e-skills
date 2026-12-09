@@ -21,8 +21,8 @@ Tell the user what you are about to run before each command. Do not treat every 
 Run the line for your host. It installs `e2e-reviewer`, `e2e-debugger` and `playwright-test-generator` into your user-level skill folder, from the pinned release tag.
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.2 --skill '*' -g -a claude-code   # Claude Code
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.2 --skill '*' -g -a codex         # Codex
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.3 --skill '*' -g -a claude-code   # Claude Code
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.3 --skill '*' -g -a codex         # Codex
 ```
 
 ## 4. Verify the install
@@ -30,7 +30,7 @@ npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.2 --skill '*' -g -a code
 Run this from the project root:
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.2 e2e-skills doctor --host claude --project .
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.3 e2e-skills doctor --host claude --project .
 ```
 
 Use `--host codex` for Codex. `doctor` is read-only: it prints a JSON report on stdout and a short summary with numbered next steps on stderr. Show the user the summary and inspect the JSON, not just the exit code or overall readiness. Exit 1 means something it checked is missing or different; report the named items and route them by capability:
@@ -53,7 +53,7 @@ If the host cannot load the newly installed reviewer in this session, finish the
 Find the folder that holds the E2E specs (for example `tests/e2e`, `e2e` or `cypress/e2e`). If more than one is plausible, ask the user which one. Leave out example, demo and template folders. Then run:
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.2 e2e-skills scan <e2e-folder> --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.3 e2e-skills scan <e2e-folder> --format text
 ```
 
 The scan does not execute tests or install the project's packages. Show the user the Status and Next lines, confirmed findings and coverage limitations.

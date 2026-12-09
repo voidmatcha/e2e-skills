@@ -4,7 +4,7 @@
 // confirmed. Suppression and dedupe belong to callers.
 import { createReceivers } from './receivers.mjs';
 import { createCypressChains } from './cypress-chain-aliases.mjs';
-import { unwrap, walk, isWritten, ts, PLAYWRIGHT_TEST_MODULES } from './source.mjs';
+import { dot, unwrap, walk, isWritten, ts, PLAYWRIGHT_TEST_MODULES } from './source.mjs';
 
 const SELECTOR_APIS = new Set(['click', 'dblclick', 'tap', 'fill', 'type', 'press',
   'check', 'uncheck', 'setChecked', 'selectOption', 'setInputFiles', 'hover',
@@ -14,12 +14,6 @@ const SELECTOR_APIS = new Set(['click', 'dblclick', 'tap', 'fill', 'type', 'pres
 // API. A spread can supply both required arguments.
 const TWO_ARGUMENT_PAGE_APIS = new Set(['fill', 'type', 'press', 'setChecked',
   'selectOption', 'setInputFiles', 'dispatchEvent', 'dragAndDrop']);
-
-function dot(node) {
-  node = unwrap(node);
-  return ts.isPropertyAccessExpression(node) && !node.questionDotToken
-    ? { object: node.expression, name: node.name.text } : null;
-}
 
 export function pageReads(bytes, filename, { scope } = {}) {
   const receivers = createReceivers(bytes, filename, { scope });

@@ -44,7 +44,7 @@ test('shows the welcome message', async ({ page }) => {
 The deterministic scanner reports the load-bearing line (text-output excerpt):
 
 ```console
-$ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.2 e2e-skills scan tests/ --format text
+$ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.3 e2e-skills scan tests/ --format text
 [P0][CONFIRMED] #4f Static finding (1 hit)
   Pattern: #4 Vacuous / Retry-Weakening Assertions
   Check: #4f truthiness assertion on a Locator or element object, which always exists
@@ -151,4 +151,4 @@ Review the AI-generated Playwright tests in tests/e2e with e2e-reviewer.
 
 See [supported environments](../README.md#supported-environments) for framework scope and [scanner limits](scanner-cli.md) for what static checks can prove.
 
-_External sources were last checked on 2026-09-01; CLI examples pin 3.10.2 and work after publication._
+_External sources were last checked on 2026-09-01; CLI examples pin 3.10.3 and work after publication._

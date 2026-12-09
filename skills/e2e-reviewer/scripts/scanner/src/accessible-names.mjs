@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Bounded raw #10c P1 candidates. Dynamic-content collisions and container scope
-// require semantic review. Preserve legacy page/cy direct receiver spelling and
+// require semantic review. Preserve direct page/cy receiver spelling and
 // its exclusion of any explicit exact property (including false). Playwright
-// names need no literal value or same-line layout; Cypress keeps both limits.
-// Do not reinterpret Cypress string names as substring matching. Legacy's
+// names need no literal value; Cypress requires a literal regex name.
+// Do not reinterpret Cypress string names as substring matching. The
 // Cypress regex slice excludes any leading ^, not only fully anchored regexes.
 import {createReceivers} from './receivers.mjs';
 import {unwrap, walk, ts} from './source.mjs';
@@ -50,8 +50,7 @@ export function accessibleNames(bytes, filename, {scope} = {}) {
     }
     const start=callee.getStart(source),position=source.getLineAndCharacterOfPosition(start);
     // Playwright matches any string or RegExp name inexactly unless exact is
-    // set, so the candidate needs no literal value; spelling and line layout
-    // are legacy discovery limits, not uncertainty about this AST shape.
+    // set, so the candidate needs no literal value or specific line layout.
     if(pw){
       if(!findings.some(f=>f.line===position.line+1))findings.push({patternId:'#10c',severity:'P1',disposition:'candidate',
         origin:'ast',file:filename,line:position.line+1,column:position.character+1,start,end:node.end});
@@ -63,17 +62,8 @@ export function accessibleNames(bytes, filename, {scope} = {}) {
     }
     // Cypress Testing Library string names are exact; only regexes nominate.
     if(!ts.isRegularExpressionLiteral(name))return;
-    // Exact existing discovery shape: an unescaped slash or ) in the regex
-    // is outside the legacy same-line regex, not a new AST expansion.
+    // Preserve the anchored-regex exclusion independently of call formatting.
     if(name.text.startsWith('/^'))return;
-    if(!/^\/[^/\n)]+\/[a-z]*$/.test(name.text)){diagnostic(name,'regex is outside legacy Cypress discovery');return;}
-    if(source.getLineAndCharacterOfPosition(node.end).line!==position.line||
-       source.text.slice(callee.end+1,node.end-1).includes(')')){
-      diagnostic(node,'accessible-name call is outside legacy same-line discovery');return;
-    }
-    const raw=source.text.slice(start,node.end);
-    const legacyShape=/^cy\.findByRole\([^\n)]*\bname\s*:\s*\/(?!\^)[^/\n]+\/[a-z]*\s*[,}]/.test(raw);
-    if(!legacyShape){diagnostic(node,'accessible-name spelling is outside legacy discovery');return;}
     if(!findings.some(f=>f.line===position.line+1))findings.push({patternId:'#10c',severity:'P1',disposition:'candidate',
       origin:'ast',file:filename,line:position.line+1,column:position.character+1,start,end:node.end});
   });

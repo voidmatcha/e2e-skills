@@ -136,9 +136,15 @@ test('zero within a retry wrapper is still a deadline hazard; #4h retry exclusio
   assert.deepEqual(result.diagnostics,[]);
 });
 
-test('legacy eight-line options lookback and unsupported source stay diagnostic', () => {
+test('timeout options preserve classification across arbitrary line spacing', () => {
   const result = run(body("page.goto('/',{\n"+'\n'.repeat(9)+"timeout:0});"));
-  assert.deepEqual(result.findings,[]);assert.match(result.diagnostics[0].message,/eight-line/);
+  assert.deepEqual(result.diagnostics,[]);
+  assert.deepEqual(result.findings.map(f=>[f.patternId,f.disposition]),[['#4g','confirmed']]);
+  const typed=run("import {expect,type Page} from '@playwright/test';function helper(page:Page){expect(page).toHaveURL('/',{\n"+'\n'.repeat(20)+"timeout:0});}");
+  assert.deepEqual(typed.findings.map(f=>f.disposition),['candidate']);
+  assert.ok(typed.diagnostics.some(d=>/type annotation alone/.test(d.message)));
+  const shadowed=run(body("function helper(page){page.goto('/',{\n"+'\n'.repeat(20)+"timeout:0});}"));
+  assert.deepEqual(shadowed.findings,[]);
   assert.ok(run('function (').diagnostics.length);
   assert.match(timeoutZero(Buffer.from(''), 'example.ts').diagnostics[0].message,/scope is required/);
 });

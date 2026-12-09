@@ -2,18 +2,12 @@
 // Bounded raw #8a/#8b/#8c and #4a/#4b/#4f detectors.
 // Suppression, semantic adjudication and dedupe belong to callers.
 import { createReceivers, UNPROVEN_MEMBER } from './receivers.mjs';
-import { unwrap, walk, member, literalString, isWritten, objectMutationTarget, ts } from './source.mjs';
+import { dot, unwrap, walk, member, literalString, isWritten, objectMutationTarget, ts } from './source.mjs';
 import { demoteToReviewHint } from './review-hints.mjs';
 import { returnExpressions } from './summaries.mjs';
 
 const MODIFIERS = new Set(['not', 'resolves', 'rejects']);
 const BOOLEAN_STATE = new Set(['isVisible', 'isEnabled', 'isChecked', 'isDisabled', 'isEditable', 'isHidden']);
-
-function dot(node) {
-  node = unwrap(node);
-  return ts.isPropertyAccessExpression(node) && !node.questionDotToken
-    ? { object: node.expression, name: node.name.text } : null;
-}
 
 export function assertions(bytes, filename, { scope } = {}) {
   const receivers = createReceivers(bytes, filename, { scope });

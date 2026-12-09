@@ -30,10 +30,10 @@ test('unsupported parameter bindings, aliased, computed, try/catch and Promise c
   assert.deepEqual(result.findings, []);
   for (const fragment of ['parameterized','non-inline','access or argument','try/catch','allSettled','finally']) assert.ok(result.diagnostics.some(x => x.message.includes(fragment)), fragment);
 });
-test('parse failures, missing scope and oversized callback spans are diagnostic', () => {
+test('parse failures and missing scope are diagnostic', () => {
   assert.ok(run('const =').diagnostics.length);
   assert.match(catchHandlers(Buffer.from('helper().catch(() => {});'), 'x.ts').diagnostics[0].message, /scope is required/);
-  assert.match(run('helper().catch(() => {\n' + '\n'.repeat(13) + '});').diagnostics[0].message, /lookahead/);
+
 });
 
 test('parameterized inline arrow/function/async catches remain P0 review candidates', () => {
@@ -81,4 +81,31 @@ test('uncertain rejection/complex flow and unsupported parameter binding remain 
   assert.deepEqual(result.findings, []);
   assert.equal(result.diagnostics.filter(d => /parameterized catch/.test(d.message)).length, 8);
   assert.ok(result.diagnostics.some(d => /finally/.test(d.message)));
+});
+
+test('catch formatting does not bound swallowing or all-path propagation analysis', () => {
+  const gap='\n'.repeat(30);
+  for(const callback of [`() => {${gap}}`, `error => {${gap}return false;}`]){
+    const result=run(`helper().catch(${callback});`);
+    assert.deepEqual(result.diagnostics,[]);
+    assert.deepEqual(result.findings.map(f=>[f.patternId,f.severity,f.disposition]),[['#3','P0','candidate']]);
+  }
+  for(const callback of [
+    `error => {${gap}throw error;}`,
+    `error => {${gap}if (failed) throw error; else throw new Error('failed');}`,
+  ]) assert.deepEqual(run(`helper().catch(${callback});`),{findings:[],diagnostics:[]});
+  const rejected=run(`helper().catch(error => {${gap}return Promise.reject(error);});`);
+  assert.deepEqual(rejected.findings,[]);
+  assert.ok(rejected.diagnostics.some(d=>/propagation/.test(d.message)));
+  assert.deepEqual(run(`fs.rm('x').catch(() => {${gap}});`).findings,[]);
+});
+
+test('typed POM catch candidates retain runtime uncertainty across line spacing', () => {
+  const prefix="import type {Page} from '@playwright/test';\n";
+  for(const gap of ['', '\n'.repeat(30)]) {
+    const result=run(`class AccountPage { constructor(private readonly page:Page) {} async load(){ await this.page.goto('/').catch(() => {${gap}}); } }`,{prefix,name:'account-page.ts'});
+    assert.deepEqual(result.findings.map(f=>[f.patternId,f.disposition,f.evidence?.kind]),
+      [['#3','candidate','typed-playwright-pom-catch']]);
+    assert.ok(result.diagnostics.some(d=>/Page annotation is not runtime proof/.test(d.message)));
+  }
 });

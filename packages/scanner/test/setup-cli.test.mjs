@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { spawnSync } from 'node:child_process';
 import { buildSetupRuntime } from '../scripts/build-setup-runtime.mjs';
 import { main, verifyRuntime, requireSetupNode } from '../src/setup-cli.mjs';
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -62,6 +63,21 @@ test('scan --help shows the e2e-skills scan usage without running the scanner', 
     assert.match(help.output, /--allow-incomplete/);
     assert.doesNotMatch(help.output, /e2e-skills-scan|--experimental-|--bounded-static/);
   }
+});
+test('release builder works without the setup CLI or its dependencies', () => {
+  const standalone = path.join(temp, 'standalone-builder');
+  for (const name of ['scripts/build-setup-runtime.mjs', 'src/setup-runtime-integrity.mjs']) {
+    const target = path.join(standalone, name);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.copyFileSync(path.join(repo, 'packages/scanner', name), target);
+  }
+  const builder = pathToFileURL(path.join(standalone, 'scripts/build-setup-runtime.mjs')).href;
+  const output = path.join(temp, 'standalone-runtime');
+  const child = spawnSync(process.execPath, ['--input-type=module', '--eval',
+    `const { buildSetupRuntime } = await import(${JSON.stringify(builder)}); buildSetupRuntime(process.argv[1], process.argv[2]);`,
+    repo, output], { encoding: 'utf8' });
+  assert.equal(child.status, 0, child.stderr);
+  assert.equal(verifyRuntime(output), output);
 });
 test('payload content, missing, unexpected, empty directory and symlink tampering fail closed', () => {
   for (const mutation of ['content', 'missing', 'extra', 'empty', 'symlink']) {

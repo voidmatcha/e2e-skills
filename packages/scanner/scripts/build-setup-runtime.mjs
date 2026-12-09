@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { verifyRuntime } from '../src/setup-cli.mjs';
+import { verifyRuntime, SETUP_SKILLS } from '../src/setup-runtime-integrity.mjs';
 const sourceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 export function buildSetupRuntime(root = sourceRoot, output = path.join(root, 'packages/scanner/setup-runtime'), { check = false } = {}) {
 const files = new Map(), modes = new Map();
@@ -21,7 +21,7 @@ function collect(relative) {
   else if (stat.isFile()) { files.set(relative, fs.readFileSync(source)); modes.set(relative, stat.mode & 0o777); }
   else throw Error(`setup source is not a regular file/directory: ${relative}`);
 }
-for (const file of ['install.sh', 'LICENSE', 'NOTICE', ...['setup.mjs', 'reinstall-skills.sh', 'skills-cli-bootstrap-package.json', 'skills-cli-bootstrap-package-lock.json', 'skills-cli-installed-tree-sha256.json'].map(name => 'scripts/dev/' + name), 'scripts/dev/vendor/smol-toml', ...['e2e-debugger', 'e2e-reviewer', 'playwright-test-generator'].map(name => 'skills/' + name)]) collect(file);
+for (const file of ['install.sh', 'LICENSE', 'NOTICE', ...['setup.mjs', 'reinstall-skills.sh', 'skills-cli-bootstrap-package.json', 'skills-cli-bootstrap-package-lock.json', 'skills-cli-installed-tree-sha256.json'].map(name => 'scripts/dev/' + name), 'scripts/dev/vendor/smol-toml', ...SETUP_SKILLS.map(name => 'skills/' + name)]) collect(file);
 const manifest = { version: 1, generator: 'e2e-skills-setup-runtime', files: Object.fromEntries([...files].sort(([a], [b]) => a.localeCompare(b, 'en')).map(([name, bytes]) => [name, { sha256: crypto.createHash('sha256').update(bytes).digest('hex'), size: bytes.length, mode: modes.get(name) }])) };
 modes.set('inventory.json', 0o644);
 files.set('inventory.json', Buffer.from(JSON.stringify(manifest, null, 2) + '\n'));

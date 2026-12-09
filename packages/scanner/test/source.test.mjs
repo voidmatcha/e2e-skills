@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sourceModel, MAX_SOURCE_BYTES } from '../src/source.mjs';
+import { sourceModel, MAX_SOURCE_BYTES, dot } from '../src/source.mjs';
 import { discoverAssertion, discoverPost } from '../src/check-candidates.mjs';
 
 test('oversized source is rejected before parsing through every source entry point', () => {
@@ -83,4 +83,16 @@ test('#4f canaries cannot confirm Page identity after assignment-alias or Object
   const control = check('let alias;alias=page;alias=custom;');
   assert.deepEqual(control.diagnostics, []);
   assert.equal(control.findings.filter(f => f.patternId === '#4f').length, 1);
+});
+
+
+test('direct-property recognition preserves computed and optional access boundaries', () => {
+  for (const expression of ['page.locator', '(page.locator)', '(page.locator as unknown)']) {
+    const { source } = sourceModel(Buffer.from(expression + ';'), 'property.ts');
+    assert.equal(dot(source.statements[0].expression)?.name, 'locator', expression);
+  }
+  for (const expression of ['page["locator"]', 'page?.locator', 'page?.["locator"]']) {
+    const { source } = sourceModel(Buffer.from(expression + ';'), 'property.ts');
+    assert.equal(dot(source.statements[0].expression), null, expression);
+  }
 });

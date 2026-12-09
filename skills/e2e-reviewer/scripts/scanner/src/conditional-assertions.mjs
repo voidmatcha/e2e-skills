@@ -1,19 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Source-shape #5a candidates, not a decision that a required assertion is bypassed.
 import { createReceivers } from './receivers.mjs';
-import { unwrap, walk, member, isWritten, objectMutationTarget, ts } from './source.mjs';
+import { dot, unwrap, walk, member, isWritten, objectMutationTarget, ts } from './source.mjs';
 import { gateHelper, parameterGates, helperCallSites, staticArgument } from './parameter-gates.mjs';
 import { demoteToReviewHint } from './review-hints.mjs';
 import { LOCATORS, REFINEMENTS } from './summaries.mjs';
 
 const AWAITED_CONDITION = '#5a condition dataflow from an awaited variable is outside this inline slice';
 const BOOLEAN_READS = new Set(['isVisible', 'isEnabled', 'isChecked', 'isDisabled', 'isEditable', 'isHidden']);
-function dot(node) {
-  node = unwrap(node);
-  return ts.isPropertyAccessExpression(node) && !node.questionDotToken
-    ? { object: node.expression, name: node.name.text } : null;
-}
-
 export function conditionalAssertions(bytes, filename, { scope } = {}) {
   const receivers = createReceivers(bytes, filename, { scope });
   const { source, checker } = receivers;

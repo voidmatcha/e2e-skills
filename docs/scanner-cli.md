@@ -2,21 +2,21 @@
 
 Static Playwright and Cypress test review with configuration context. The scanner reports mechanically confirmed findings and unconfirmed candidates; an LLM checks intent and context before its final semantic verdict. Runtime proof is EXPERIMENTAL, requires an explicit user request and approval, and is never offered during an ordinary review. Scanning never starts a probe.
 
-The commands below pin `3.10.2` and work after that version is published.
+The commands below pin `3.10.3` and work after that version is published.
 
 Requires Node.js 22+. The scan, check and unified CLIs do not require Python. Probe execution additionally requires a trusted, prepared project.
 
 ## Run with npx
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.2 e2e-skills-scan --scan /absolute/project/tests --format text
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.2 e2e-skills-check discover --explain assertion /absolute/project tests/example.spec.ts
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.3 e2e-skills-scan --scan /absolute/project/tests --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.3 e2e-skills-check discover --explain assertion /absolute/project tests/example.spec.ts
 ```
 
 Or install locally:
 
 ```bash
-npm install --save-dev @voidmatcha/e2e-skills-scanner@3.10.2
+npm install --save-dev @voidmatcha/e2e-skills-scanner@3.10.3
 npx e2e-skills-scan --scan ./tests --format json
 npx e2e-skills-check --help
 ```
@@ -32,12 +32,12 @@ The reviewer skill includes its own scanner, so reviewing an existing project do
 The unified CLI provides `e2e-skills install`, `doctor`, `guidance`, `scan` and `check`:
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.2 e2e-skills install --host codex --project /absolute/playwright-project --dry-run
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.2 e2e-skills install --host codex --project /absolute/playwright-project
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.2 e2e-skills doctor --host codex --project /absolute/playwright-project
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.2 e2e-skills guidance --host codex --project /absolute/playwright-project --memo --policy --dry-run
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.2 e2e-skills scan /absolute/playwright-project/tests --format json
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.2 e2e-skills check --help
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.3 e2e-skills install --host codex --project /absolute/playwright-project --dry-run
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.3 e2e-skills install --host codex --project /absolute/playwright-project
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.3 e2e-skills doctor --host codex --project /absolute/playwright-project
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.3 e2e-skills guidance --host codex --project /absolute/playwright-project --memo --policy --dry-run
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.3 e2e-skills scan /absolute/playwright-project/tests --format json
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.3 e2e-skills check --help
 ```
 
 Command and option parsing for `install`, `doctor` and `guidance` uses the pinned MIT-licensed [Commander.js](https://github.com/tj/commander.js) package. Scanner and check arguments are passed through to their existing CLIs.
@@ -254,13 +254,13 @@ Implemented modules:
 - Internal `page-reads`: one-shot Page URL assertions (`#4h`) outside proven retry callbacks and direct Page selector APIs (`#17`). Proven immutable Page aliases and identifier selectors remain P1 candidates; selector values and types are not inferred. Identifier selectors on bounded `*Page` instances or unresolved `*Page` names in proven test callbacks can produce candidates with explicit review requirements; they are not confirmed Page calls. Complete POM lineage, type-only Page proof and complex selectors remain unsupported.
 - Internal `cypress-assignment`: same-line simple `const`/`let`/`var` assignment of a proven global Cypress chain (`#10e`), excluding spy/stub calls. Split, destructured and subsequent declarations are diagnostic; alias-mediated assignments are outside this slice.
 - Internal `dom-queries`: raw document queries (`#6`) and positional-selector candidates (`#10a`) in bounded framework contexts, retaining P1 triage. Selected immutable POM query chains and custom Cypress query chains produce candidates with unresolved-subject evidence. Arbitrary receiver provenance remains unsupported.
-- Internal `catch-handlers`: inline promise catch callbacks (`#3`), retaining P0 triage for empty, fallback and single-identifier parameterized bodies. Parameterized callbacks that throw on all bounded paths are excluded; conditional propagation remains a candidate. Direct awaited hard `toBeVisible()` assertions inside a proven async test callback also produce candidates for an empty catch or an arrow callback’s bare finally return. These two forms require a single assertion statement, proven Locator/expect bindings and no matcher arguments. Rethrows and cleanup are excluded. Direct discarded allSettled assertions and bounded finally returns have additional candidate slices. Promise.reject, complex parameters and broader try/catch remain diagnostic gaps; direct filesystem cleanup is excluded.
-- Internal `timeout-zero`: literal zero timeout (`#4g`) on bounded proven Playwright action, navigation and assertion signatures. This is a retry/deadline hazard, not an immediate-check or always-pass claim. Cypress timeout semantics remain a separate semantic review; dynamic options and retry wrappers are unsupported.
-- Internal `soft-assertions`: direct, unawaited physical-line-start `expect.soft` calls (`#18`), preserving P1 triage. Awaited, returned, inline and multiline calls remain diagnostic gaps. A soft assertion alone does not establish an unsafe prerequisite.
+- Internal `catch-handlers`: inline promise catch callbacks (`#3`), independent of callback line count, retaining P0 triage for empty, fallback and single-identifier parameterized bodies. Parameterized callbacks that throw on all bounded paths are excluded; conditional propagation remains a candidate. Direct awaited hard `toBeVisible()` assertions inside a proven async test callback also produce candidates for an empty catch or an arrow callback’s bare finally return. These two forms require a single assertion statement, proven Locator/expect bindings and no matcher arguments. Rethrows and cleanup are excluded. Direct discarded allSettled assertions and bounded finally returns have additional candidate slices. Promise.reject, complex parameters and broader try/catch remain diagnostic gaps; direct filesystem cleanup is excluded.
+- Internal `timeout-zero`: literal zero timeout (`#4g`) on bounded proven Playwright action, navigation and assertion signatures, independent of option line distance. This is a retry/deadline hazard, not an immediate-check or always-pass claim. Cypress timeout semantics remain a separate semantic review; dynamic options and retry wrappers are unsupported.
+- Internal `soft-assertions`: direct proven `expect.soft` calls (`#18`), including awaited, returned, inline and multiline forms, preserving P1 triage. A soft assertion alone does not establish an unsafe prerequisite.
 - Internal `cypress-callbacks`: async Cypress test/hook callbacks that directly queue commands (`#10d`) and continued action chains (`#10f`), both P1 candidates. Hook identity comes from shared scope; aliases, optional/computed chains and arbitrary helper execution remain unsupported.
 - Internal `state-reads`: directly awaited Playwright state/content reads in assertions (`#4c-4e`), as P1 candidates. An `isVisible`/`isHidden` call with a literal `timeout` option on a proven Page or Locator is a confirmed `#4c-4e` P1 (variant `ignored-timeout`) anywhere outside a retry callback, because Playwright ignores that option and the call returns immediately. Direct proven retry callbacks are excluded; nested function propagation and generator callback execution remain diagnostic instead of borrowing the retry exemption. Narrow imported POM wrappers and direct `for...of` items from `await page.$$('literal')` retain source-review candidates with explicit requirements; receiver diagnostics and incomplete status remain. Mutated or escaped collections, arbitrary objects, wrapped reads and type-only receiver proof remain outside this slice.
 - Internal `collections`: absence assertions (`#4i`), awaited Locator iteration and Cypress `each` (`#4k`), as P1 candidates. These shapes include legitimate empty-state assertions and setup loops. Positive-match proof, collection size and the purpose of a loop require semantic review. Aliased Cypress chains and optional/computed calls are outside this slice.
-- Internal `accessible-names`: Page `getByRole`/`getByLabel`/`getByPlaceholder` names without `exact`, whatever their value or line layout, and Cypress same-line unanchored role-name regexes (`#10c`), as P1 candidates. Preserve the legacy explicit-exact exclusion and direct receiver spelling. Spread, computed, accessor or dynamic-exact options and dynamic Cypress names remain diagnostic; collisions and container scope require semantic review.
+- Internal `accessible-names`: Page `getByRole`/`getByLabel`/`getByPlaceholder` names without `exact`, whatever their value or line layout, and Cypress literal unanchored role-name regexes regardless of line layout (`#10c`), as P1 candidates. Preserve the legacy explicit-exact exclusion and direct receiver spelling. Spread, computed, accessor or dynamic-exact options and dynamic Cypress names remain diagnostic; collisions and container scope require semantic review.
 - Internal `conditional-assertions`: bounded inline `if`, logical and ternary assertion paths and proven Page/Locator boolean conditions (`#5a`), as P0 candidates. This does not decide whether a required assertion is bypassed. Generic assert helpers, transitive calls, awaited-variable dataflow, expect wrappers and separate else bodies remain diagnostic gaps.
 - Internal `credentials`: a bounded literal/name-based `#14` P1 candidate sweep for forms, login helpers and authentication payloads. This does not validate secrets or prove authentication intent. Findings contain locations, not source values; public JSON also omits JUSTIFIED reason text. Dynamic strings, literal aliases and multiline payloads remain outside this slice. This is not a general redactor for arbitrary project metadata or paths.
 - `check`: three narrow operators: change one awaited literal `toHaveText` expectation, omit one standalone awaited literal POST, or omit one standalone POST with its one-to-three `.then()` callbacks. Bundled TypeScript 6.0.3 replaces the historical spike's explicit 5.9.3 parser. Candidate discovery is not runtime proof.

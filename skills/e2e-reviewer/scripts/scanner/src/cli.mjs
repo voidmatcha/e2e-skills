@@ -142,6 +142,13 @@ const isRegularFile = file => { try { return fs.statSync(file).isFile(); } catch
 
 const noSourceMessage = root => `No JavaScript or TypeScript files found under ${escaped(root)} (node_modules/, dist/, build/ and other output directories are never scanned). Nothing was scanned; pass the directory that holds your Playwright or Cypress tests.`;
 
+const SCAN_MODES = {
+  '--experimental-focused': { scan: false, bounded: false, staticMode: false },
+  '--experimental-static': { scan: false, bounded: false, staticMode: true },
+  '--bounded-static': { scan: false, bounded: true, staticMode: true },
+  '--scan': { scan: true, bounded: true, staticMode: true },
+};
+
 function argumentsFor(argv) {
   // --help anywhere is help, unless it is the value of an option that takes one.
   const takesValue = ['--format', '--fail-on', '--report-file', '--trust-module'];
@@ -156,7 +163,7 @@ function argumentsFor(argv) {
   const trustModules = [];
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index];
-    if (['--experimental-focused', '--experimental-static', '--bounded-static', '--scan'].includes(arg) && !experimental) experimental = arg;
+    if (Object.hasOwn(SCAN_MODES, arg) && !experimental) experimental = arg;
     else if (arg === '--project-eslint' && !projectEslintEnabled) projectEslintEnabled = true;
     else if (arg === '--trust-project' && !trustProject) trustProject = true;
     else if (arg === '--verbose' && !verbose) verbose = true;
@@ -181,18 +188,19 @@ function argumentsFor(argv) {
     } else if (!arg.startsWith('-') && !root) root = arg;
     else throw new Error(`unexpected argument: ${arg}`);
   }
-  if (experimental === '--scan' && !root) throw new Error('missing PATH: pass one test file or directory to scan');
+  const mode = SCAN_MODES[experimental];
+  if (mode?.scan && !root) throw new Error('missing PATH: pass one test file or directory to scan');
   if (!experimental || !root) throw new Error('require an explicit scan mode and one source path');
   if (!['none', 'any', 'p0', 'p0-candidate'].includes(failOn)) throw new Error('invalid E2E_SMELL_FAIL_ON policy');
-  if (projectEslintEnabled !== trustProject || projectEslintEnabled && !['--bounded-static', '--scan'].includes(experimental)) throw new Error('project ESLint requires --bounded-static or --scan with --project-eslint --trust-project');
-  if ((format === 'text' || reportFile) && !['--bounded-static', '--scan'].includes(experimental)) throw new Error('text reports require --bounded-static or --scan');
+  if (projectEslintEnabled !== trustProject || projectEslintEnabled && !mode.bounded) throw new Error('project ESLint requires --bounded-static or --scan with --project-eslint --trust-project');
+  if ((format === 'text' || reportFile) && !mode.bounded) throw new Error('text reports require --bounded-static or --scan');
   if (reportFile && seenFormat && format !== 'text') throw new Error('--report-file requires text format');
   if (reportFile) format = 'text';
   if (verbose && format !== 'text') throw new Error('--verbose requires the text report');
-  if (allowIncomplete && experimental !== '--scan') throw new Error('--allow-incomplete requires --scan');
-  if (priority && experimental !== '--scan') throw new Error('--priority requires --scan');
-  if (trustModules.length && experimental !== '--scan') throw new Error('--trust-module requires --scan');
-  return { root, failOn, experimental, projectEslintEnabled, format, reportFile, verbose, allowIncomplete, priority, trustModules };
+  if (allowIncomplete && !mode.scan) throw new Error('--allow-incomplete requires --scan');
+  if (priority && !mode.scan) throw new Error('--priority requires --scan');
+  if (trustModules.length && !mode.scan) throw new Error('--trust-module requires --scan');
+  return { root, failOn, mode, projectEslintEnabled, format, reportFile, verbose, allowIncomplete, priority, trustModules };
 }
 
 // The lexical helper retains reasons for local analysis. Public JSON records
@@ -227,7 +235,7 @@ if (process.argv.slice(2).includes('--check-report')) {
   // `scan.sh --help` and `e2e-skills scan --help` describe the scan contract, not the development modes.
   if (!args) process.stdout.write(process.argv.includes('--scan') ? SCAN_HELP : HELP);
   else {
-    const scanContract = args.experimental === '--scan';
+    const scanContract = args.mode.scan;
     // A mistyped path is a missing input: no report, the plain reason and the usage (exit 2).
     if (scanContract) {
       try { fs.lstatSync(args.root); } catch (error) {
@@ -266,9 +274,7 @@ if (process.argv.slice(2).includes('--check-report')) {
       configurations: [], unknowns: [] };
     const findings = [];
     const suppressed = [];
-    const scan = args.experimental === '--scan';
-    const bounded = args.experimental === '--bounded-static' || scan;
-    const staticMode = args.experimental !== '--experimental-focused';
+    const { scan, bounded, staticMode } = args.mode;
     const diagnostics = [];
     const analysisRecords = [];
     const sources = new Map();
