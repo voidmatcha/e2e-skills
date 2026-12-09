@@ -29,6 +29,9 @@ HOL_SCANNER_FALSE_POSITIVE_PATHS = {
     # Doctor redaction test uses a fixed fake secret, never a credential.
     "packages/scanner/test/setup-doctor.test.mjs",
     "packages/scanner/test/config-context.test.mjs",
+    # eval source literals are parsed by the classifier/scan CLI, never executed.
+    "packages/scanner/test/receivers-stable-let.test.mjs",
+    "packages/scanner/test/receivers-hook-init.test.mjs",
     "packages/scanner/test/probe-error-linkage.test.mjs",
     "packages/scanner/test/probe-cypress.test.mjs",
     "scripts/ci/test-reviewer-probe.py",

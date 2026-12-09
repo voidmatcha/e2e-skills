@@ -18,6 +18,10 @@ ignore_paths = [
   "packages/scanner/test/setup-doctor.test.mjs",
   # eval is source text parsed as a fixture, never executed by this test.
   "packages/scanner/test/config-context.test.mjs",
+  # eval appears only in source-string fixtures passed to the static receiver
+  # classifier or --scan CLI; neither harness executes the fixture programs.
+  "packages/scanner/test/receivers-stable-let.test.mjs",
+  "packages/scanner/test/receivers-hook-init.test.mjs",
   # Context.eval( is part of a literal Cypress stack-frame string in fixture data, never executed.
   "packages/scanner/test/probe-error-linkage.test.mjs",
   # Fixed test programs use argv arrays; the oracle shell policy is hash-pinned.
