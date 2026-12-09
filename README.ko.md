@@ -22,7 +22,7 @@
 <a href="README.md">English</a> | <strong>한국어</strong> | <a href="README.ja.md">日本語</a> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=b0f52c150c77d901b9486f03a46fad4a7d5337d689a1fc2f3d30661ac7d44706; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=e5dafa15e7503329f44deacd2724794bd2204b7030e9aa25cb7bc86d0db93b2a; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **false-green 테스트**는 이름에 적힌 동작이 제대로 동작하지 않는데도 통과하는 E2E 테스트입니다(always-passing test, vacuous assertion이라고도 합니다). `e2e-skills`는 Claude Code, Codex를 비롯한 50개 이상의 coding agent에서 쓰는 Playwright와 Cypress E2E 테스트용 오픈소스 skill 3개와 무료 command line scanner로 구성됩니다. 테스트에서 false-green 테스트를 찾고, 그렇게 통과할 수 없는 테스트를 작성하고 고치도록 돕습니다. 결과는 agent가 바로 처리할 수 있도록 문제마다 줄, 근거, 수정안을 담습니다.
 
@@ -33,6 +33,15 @@
 검출률은 2026년 12월에 3.10.0으로 다시 측정했고, 실태 조사는 2026년 11월에 했습니다.
 
 **함께 쓰기 좋습니다.** best-practice skill과 Playwright 공식 test agent는 테스트 작성을 돕고, `e2e-skills`는 이미 있는 테스트를 검사합니다. 그 agent가 만든 테스트도 포함됩니다. `eslint-plugin-playwright`, `eslint-plugin-cypress`와도 함께 씁니다.
+
+<!-- Talk slide cover; source: https://voidmatcha.art/decks/green-isnt-proof-v311/slide01.jpg -->
+<p align="center">
+  <a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">
+    <img src="docs/assets/react-day-berlin-2026.jpg" alt="React Day Berlin 2026 — Green Isn’t Proof: Verifying AI-Generated React E2E Tests — Yongjae Lee" width="640" />
+  </a>
+  <br />
+  <sub><a href="https://gitnation.com/contents/green-isnt-proof-verifying-ai-generated-react-e2e-tests">React Day Berlin 2026 발표</a><br /><a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">Green Isn’t Proof: Verifying AI-Generated React E2E Tests</a></sub>
+</p>
 
 <p align="center"><a href="https://www.kimi.ai/resources/software-testing-skills"><img src="docs/assets/kimi-software-testing-skills.png" alt="Kimi 공식 사이트의 AI Software Testing Skills 목록에 실린 e2e-skills" width="70%" /></a></p>
 
