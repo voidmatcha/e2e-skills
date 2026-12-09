@@ -144,9 +144,10 @@ test('#17 aliases, renamed fixtures and variable selectors never become confirme
 });
 
 test('#17 alias receiver shadow, reassignment and property mutation fail closed', () => {
+  assert.deepEqual(run(body("let screen=page;screen.click('#x');")).findings.map(hit => hit.patternId), ['#17']);
   for (const code of [
     "const screen=page;function f(screen){screen.click('#x');}",
-    "let screen=page;screen.click('#x');",
+    "let screen=page;screen=custom;screen.click('#x');",
     "const screen=page;screen.click=custom;screen.click('#x');",
     "const screen=page;page.click=custom;screen.click('#x');",
     "const screen={click(){}};screen.click(selector);",

@@ -116,6 +116,43 @@ export function catchHandlers(bytes, filename, { scope, waitTimeouts } = {}) {
       expect.arguments.length === 1 && plainBinding(expect.expression) && proven(expect.expression, 'expect', true) &&
       locator(expect.arguments[0]);
   }
+  // A fallback navigation followed by the original URL wait proves a bounded
+  // review shape, never a clean test: goto may replace the action under test.
+  // Keep a source-linked candidate and the existing effective-timeout policy.
+  function recoveredUrlWait(statement) {
+    const clause = statement.catchClause;
+    if (!clause || statement.finallyBlock || !directTestStatement(statement) ||
+        statement.tryBlock.statements.length !== 1 || clause.block.statements.length !== 2) return false;
+    function operation(line, name) {
+      if (!ts.isExpressionStatement(line)) return null;
+      const awaited = unwrap(line.expression);
+      if (!ts.isAwaitExpression(awaited)) return null;
+      const call = unwrap(awaited.expression);
+      if (!ts.isCallExpression(call) || call.questionDotToken || call.typeArguments?.length || call.arguments.length !== 1) return null;
+      const access = dot(call.expression), argument = unwrap(call.arguments[0]);
+      if (!access || access.name.text !== name || !ts.isIdentifier(access.expression) || !ts.isStringLiteral(argument)) return null;
+      const symbol = receivers.checker.getSymbolAtLocation(access.expression);
+      const proof = receivers.expression(access.expression);
+      if (!symbol || !proof.complete || proof.kind !== 'page') return null;
+      return { symbol, target: argument.text, call, name, object: access.expression };
+    }
+    const original = operation(statement.tryBlock.statements[0], 'waitForURL');
+    const navigate = operation(clause.block.statements[0], 'goto');
+    const retry = operation(clause.block.statements[1], 'waitForURL');
+    if (!original || !navigate || !retry || original.symbol !== navigate.symbol ||
+        original.symbol !== retry.symbol || original.target !== retry.target) return false;
+    supported.add(clause);
+    sourceCandidate(clause, 'try-url-recovery', 'fallback-navigation-rechecks-url', ['verify-required-test-outcome']);
+    const timeout = effectiveTimeout(original);
+    const inert = timeout.effective === 'none';
+    const finding = findings.at(-1);
+    finding.severity = inert ? 'P2' : 'P0';
+    finding.triage = { shape: 'url-recovery', timeout: { ...timeout, ...(inert ? { inert: true } : {}) },
+      hint: (inert ? 'no finite timeout: cannot swallow a timeout. ' :
+        timeout.effective === 'unknown' ? 'Effective timeout unknown: establish a finite timeout before a silent-pass claim. ' : '') +
+        'The fallback navigates and rechecks the same URL, but may replace the action under test. Verify that the original action still determines the required outcome; URL state alone is not independent verification.' };
+    return true;
+  }
   function directTry(statement) {
     const final = statement.finallyBlock;
     const cleanup = !statement.catchClause && final?.statements.length === 1 &&
@@ -1772,6 +1809,7 @@ export function catchHandlers(bytes, filename, { scope, waitTimeouts } = {}) {
   }
   walk(source, node => {
     if (ts.isTryStatement(node)) {
+      if (recoveredUrlWait(node)) return;
       directTry(node); dependentTry(node); responseTry(node); synchronousTry(node); typedHelperTry(node); timeoutTry(node); namedErrorTry(node); sourceCatchOutcome(node); cypressManualTry(node); swallowedTry(node);
     }
     if (ts.isCatchClause(node)) {

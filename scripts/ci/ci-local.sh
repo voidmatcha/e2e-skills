@@ -297,6 +297,7 @@ run_python scripts/ci/test-codex-manifest.py ||
 run_python scripts/ci/test-codex-smoke-contract.py ||
   fail "test-codex-smoke-contract.py"
 run_python scripts/evals/host-first-use/test_smoke.py || fail "host-first-use/test_smoke.py"
+run_python scripts/ci/test-host-browser.py || fail "test-host-browser.py"
 run_python scripts/ci/test-reinstall-skills.py ||
   fail "test-reinstall-skills.py"
 "$NODE_BIN" --test scripts/ci/test-all-in-one-install-node.mjs ||

@@ -5856,11 +5856,15 @@ def assert_v14_product_boundaries() -> None:
         cypress.write_text(
             "const delayMs = 250;\n"
             "cy.wait(delayMs);\n"
-            "cy.findByRole('button', { name: 'Save' }).click();\n",
+            "cy.findByRole('button', { name: 'Save' }).click();\n"
+            "let dynamicDelay = getDelay();\n"
+            "cy.wait(dynamicDelay);\n",
             encoding="utf-8",
         )
         cypress_result = node_scan(cypress, {"E2E_SMELL_FAIL_ON": "none"})
-        assert "variants.cy.ts:2:" in canonical_section(cypress_result.report, "[P1?][LLM-TRIAGE] #9b Possible variable Cypress wait")
+        assert "variants.cy.ts:2:" in canonical_section(cypress_result.report, "[P1] #9b Cypress hard-coded sleep")
+        assert "variants.cy.ts:5:" in canonical_section(cypress_result.report, "[P1?][LLM-TRIAGE] #9b Possible variable Cypress wait")
+        assert "variants.cy.ts:5:" not in canonical_section(cypress_result.report, "[P1] #9b Cypress hard-coded sleep")
         assert not any(item["patternId"] == "#10c" for item in cypress_result.report["findings"]), cypress_result.stdout
 
         computed = root / "computed-cjs.spec.ts"

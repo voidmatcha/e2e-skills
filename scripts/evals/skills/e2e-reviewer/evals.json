@@ -2366,6 +2366,42 @@
         "True positive: nested-fallback.spec.ts:7 is CONFIRMED #4a P0 because the inner value || true is always truthy and the outer OR preserves that result.",
         "False-positive guard: nested-fallback.spec.ts:8 is not #4a: the intervening AND can produce false when other is false, and value is a real visibility observation."
       ]
+    },
+    {
+      "id": 159,
+      "prompt": "Review only hard-coded sleeps in scripts/evals/skills/e2e-reviewer/files/const-duration.cy.ts. Do not run the project tests.",
+      "expected_output": "Confirm #9b P1 at line 8: same-file immutable numeric constants resolve to a 3000ms sleep. Do not report the route-alias wait at line 9 as a fixed-duration sleep.",
+      "files": [
+        "files/const-duration.cy.ts"
+      ],
+      "assertions": [
+        "True positive: const-duration.cy.ts:8 cy.wait(DELAY + SECOND) is confirmed #9b P1 because DELAY and SECOND are immutable same-file numeric constants.",
+        "False-positive guard: const-duration.cy.ts:9 cy.wait(ROUTE) waits for the route alias registered at line 6; resolve the string alias before reporting and do not confirm it as #9b."
+      ]
+    },
+    {
+      "id": 160,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/url-recovery.spec.ts for swallowed failures. Do not run project tests.",
+      "expected_output": "Flag the swallowed Saved assertion at line 11 (#3 P0). Retain line 6 as a review candidate requiring action-dependency and effective-timeout checks; a repeated URL wait does not prove the original action.",
+      "files": [
+        "files/url-recovery.spec.ts"
+      ],
+      "assertions": [
+        "True positive: url-recovery.spec.ts:11 is a #3 P0 failure swallowed by the empty catch at line 12; the test can pass without Saved.",
+        "False-positive guard: url-recovery.spec.ts:6 is not automatically CONFIRMED P0: establish a finite timeout and whether fallback navigation replaces the required action. It remains a review candidate rather than a clean exemption."
+      ]
+    },
+    {
+      "id": 161,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/stable-let.spec.ts for always-passing Locator assertions. Do not run project tests.",
+      "expected_output": "Confirm #4f P0 at line 5: the never-written let binding is a Locator. Do not classify line 7 as always passing; it asserts an observed boolean (separate retryability advice may apply).",
+      "files": [
+        "files/stable-let.spec.ts"
+      ],
+      "assertions": [
+        "True positive: stable-let.spec.ts:5 is #4f P0; button is initialized from the Page fixture and never written before or after its same-block use.",
+        "False-positive guard: stable-let.spec.ts:7 is not #4f or an always-pass assertion; visible is a boolean returned by isVisible and can be false."
+      ]
     }
   ]
 }

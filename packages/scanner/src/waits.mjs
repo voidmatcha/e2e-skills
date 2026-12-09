@@ -5,18 +5,32 @@ import { member, unwrap, walk, isWritten, ts, PLAYWRIGHT_TEST_MODULES } from './
 import { createReceivers } from './receivers.mjs';
 
 // Common fixed-duration units (`2 * 1000`, `1000 + 500`) are still sleeps.
-// Prove only literal numeric addition/multiplication: no names, coercion,
-// arbitrary calls, BigInt or unbounded/non-finite constant evaluation.
-function literalDuration(node, depth = 0) {
+// Resolve same-file immutable const aliases as well, but never parameters,
+// imports, coercion, calls or mutable bindings. Shared depth/work budgets bound
+// both long alias chains and repeatedly expanded arithmetic trees.
+function fixedDuration(node, source, checker, state = { remaining: 128, seen: new Set() }, depth = 0) {
   node = unwrap(node);
-  if (depth > 16) return null;
+  if (depth > 16 || --state.remaining < 0) return null;
   if (ts.isNumericLiteral(node)) {
     const value = Number(node.text);
     return Number.isFinite(value) && value >= 0 ? value : null;
   }
+  if (ts.isIdentifier(node)) {
+    const symbol = checker.getSymbolAtLocation(node);
+    const declaration = symbol?.declarations?.length === 1 ? symbol.declarations[0] : null;
+    if (!declaration || !ts.isVariableDeclaration(declaration) || !ts.isIdentifier(declaration.name) ||
+        declaration.getSourceFile() !== source || !declaration.initializer ||
+        !(declaration.parent.flags & ts.NodeFlags.Const) || declaration.end > node.getStart(source) ||
+        state.seen.has(symbol) || isWritten(source, checker, symbol)) return null;
+    state.seen.add(symbol);
+    const value = fixedDuration(declaration.initializer, source, checker, state, depth + 1);
+    state.seen.delete(symbol);
+    return value;
+  }
   if (!ts.isBinaryExpression(node) ||
       ![ts.SyntaxKind.PlusToken, ts.SyntaxKind.AsteriskToken].includes(node.operatorToken.kind)) return null;
-  const left = literalDuration(node.left, depth + 1), right = literalDuration(node.right, depth + 1);
+  const left = fixedDuration(node.left, source, checker, state, depth + 1);
+  const right = fixedDuration(node.right, source, checker, state, depth + 1);
   if (left === null || right === null) return null;
   const value = node.operatorToken.kind === ts.SyntaxKind.PlusToken ? left + right : left * right;
   return Number.isFinite(value) ? value : null;
@@ -72,7 +86,7 @@ export function waits(bytes, filename, { scope } = {}) {
       if (!provenance.complete) diagnostic(access.object, provenance.reasons.join('; '));
       if (provenance.kind !== 'cypress-runtime' || !provenance.complete) return;
       const value = unwrap(node.arguments[0]);
-      if (ts.isNumericLiteral(value) || literalDuration(value) !== null) patternId = '#9b';
+      if (ts.isNumericLiteral(value) || fixedDuration(value, source, checker) !== null) patternId = '#9b';
       else if (ts.isIdentifier(value) && node.arguments.length === 1) { patternId = '#9b'; disposition = 'candidate'; }
     }
     if (!patternId) return;

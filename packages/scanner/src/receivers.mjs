@@ -808,6 +808,33 @@ export function createReceivers(bytes, filename, { scope } = {}) {
     if (!owner.complete) return owner;
     return owner.kind === 'locator' ? result('locator') : owner.kind === 'locator-type' ? result('locator-type') : null;
   }
+  // A lexical let can preserve its initializer's receiver identity only after
+  // that statement has executed in this block. Closure execution and var
+  // hoisting need control-flow proof that this bounded alias rule does not do.
+  let dynamicLexicalScope;
+  function initializedLetAt(declaration, node) {
+    // Direct eval can assign a let without an AST write site; with can replace
+    // lexical lookup. Reject this new proof anywhere in such a source file,
+    // including shadowed eval calls, instead of interpreting dynamic code.
+    if (dynamicLexicalScope === undefined) {
+      dynamicLexicalScope = false;
+      walk(source, item => {
+        const callee = ts.isCallExpression(item) && unwrap(item.expression);
+        if (ts.isWithStatement(item) || callee && ts.isIdentifier(callee) && callee.text === 'eval')
+          dynamicLexicalScope = true;
+      });
+    }
+    if (dynamicLexicalScope) return false;
+    const list = declaration.parent, statement = list?.parent;
+    if (!ts.isVariableDeclarationList(list) || !(list.flags & ts.NodeFlags.Let) ||
+        !statement || !ts.isVariableStatement(statement) ||
+        !(ts.isBlock(statement.parent) || ts.isSourceFile(statement.parent)) ||
+        statement.end > node.getStart(source) ||
+        ts.getContainingFunction(declaration) !== ts.getContainingFunction(node)) return false;
+    let block = node.parent;
+    while (block && !ts.isBlock(block) && !ts.isSourceFile(block)) block = block.parent;
+    return block === statement.parent;
+  }
   function provenance(node) {
     if (diagnostics.length || !scope) return result('unknown', ['valid source and pinned scope are required']);
     node = unwrap(node);
@@ -818,6 +845,10 @@ export function createReceivers(bytes, filename, { scope } = {}) {
       if (ts.isIdentifier(node)) {
         const symbol = checker.getSymbolAtLocation(node);
         const declaration = symbol?.declarations?.length === 1 ? symbol.declarations[0] : null;
+        // Let provenance depends on the read's position and execution scope;
+        // a prior successful read must not prove a TDZ or closure read.
+        if (symbol && declaration && ts.isVariableDeclaration(declaration) &&
+            declaration.parent.flags & ts.NodeFlags.Let) useSiteDependent.add(symbol);
         if (symbol && assumptions.has(symbol)) { cutoffs++; return result(assumptions.get(symbol)); }
         if (symbol && isWritten(source, checker, symbol, { properties: true })) {
           const reassigned = reassignedLocator(symbol, declaration);
@@ -832,8 +863,11 @@ export function createReceivers(bytes, filename, { scope } = {}) {
           if (row) return row;
         }
         if (declaration && ts.isVariableDeclaration(declaration) && declaration.initializer) {
-          if (!(declaration.parent.flags & ts.NodeFlags.Const)) return result('unknown', ['mutable receiver alias']);
-          return expression(declaration.initializer);
+          if (declaration.parent.flags & ts.NodeFlags.Const) return expression(declaration.initializer);
+          if (!initializedLetAt(declaration, node)) return result('unknown', ['mutable receiver alias']);
+          const initial = expression(declaration.initializer);
+          return initial.complete && ['page', 'locator'].includes(initial.kind) ? initial :
+            result('unknown', ['mutable receiver alias']);
         }
         // `for (const row of await <Locator>.all())`: each row is a Locator.
         if (declaration && ts.isVariableDeclaration(declaration) && !declaration.initializer && ts.isIdentifier(declaration.name) &&

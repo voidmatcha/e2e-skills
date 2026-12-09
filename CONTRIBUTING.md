@@ -97,7 +97,7 @@ python3 scripts/dev/reviewer-contract.py
 
 ### Installed host workflow smoke
 
-The opt-in [first-use host smoke](scripts/evals/host-first-use/README.md) freezes the candidate skills, starts a fresh Codex or Claude process, and checks actual skill/source reads, scanner execution, a positive finding and an unavailable-runtime response. It retains raw transcripts and pre/post input hashes in a new external output directory. `python3 scripts/evals/host-first-use/test_smoke.py` tests the harness offline in ordinary CI; live model calls remain opt-in and consume the selected host's usage. These bounded workflow checks do not establish global installation, browser readiness or reviewer accuracy. Quota and unavailable-host outcomes remain inconclusive.
+The opt-in [first-use host smoke](scripts/evals/host-first-use/README.md) freezes the candidate skills, starts a fresh Codex or Claude process, and checks actual skill/source reads, scanner execution, a positive finding and an unavailable-runtime response. It retains raw transcripts and pre/post input hashes in a new external output directory. `python3 scripts/evals/host-first-use/test_smoke.py` tests the harness offline in ordinary CI; live model calls remain opt-in and consume the selected host's usage. The separate Codex browser canary in that guide verifies an installed candidate skill read and successful official MCP browser calls in a fresh process. It requires caller-owned installation provenance and a prepared disposable project; final model claims alone never pass. These bounded checks do not establish global installation, a GUI restart, complete generation/delegation, or reviewer accuracy. Quota and unavailable-host outcomes remain inconclusive.
 
 ### Reviewer accuracy and behavior validation
 

@@ -54,8 +54,8 @@ test('unrelated, shadowed and mutated objects cannot inherit Page or expect iden
   classify("import {expect} from '@playwright/test'; expect=custom;inspect(expect);", ['unknown']);
 });
 
-test('mutable locator aliases and unknown helper results remain unresolved', () => {
-  classify("import {test} from '@playwright/test';test('x',async({page})=>{let row=page.locator('x');inspect(row);inspect(makePage());});", ['unknown','unknown']);
+test('stable let locator aliases resolve while unknown helper results remain unresolved', () => {
+  classify("import {test} from '@playwright/test';test('x',async({page})=>{let row=page.locator('x');inspect(row);inspect(makePage());});", ['locator','unknown']);
 });
 
 test('direct type annotations stay distinct from runtime receiver proof', () => {

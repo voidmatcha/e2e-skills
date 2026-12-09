@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Resolve never-written lexical `let` Page/Locator aliases only after initialization in the same block and function; writes, property mutation, direct `eval`/`with`, deferred callbacks and hoisted `var` remain outside this proof.
+- Replace unresolved propagation for a bounded URL-wait/navigation/retry shape with an explicit #3 review candidate: fallback navigation may hide failure of the action under test. Preserve effective-timeout severity and uncertainty for other recovery shapes.
+- Cypress fixed-duration waits now resolve same-file immutable numeric constants and aliases through bounded addition/multiplication, including imported helper files. Mutable bindings, parameters, imported values, strings and arbitrary calls are not promoted to confirmed findings.
+
+### Verification
+
+- Add a separate opt-in fresh Codex browser canary with installed skill hash checks and completed official MCP call evidence. Missing tools, failed calls, changed inputs and model-only success claims cannot pass. This is a bounded session readiness check, not full generation or accuracy evidence.
+- Retain the HOL scanner SARIF artifact even when its gate fails. Add a read-only npm publication verifier that distinguishes accepted-but-processing releases from public registry versions and validates the prepared tarball integrity; installation remains a separate smoke check.
+
 ## [3.10.2] - 2026-12-08
 
 ### Fixed

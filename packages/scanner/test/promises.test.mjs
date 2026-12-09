@@ -100,7 +100,8 @@ test('foreign and shadowed bindings cannot become Playwright promises', () => {
   assert.deepEqual(labels(scan(wrap(`const custom={click(){}};custom.click(); function f(screen,check){screen.click('x');check(screen).toBeVisible();}`))), []);
   assert.deepEqual(labels(scan(wrap(`function f(Promise){return Promise.all([screen.click('x')]);}`))), [['#16','candidate']]);
   assert.deepEqual(labels(scan(wrap(`Promise.all=custom; await Promise.all([screen.click('x')]);`))), [['#16','candidate']]);
-  const mutable=scan(wrap(`let row=screen.locator('x'); row.click();`));
+  assert.deepEqual(labels(scan(wrap(`let row=screen.locator('x'); row.click();`))), [['#16','candidate']]);
+  const mutable=scan(wrap(`let row=screen.locator('x'); row=custom; row.click();`));
   assert.deepEqual(mutable.findings, []);
   assert.ok(mutable.diagnostics.some(x=>/mutable/.test(x.message)));
 });

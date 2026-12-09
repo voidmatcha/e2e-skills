@@ -53,10 +53,11 @@ page.locator('.class'); page.first();`));
 });
 
 test('foreign, locally shadowed, mutable and non-locator first methods do not become findings', () => {
+  assert.deepEqual(ids(scan(wrap(`let row=page.locator('x');row.first();`))), ['#10a']);
   const result = scan(wrap(`database.query().first();
 const list={first(){},last(){},nth(){}};list.first();list.last();list.nth(1);
 function f(page){page.locator('x').first();}
-let row=page.locator('x');row.first();
+let row=page.locator('x');row=custom;row.first();
 const literal='.first()'; // .nth(4)`));
   assert.deepEqual(result.findings, []);
   assert.ok(result.diagnostics.length);
