@@ -145,12 +145,12 @@ class ViewTests(unittest.TestCase):
 
     def control_report(self):
         file = str(self.fixture)
-        gaps = [("actions", "import-unpinned", None), ("catchHandlers", "import-unpinned", None),
+        gaps = [("actions", "import-unpinned", 1517), ("catchHandlers", "import-unpinned", None),
                 ("accessibleNames", "import-unpinned", 543),
                 ("conditionalAssertions", "provenance-unsupported", 1801),
                 ("conditionalAssertions", "import-unpinned", 1920),
                 ("conditionalAssertions", "import-unpinned", 2115)]
-        locations = {543: (9, 18, 547),
+        locations = {1517: (21, 11, 1537), 543: (9, 18, 547),
                      1801: (26, 99, 1826), 1920: (29, 13, 1926), 2115: (32, 13, 2121)}
         identity = [HELPER.FROZEN_SHA256, file, "conditionalAssertions", "provenance-unsupported", 1801, 1826]
         digest = hashlib.sha256(json.dumps(identity, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
@@ -249,7 +249,7 @@ class ViewTests(unittest.TestCase):
                 verify(changed)
         for field, value in [("line", 22), ("column", 12), ("end", 1524), ("end", True)]:
             changed = copy.deepcopy(valid)
-            changed["execution"]["diagnostics"][1][field] = value
+            changed["execution"]["diagnostics"][0][field] = value
             with self.subTest(position=field), self.assertRaises(HELPER.ViewError):
                 verify(changed)
         for field, value in [("taskId", "analysis-sha256:forged"), ("sourceSha256", "0" * 64),

@@ -812,7 +812,7 @@ export function createReceivers(bytes, filename, { scope } = {}) {
   // that statement has executed in this block. Closure execution and var
   // hoisting need control-flow proof that this bounded alias rule does not do.
   let dynamicLexicalScope;
-  function initializedLetAt(declaration, node) {
+  function hasDynamicLexicalScope() {
     // Direct eval can assign a let without an AST write site; with can replace
     // lexical lookup. Reject this new proof anywhere in such a source file,
     // including shadowed eval calls, instead of interpreting dynamic code.
@@ -824,16 +824,113 @@ export function createReceivers(bytes, filename, { scope } = {}) {
           dynamicLexicalScope = true;
       });
     }
-    if (dynamicLexicalScope) return false;
+    return dynamicLexicalScope;
+  }
+  function initializedLetAt(declaration, node) {
+    if (hasDynamicLexicalScope()) return false;
     const list = declaration.parent, statement = list?.parent;
     if (!ts.isVariableDeclarationList(list) || !(list.flags & ts.NodeFlags.Let) ||
         !statement || !ts.isVariableStatement(statement) ||
         !(ts.isBlock(statement.parent) || ts.isSourceFile(statement.parent)) ||
         statement.end > node.getStart(source) ||
         ts.getContainingFunction(declaration) !== ts.getContainingFunction(node)) return false;
-    let block = node.parent;
-    while (block && !ts.isBlock(block) && !ts.isSourceFile(block)) block = block.parent;
-    return block === statement.parent;
+    // A declaration in an enclosing block dominates a later read in a child
+    // block of the same function. Sibling blocks and closures stay unresolved.
+    for (let parent = node.parent; parent; parent = parent.parent)
+      if (parent === statement.parent) return true;
+    return false;
+  }
+  // A deliberately narrow lifecycle proof: an uninitialized suite-local let
+  // receives a Page/Locator at the first statement of one direct beforeEach.
+  // Only direct hooks/tests in that same suite may read it; no escaping aliases,
+  // property mutations, conditional setup or cross-suite assumptions are used.
+  function hookInitializedAt(symbol, declaration, node) {
+    if (hasDynamicLexicalScope() || !declaration || !ts.isVariableDeclaration(declaration) ||
+        !ts.isIdentifier(declaration.name) || declaration.initializer ||
+        !ts.isVariableDeclarationList(declaration.parent) || !(declaration.parent.flags & ts.NodeFlags.Let) ||
+        !ts.isVariableStatement(declaration.parent.parent) ||
+        isWritten(source, checker, symbol, { properties: true, propertyOnly: true })) return null;
+    const owner = declaration.parent.parent.parent;
+    function registration(fn, method) {
+      if (!fn || !(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) || !ts.isBlock(fn.body) || fn.asteriskToken) return null;
+      const call = fn.parent;
+      if (!ts.isCallExpression(call) || call.questionDotToken || call.arguments.at(-1) !== fn ||
+          !ts.isExpressionStatement(call.parent)) return null;
+      const callee = unwrap(call.expression), access = member(callee);
+      const root = method ? access?.name === method && ts.isPropertyAccessExpression(callee) &&
+        !callee.questionDotToken && access.object : callee;
+      if (!root || !officialExport(root, 'test')) return null;
+      if (method === 'beforeEach' ? call.arguments.length !== 1 :
+          call.arguments.length !== 2 || !ts.isStringLiteral(unwrap(call.arguments[0]))) return null;
+      return { fn, call, owner: call.parent.parent };
+    }
+    if (!ts.isSourceFile(owner)) {
+      if (!ts.isBlock(owner)) return null;
+      const suite = registration(owner.parent, 'describe');
+      if (!suite || !ts.isSourceFile(suite.owner) || suite.fn.modifiers?.some(m => m.kind === ts.SyntaxKind.AsyncKeyword)) return null;
+    }
+    const fn = ts.getContainingFunction(node);
+    const use = registration(fn, null) ?? registration(fn, 'beforeEach');
+    if (!use || use.owner !== owner) return null;
+    let assignment = null, safe = true;
+    walk(source, item => {
+      if (!safe || !ts.isIdentifier(item) || item === declaration.name) return;
+      if (checker.getSymbolAtLocation(item) !== symbol &&
+          !(ts.isShorthandPropertyAssignment(item.parent) && checker.getShorthandAssignmentValueSymbol(item.parent) === symbol)) return;
+      const parent = item.parent;
+      if (ts.isBinaryExpression(parent) && parent.left === item && parent.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+        if (assignment) safe = false;
+        assignment = parent;
+      } else if (!ts.isPropertyAccessExpression(parent) || parent.expression !== item || parent.questionDotToken ||
+          !ts.isCallExpression(parent.parent) || parent.parent.expression !== parent || parent.parent.questionDotToken) safe = false;
+    });
+    if (!safe || !assignment || !ts.isExpressionStatement(assignment.parent)) return null;
+    const hook = registration(ts.getContainingFunction(assignment), 'beforeEach');
+    if (!hook || hook.owner !== owner || (!registration(fn, null) && fn !== hook.fn) ||
+        assignment.parent !== hook.fn.body.statements[0] ||
+        declaration.parent.parent.end > hook.call.getStart(source) ||
+        (fn === hook.fn && assignment.end >= node.getStart(source))) return null;
+    // An initializer can depend on the hook's official fixtures, but cannot
+    // recursively read the very binding whose initialization we are proving.
+    let recursive = false;
+    walk(assignment.right, item => {
+      if (ts.isIdentifier(item) && checker.getSymbolAtLocation(item) === symbol) recursive = true;
+    });
+    if (recursive) return null;
+    // The source fixture is another alias of the assigned object. Do not
+    // prove the suite binding while that fixture can escape or be used to
+    // obtain an alias elsewhere. Limit origins to direct hook fixtures and
+    // conservatively reject other uses of the same fixture in this source.
+    let origin = unwrap(assignment.right);
+    while (true) {
+      if (ts.isAwaitExpression(origin)) { origin = unwrap(origin.expression); continue; }
+      const access = ts.isCallExpression(origin) && member(origin.expression);
+      if (access) { origin = unwrap(access.object); continue; }
+      break;
+    }
+    const originSymbol = ts.isIdentifier(origin) && checker.getSymbolAtLocation(origin);
+    const originDeclaration = originSymbol?.declarations?.length === 1 && originSymbol.declarations[0];
+    if (!originDeclaration || !ts.isBindingElement(originDeclaration) ||
+        originDeclaration.parent.parent !== hook.fn.parameters[0]) return null;
+    const fixtureName = (originDeclaration.propertyName ?? originDeclaration.name).text;
+    if (!['page', 'context', 'browser'].includes(fixtureName)) return null;
+    const fixtureSymbols = new Set([originSymbol]), fixtureNames = new Set([originDeclaration.name]);
+    walk(source, item => {
+      if (ts.isBindingElement(item) && (item.propertyName ?? item.name).text === fixtureName && ts.isIdentifier(item.name)) {
+        fixtureSymbols.add(checker.getSymbolAtLocation(item.name));
+        fixtureNames.add(item.name);
+      }
+    });
+    let escaped = false;
+    walk(source, item => {
+      if (!ts.isIdentifier(item) || item === origin || fixtureNames.has(item)) return;
+      const binding = ts.isShorthandPropertyAssignment(item.parent) ?
+        checker.getShorthandAssignmentValueSymbol(item.parent) : checker.getSymbolAtLocation(item);
+      if (binding && fixtureSymbols.has(binding)) escaped = true;
+    });
+    if (escaped) return null;
+    const value = expression(assignment.right);
+    return value.complete && ['page', 'locator'].includes(value.kind) ? value : null;
   }
   function provenance(node) {
     if (diagnostics.length || !scope) return result('unknown', ['valid source and pinned scope are required']);
@@ -851,6 +948,8 @@ export function createReceivers(bytes, filename, { scope } = {}) {
             declaration.parent.flags & ts.NodeFlags.Let) useSiteDependent.add(symbol);
         if (symbol && assumptions.has(symbol)) { cutoffs++; return result(assumptions.get(symbol)); }
         if (symbol && isWritten(source, checker, symbol, { properties: true })) {
+          const hook = hookInitializedAt(symbol, declaration, node);
+          if (hook) return hook;
           const reassigned = reassignedLocator(symbol, declaration);
           return reassigned ?? result('unknown', ['mutable receiver binding']);
         }

@@ -4,6 +4,7 @@ import {test} from 'node:test';
 import {createHash} from 'node:crypto';
 import {createScope} from '../src/scope.mjs';
 import {actions} from '../src/actions.mjs';
+import {analysisDiagnostic} from '../src/diagnostics.mjs';
 function run(text,name='example.spec.ts') {
   const file='/pinned-project/'+name, bytes=Buffer.from(text);
   const manifest={schema:'node-candidate-inventory-v1',complete:true,errors:[],root:{canonical:'/pinned-project',kind:'directory'},candidates:[{path:file,identity:{size:String(bytes.length),sha256:createHash('sha256').update(bytes).digest('hex')}}]};
@@ -61,4 +62,40 @@ test('force options beyond eight lines retain exact provenance and P1 severity',
     `await page.locator('input').fill({${gap}force:true});`,
     `const custom={click(){}};custom.click({${gap}force:true});`,
   ]) assert.deepEqual(run(header+body+'\n});').findings,[],body);
+});
+
+
+test('independent unsupported action sites retain exact source locations in report diagnostics',()=>{
+  const text=header+"  await page.locator('first').click(options);\n  await page.locator('second').click(options);\n});";
+  const result=run(text);
+  assert.deepEqual(result.findings,[]);
+  assert.equal(result.diagnostics.length,2);
+  const expected=[text.indexOf('options'),text.lastIndexOf('options')];
+  assert.deepEqual(result.diagnostics.map(item=>[item.start,item.length]),expected.map(start=>[start,7]));
+  assert.deepEqual(result.diagnostics.map(item=>analysisDiagnostic(item,'actions','/pinned-project/example.spec.ts',Buffer.from(text))),[
+    {code:'shape-unsupported',detector:'actions',file:'/pinned-project/example.spec.ts',start:expected[0],end:expected[0]+7,line:3,column:37},
+    {code:'shape-unsupported',detector:'actions',file:'/pinned-project/example.spec.ts',start:expected[1],end:expected[1]+7,line:4,column:38},
+  ]);
+});
+
+test('all node-specific action diagnostics carry a nonempty source span',()=>{
+  for (const body of [
+    "page=custom;await page.locator('x').click({force:true});",
+    "await page.locator('x').click({...options,force:true});",
+    "await page.locator('x').click({force:setting});",
+  ]) {
+    const text=header+body+'\n});',result=run(text);
+    assert.ok(result.diagnostics.length,body);
+    for(const item of result.diagnostics) {
+      assert.ok(Number.isSafeInteger(item.start)&&item.start>=header.length,body);
+      assert.ok(Number.isSafeInteger(item.length)&&item.length>0,body);
+      assert.ok(item.start+item.length<=text.length,body);
+    }
+  }
+  const cypress=run("cy=custom;\ncy.get('button').click({force:true});",'example.cy.ts');
+  assert.ok(cypress.diagnostics.length);
+  for(const item of cypress.diagnostics) {
+    assert.equal(item.start,11);
+    assert.equal(item.length,36);
+  }
 });

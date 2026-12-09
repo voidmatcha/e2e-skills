@@ -260,9 +260,7 @@ expect(page.locator('.selector')).toBeDefined();
 - Computed matcher access is a candidate only when the key is a literal or an
   immutable `const` bound directly to `toBeTruthy`/`toBeDefined`; arbitrary or
   mutable computed keys remain unresolved and are not mechanically reported.
-- A direct Locator subject can be final #4f. A Locator nested inside an
-  arbitrary wrapper call, such as `expect(wrapper(page.locator(...)))`, remains
-  LLM-triage because the wrapper may transform the value.
+- A proven Locator, including stable nested `let` or single-initializer hooks, can be final #4f. Wrappers such as `expect(wrapper(page.locator(...)))` remain LLM-triage: they may transform the value.
 - Outside the spec, `expect(page.locator(...)).toBeTruthy()` on a helper or
   page-object receiver annotated only with Playwright's own `Page` or `Locator`
   type is a #4f candidate: the annotation does not prove the runtime value. In a
@@ -604,7 +602,7 @@ Only use `evaluate`/`waitForFunction` when the framework API genuinely can't exp
 
 **Symptom:** Explicit sleep calls pause execution for a fixed duration instead of waiting for a condition.
 
-Sub-variants share this entry: `#9` Playwright `waitForTimeout`, `#9b` Cypress `cy.wait(ms)` (same-file immutable numeric constants and bounded addition/multiplication are resolved; other identifier arguments remain LLM-triage), `#9c` Playwright `waitForLoadState('networkidle')` — networkidle is explicitly discouraged by Playwright docs as unreliable on modern SPAs; replace with a web-first assertion on the element the test actually needs.
+Sub-variants share this entry: `#9` Playwright `waitForTimeout`, `#9b` Cypress `cy.wait(ms)` (same-file immutable numeric constants and bounded addition, subtraction, multiplication, division and unary signs are resolved only to finite nonnegative durations; other plain identifier arguments remain LLM-triage, while unsupported duration expressions retain source-linked diagnostics), `#9c` Playwright `waitForLoadState('networkidle')` — networkidle is explicitly discouraged by Playwright docs as unreliable on modern SPAs; replace with a web-first assertion on the element the test actually needs.
 
 ```typescript
 // BAD — arbitrary delay; still races if render takes longer

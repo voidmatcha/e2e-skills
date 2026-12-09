@@ -18,11 +18,13 @@ test('immutable same-file numeric consts and aliases prove fixed waits in an imp
     '  cy.wait(DELAY + SECOND, { log: false }); // arithmetic',
     '  const local = 500;',
     '  cy.wait((local * 2) + SECOND); // local',
+    '  const adjusted = -(SECOND / -2) - 1;',
+    '  cy.wait(+adjusted); // signed division',
     '}',
   ].join('\n');
   const { report } = scan(t, { ...config, 'cypress/helpers.ts': helper,
     'cypress/a.cy.ts': "import { pause } from './helpers';\nit('flow', () => { cy.visit('/'); pause(); });\n" });
-  assert.deepEqual(rows(report, 'helpers.ts'), ['// direct', '// arithmetic', '// local'].map(m => [markerLine(helper, m), 'confirmed']));
+  assert.deepEqual(rows(report, 'helpers.ts'), ['// direct', '// arithmetic', '// local', '// signed division'].map(m => [markerLine(helper, m), 'confirmed']));
 });
 
 test('string aliases, mutable or shadowed names, parameters and unknown computations do not prove fixed waits', t => {
@@ -53,6 +55,7 @@ test('string aliases, mutable or shadowed names, parameters and unknown computat
     'cypress/durations.ts': 'export const IMPORTED = 1000;\n',
     'cypress/a.cy.ts': "import { pause } from './helpers';\nit('flow', () => { cy.visit('/'); pause(1000, 1000); });\n" });
   assert.deepEqual(rows(report, 'helpers.ts'), [[markerLine(helper, '// string remains'), 'candidate']]);
+  assert.equal(report.status, 'INCOMPLETE');
 });
 
 test('const alias expansion is bounded and a distinct shadow write does not invalidate a numeric const', t => {
@@ -69,4 +72,5 @@ test('const alias expansion is bounded and a distinct shadow write does not inva
   ].join('\n');
   const { report } = scan(t, { ...config, 'cypress/a.cy.ts': source });
   assert.deepEqual(rows(report, 'a.cy.ts'), [[markerLine(source, '// separate'), 'confirmed']]);
+  assert.equal(report.status, 'INCOMPLETE');
 });

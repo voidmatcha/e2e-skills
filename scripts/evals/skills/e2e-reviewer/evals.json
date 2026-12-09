@@ -2402,6 +2402,54 @@
         "True positive: stable-let.spec.ts:5 is #4f P0; button is initialized from the Page fixture and never written before or after its same-block use.",
         "False-positive guard: stable-let.spec.ts:7 is not #4f or an always-pass assertion; visible is a boolean returned by isVisible and can be false."
       ]
+    },
+    {
+      "id": 162,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/arithmetic-duration.cy.ts. Do not run project tests.",
+      "expected_output": "Confirm #9b P1 at lines 3, 4 and 5; do not classify the route-alias wait at line 6 as a fixed sleep.",
+      "files": [
+        "files/arithmetic-duration.cy.ts"
+      ],
+      "assertions": [
+        "True positive: arithmetic-duration.cy.ts:3-5 resolve to finite fixed numeric durations and are #9b P1.",
+        "False-positive guard: arithmetic-duration.cy.ts:6 waits for the @ready network alias registered at line 2; it is not a hard-coded sleep."
+      ]
+    },
+    {
+      "id": 163,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/nested-stable-let.spec.ts. Do not run project tests.",
+      "expected_output": "Confirm #4f P0 at line 5; line 6 observes a boolean that can be false.",
+      "files": [
+        "files/nested-stable-let.spec.ts"
+      ],
+      "assertions": [
+        "True positive: nested-stable-let.spec.ts:5 uses an unchanged Locator initialized in the enclosing block of the same test.",
+        "False-positive guard: nested-stable-let.spec.ts:6 is not an always-pass assertion; isVisible returns an observed boolean."
+      ]
+    },
+    {
+      "id": 164,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/hook-page.spec.ts. Do not run project tests.",
+      "expected_output": "Confirm #4f P0 at line 5; the direct beforeEach initializes screen from the Page fixture. Line 6 is a real boolean observation.",
+      "files": [
+        "files/hook-page.spec.ts"
+      ],
+      "assertions": [
+        "True positive: hook-page.spec.ts:5 is #4f P0 because screen is initialized once by the same-suite beforeEach before the direct test runs.",
+        "False-positive guard: hook-page.spec.ts:6 is not #4f; the observed visibility boolean can be false."
+      ]
+    },
+    {
+      "id": 165,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/action-diagnostic.spec.ts. Do not run project tests.",
+      "expected_output": "Confirm forced action #5b P1 at line 6. Lines 4 and 5 have unresolved option values and need separate source-linked review, not confirmed force findings.",
+      "files": [
+        "files/action-diagnostic.spec.ts"
+      ],
+      "assertions": [
+        "True positive: action-diagnostic.spec.ts:6 has literal force: true and is #5b P1.",
+        "False-positive guard: action-diagnostic.spec.ts:4 and :5 must not be confirmed #5b merely because options are unknown; retain both distinct locations as unresolved."
+      ]
     }
   ]
 }

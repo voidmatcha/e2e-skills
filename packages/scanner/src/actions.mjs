@@ -16,6 +16,10 @@ export function actions(bytes, filename, {scope} = {}) {
   if (!scope) return {findings:[],diagnostics:[{message:'pinned project scope is required for action provenance'}]};
   const {source}=receivers;
   const findings=[], diagnostics=[];
+  function diagnostic(node, message) {
+    const start=node.getStart(source);
+    diagnostics.push({start,length:node.end-start,message});
+  }
   const chains = createCypressChains({ source, checker: receivers.checker, scope, filename });
   walk(source,node=>{
     if (!ts.isCallExpression(node) || node.questionDotToken) return;
@@ -25,13 +29,13 @@ export function actions(bytes, filename, {scope} = {}) {
     if (!node.arguments.length) return;
     let options;
     const cypress=CYPRESS_REQUIRED.has(method.name) ? chains.expression(method.object) : null;
-    if (cypress && !cypress.complete) {diagnostics.push({message:cypress.reasons.join('; ')});return;}
+    if (cypress && !cypress.complete) {diagnostic(node,cypress.reasons.join('; '));return;}
     if (cypress?.kind==='cypress-runtime') {
       if (node.arguments.length<=CYPRESS_REQUIRED.get(method.name)) return;
       options=node.arguments.at(-1);
     } else {
       const receiver=receivers.expression(method.object);
-      if (!receiver.complete) {diagnostics.push({message:receiver.reasons.join('; ')});return;}
+      if (!receiver.complete) {diagnostic(node,receiver.reasons.join('; '));return;}
       if (!['page','locator'].includes(receiver.kind)) return;
       const index=OPTIONS.get(method.name)+Number(receiver.kind==='page');
       options=node.arguments[index];
@@ -42,23 +46,23 @@ export function actions(bytes, filename, {scope} = {}) {
       // Cypress positional coordinates/values are ordinary arguments. A
       // variable in the options position remains unresolved rather than clean.
       if (ts.isStringLiteral(options) || ts.isNumericLiteral(options)) return;
-      diagnostics.push({message:'force option requires a literal options object'});return;
+      diagnostic(options,'force option requires a literal options object');return;
     }
     const entries=options.properties.filter(property=>ts.isPropertyAssignment(property) &&
       (ts.isIdentifier(property.name)||ts.isStringLiteral(property.name)) && property.name.text==='force');
     if (options.properties.some(ts.isSpreadAssignment) || entries.length>1) {
-      diagnostics.push({message:'spread or duplicate force prevents proven action options'});return;
+      diagnostic(options,'spread or duplicate force prevents proven action options');return;
     }
     if (!entries.length) return;
     const entry=entries[0], value=unwrap(entry.initializer);
     if (value.kind===ts.SyntaxKind.FalseKeyword) return;
     if (value.kind!==ts.SyntaxKind.TrueKeyword) {
-      diagnostics.push({message:'dynamic force option is outside the literal-true slice'});return;
+      diagnostic(value,'dynamic force option is outside the literal-true slice');return;
     }
     const start=entry.name.getStart(source), position=source.getLineAndCharacterOfPosition(start);
     // Legacy reports a location per physical force-property line.
     if (!findings.some(finding=>finding.line===position.line+1)) findings.push({patternId:'#5b',severity:'P1',
       disposition:'confirmed',origin:'ast',file:filename,line:position.line+1,column:position.character+1,start,end:entry.end});
   });
-  return {findings,diagnostics:[...new Map(diagnostics.map(item=>[item.message,item])).values()]};
+  return {findings,diagnostics:[...new Map(diagnostics.map(item=>[JSON.stringify([item.start,item.length,item.message]),item])).values()]};
 }

@@ -248,16 +248,18 @@ def verify_original_candidates(source: Path, result: subprocess.CompletedProcess
     # unresolved path (runner membership is incomplete, not 'none'). The prior pageReads
     # gap at editor.fill(payload) was an impossible one-argument Page.fill
     # shape, so the selector-call prefilter now analyzes it without a gap.
+    # The action gap now retains the exact editor.fill(payload) call span;
+    # its unresolved import and all six gaps remain unchanged.
     # Any new or displaced
     # diagnostic needs source review; parse/drift/tool failures never qualify.
-    diagnostic_specs = (("actions", "import-unpinned", None),
+    diagnostic_specs = (("actions", "import-unpinned", 1517),
                         ("catchHandlers", "import-unpinned", None),
                         ("accessibleNames", "import-unpinned", 543),
                         ("conditionalAssertions", "provenance-unsupported", 1801),
                         ("conditionalAssertions", "import-unpinned", 1920),
                         ("conditionalAssertions", "import-unpinned", 2115))
     # Source positions and ranges are frozen independently of scanner output.
-    locations = {543: (9, 18, 547),
+    locations = {1517: (21, 11, 1537), 543: (9, 18, 547),
                  1801: (26, 99, 1826), 1920: (29, 13, 1926), 2115: (32, 13, 2121)}
     diagnostics = [{"code": code, "detector": detector, "file": file,
                     **({"start": start, "line": locations[start][0],

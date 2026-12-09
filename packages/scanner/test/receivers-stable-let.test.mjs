@@ -57,7 +57,6 @@ test('TDZ, own initializer, var, uninitialized lets and closure reads remain unr
     `let registration=test;inspect(registration);`,
     `let row;row=page.locator('x');inspect(row);`,
     `let row=page.locator('x');const later=()=>inspect(row);`,
-    `let row=page.locator('x');if(true){inspect(row);}`,
     `const early=()=>inspect(row);early();let row=page.locator('x');`,
   ]) {
     const [value] = classify(t, body);
@@ -85,4 +84,13 @@ test('dynamic lexical execution cannot prove a stable let receiver', t => {
     for (const value of values) assert.ok(!['page', 'locator'].includes(value.kind), dynamic);
   }
   assert.equal(classify(t, `let row=page.locator('x');obj.eval('unrelated');inspect(row);`)[0].kind, 'locator');
+});
+
+
+test('initialized lexical let remains proven in descendant blocks, never sibling blocks or closures', t => {
+  assert.deepEqual(classify(t, `let row=page.locator('x');if(true){inspect(row);}for(let i=0;i<1;i++){inspect(row);}try{inspect(row);}finally{inspect(row);}`)
+    .map(value => value.kind), ['locator', 'locator', 'locator', 'locator']);
+  const [shadow, outer] = classify(t, `let row=page.locator('x');{let row=custom;inspect(row);}inspect(row);`);
+  assert.equal(shadow.complete, false);
+  assert.equal(outer.kind, 'locator');
 });

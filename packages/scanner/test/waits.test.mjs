@@ -89,11 +89,51 @@ test('literal duration arithmetic proves Cypress fixed waits without coercing al
   ].join('\n'), 'example.cy.ts');
   assert.deepEqual(result.findings.map(item => [item.patternId, item.line, item.disposition]),
     [['#9b', 2, 'confirmed'], ['#9b', 3, 'confirmed'], ['#9b', 4, 'confirmed']]);
-  assert.deepEqual(result.diagnostics, []);
+  assert.equal(result.diagnostics.length, 6);
+  for (const diagnostic of result.diagnostics) assert.ok(diagnostic.start > 0 && diagnostic.length > 0);
 });
 
 test('mutated Cypress global does not confirm literal arithmetic wait durations', () => {
   const result = run('cy.wait = custom;\ncy.wait(2 * 1000);', 'example.cy.ts');
   assert.deepEqual(result.findings, []);
   assert.ok(result.diagnostics.some(item => /mutated Cypress global/.test(item.message)));
+});
+
+test('bounded numeric operations prove only finite nonnegative final durations', () => {
+  const source = [
+    'cy.wait(1000 - 1);', 'cy.wait(1000 / 2);', 'cy.wait(+1000);',
+    'cy.wait(-(-1000));', 'cy.wait(1000 + -1);', 'cy.wait(0 / 1);',
+    'cy.wait(1 - 2);', 'cy.wait(1 / 0);', 'cy.wait(0 / 0);',
+    'cy.wait(1000 % 3);', 'cy.wait(readDelay());', 'cy.wait(delay * 2);',
+    'cy.wait(-1000);', "cy.wait(+'1000');",
+  ].join('\n');
+  const result = run(source, 'example.cy.ts');
+  assert.deepEqual(result.findings.map(item => [item.line, item.disposition]),
+    [1, 2, 3, 4, 5, 6].map(line => [line, 'confirmed']));
+  assert.equal(result.diagnostics.length, 8);
+  for (const item of result.diagnostics) {
+    assert.ok(item.start >= source.indexOf('cy.wait(1 - 2)'));
+    assert.ok(item.length > 0);
+    assert.match(item.message, /duration or network alias/);
+  }
+});
+
+test('literal network aliases and arrays stay clean while alias bindings retain review', () => {
+  const result = run([
+    "const alias = '@load';", 'const second = alias;',
+    "cy.wait('@load');", 'cy.wait(alias);', 'cy.wait(second);',
+    "cy.wait(['@load', '@save']);", "cy.wait(['@load', 500]);",
+    "const aliases = ['@load'];", 'modify(aliases);', 'cy.wait(aliases);',
+    "cy.wait([['@load']]);",
+  ].join('\n'), 'example.cy.ts');
+  assert.deepEqual(result.findings.map(item => [item.line, item.disposition]), [[4, 'candidate'], [5, 'candidate'], [10, 'candidate']]);
+  assert.equal(result.diagnostics.length, 2);
+});
+
+test('unresolved waits with options keep exact source locations', () => {
+  const source = 'cy.wait(delay, { log: false });\ncy.wait(readDelay(), { log: false });';
+  const result = run(source, 'example.cy.ts');
+  assert.deepEqual(result.findings, []);
+  assert.deepEqual(result.diagnostics.map(({ start, length }) => [start, length]),
+    [[source.indexOf('delay'), 5], [source.indexOf('readDelay()'), 11]]);
 });

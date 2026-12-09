@@ -4,9 +4,13 @@
 
 ### Fixed
 
-- Resolve never-written lexical `let` Page/Locator aliases only after initialization in the same block and function; writes, property mutation, direct `eval`/`with`, deferred callbacks and hoisted `var` remain outside this proof.
+- Resolve never-written lexical `let` Page/Locator aliases only after initialization in the same function and enclosing block; writes, property mutation, direct `eval`/`with`, deferred callbacks and hoisted `var` remain outside this proof.
 - Replace unresolved propagation for a bounded URL-wait/navigation/retry shape with an explicit #3 review candidate: fallback navigation may hide failure of the action under test. Preserve effective-timeout severity and uncertainty for other recovery shapes.
-- Cypress fixed-duration waits now resolve same-file immutable numeric constants and aliases through bounded addition/multiplication, including imported helper files. Mutable bindings, parameters, imported values, strings and arbitrary calls are not promoted to confirmed findings.
+- Cypress fixed-duration waits now resolve same-file immutable numeric constants and aliases through bounded addition, subtraction, multiplication, division and unary signs, including imported helper files. Mutable bindings, parameters, imported values, strings and arbitrary calls are not promoted to confirmed findings.
+
+- Keep unsupported Cypress wait expressions source-linked and incomplete; literal network alias waits remain distinct from sleeps.
+- Prove a suite-local Page/Locator initialized by a single first-statement `beforeEach` assignment for direct tests in the same suite. Conditional setup, other hooks, closures, escaping aliases, other uses of the source fixture and property mutation remain unresolved.
+- Preserve line and column for action-analysis diagnostics, including repeated causes at different calls.
 
 ### Verification
 
