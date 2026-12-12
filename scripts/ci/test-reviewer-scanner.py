@@ -3006,6 +3006,28 @@ def assert_p0_candidates_skip_provably_safe_shapes() -> None:
             if item["patternId"] in {"#4a", "#5a"}] == [("#4a", 26, "confirmed")], result.report
 
 
+def assert_outcome_context_hints_and_guards() -> None:
+    """Round 5/6 false-positive shapes (after-hook cleanup, route-handler
+    plumbing, toPass retries, recovery and optional-prompt gates) are listed P2
+    review hints outside the P0 counts; the real false-green shapes beside them
+    (a delete gated on visibility, a later check of another subject, an early
+    return past the outcome) keep P0."""
+    hints = node_scan_fixture("outcome-context-hints.spec.ts")
+    assert hints.returncode == 0, hints.stdout
+    assert hints.report["execution"]["diagnostics"] == [], hints.report
+    rows = sorted({(item["patternId"], item["line"], item["severity"], (item.get("reviewHint") or {}).get("rule"))
+                   for item in hints.report["findings"] if item["patternId"] in {"#3", "#5a"}})
+    assert rows == [("#3", 6, "P2", "after-hook-cleanup"), ("#3", 23, "P2", "mock-handler"), ("#3", 31, "P2", "retry-wrapper"),
+                    ("#5a", 7, "P2", "after-hook-cleanup"), ("#5a", 18, "P2", "mock-handler"),
+                    ("#5a", 38, "P2", "gate-rechecked"), ("#5a", 47, "P2", "optional-prompt")], rows
+    guards = node_scan_fixture("outcome-context-guards.spec.ts")
+    assert guards.returncode == 1, guards.stdout
+    rows = sorted({(item["patternId"], item["line"], item["severity"]) for item in guards.report["findings"]
+                   if item["patternId"] == "#5a"})
+    assert rows == [("#5a", 5, "P0"), ("#5a", 14, "P0"), ("#5a", 23, "P0")], rows
+    assert not any(item.get("reviewHint") for item in guards.report["findings"]), guards.report
+
+
 def assert_helper_objects_and_read_only_data_resolve() -> None:
     """A field of an object-of-Locators helper and plain data that is rewritten,
     mapped, or passed to a read-only same-file helper resolve instead of making
@@ -7676,6 +7698,7 @@ def main() -> None:
         assert_same_file_helpers_and_literal_loops_resolve,
         assert_generated_spec_shapes_resolve,
         assert_p0_candidates_skip_provably_safe_shapes,
+        assert_outcome_context_hints_and_guards,
         assert_helper_objects_and_read_only_data_resolve,
         assert_field_scan_shapes_narrow_p0_candidates,
         assert_settle_and_sentinel_shapes_narrow_p0_candidates,

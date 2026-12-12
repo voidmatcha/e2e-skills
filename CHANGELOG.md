@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- The scanner lists six more P0 candidate shapes as P2 review hints (`reviewHint.rule`), outside the P0 counts and every `--fail-on` gate. Each needs a source proof; anything unresolved keeps P0. `after-hook-cleanup`: a `.catch` that checks nothing, or a gate whose branch asserts only on values it produced itself, inside a proven Playwright `afterEach`/`afterAll` or Cypress `afterEach`/`after` hook. `mock-handler`: such a `.catch`, or a gate whose condition reads only the intercepted request, inside a `page.route`/`context.route`/`routeWebSocket` or `cy.intercept` handler. `retry-wrapper`: such a `.catch` inside a `toPass` callback followed by a hard assertion, or inside an `expect.poll` callback whose positive literal matcher its falsy fallback cannot satisfy. `gate-rechecked`: a gate on a Locator state read whose Locator a later hard assertion in the same block re-asserts. `optional-prompt`: a gate whose branch acts on and asserts only the gated Locator, followed by a hard assertion. `outside-e2e-scope`: a file outside every literal Playwright `testDir`, with neither Playwright nor Cypress membership, that no E2E file reaches through imports. Branches that return, throw, break or continue, swallowed assertions, and gates that read test state keep P0. Measured with the current scanner on fresh sparse clones of 153 rejected or not-critical repositories from the round 5/6 OSS triage, P0 findings fell from 5,925 to 5,833 (92 listed as hints: 56 mock-handler, 13 optional-prompt, 10 after-hook-cleanup, 10 gate-rechecked, 3 retry-wrapper); on the anonymized shapes and original sources of the runtime-verified real false greens, P0 stayed at 47 and every defect line flagged before is still P0. Two reviewer evals and their fixtures cover a true positive and a false-positive guard for each shape.
+
 ## [3.10.3] - 2026-12-09
 
 ### Fixed

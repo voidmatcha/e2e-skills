@@ -10,6 +10,18 @@ const REASONS = {
     'Review whether a later step depends on the swallowed call.',
   'run-configuration-gate': 'the gate reads only run configuration (environment, browser, project, platform or viewport), not product state. ' +
     'Review whether some configuration that CI runs executes the assertion.',
+  'after-hook-cleanup': 'the catch or gate is inside an afterEach/afterAll (Cypress after/afterEach) hook, after the test body has finished, and checks nothing itself. ' +
+    'Review only if the hook asserts an outcome of the test rather than cleaning up.',
+  'mock-handler': 'the catch or gate is inside a page.route/context.route or cy.intercept handler: mock plumbing that answers the app, not a check of the scenario. ' +
+    'Review whether an assertion outside the handler still proves the request was made.',
+  'retry-wrapper': 'the catch is inside a toPass or expect.poll callback whose own check still has to pass: a later hard assertion, or a poll matcher its fallback cannot satisfy. ' +
+    'The wrapper fails at its timeout instead of passing silently.',
+  'gate-rechecked': 'the branch is a recovery step gated on a Locator state, and a later hard assertion in the same block re-asserts that Locator whichever way the gate went. ' +
+    'Review only if the branch holds the scenario\'s own outcome check.',
+  'optional-prompt': 'the branch handles an optional prompt (it acts on the gated Locator and asserts only on it), and a later hard assertion in the same block still runs. ' +
+    'Review whether that later assertion is the scenario\'s outcome.',
+  'outside-e2e-scope': 'the file is outside every Playwright testDir in the project, uses neither Playwright nor Cypress, and no E2E file imports it: a unit test or script, not an E2E spec. ' +
+    'Review only if another runner configuration not in the scan runs it as an E2E test.',
 };
 
 export const REVIEW_HINT_RULES = Object.freeze(Object.keys(REASONS));

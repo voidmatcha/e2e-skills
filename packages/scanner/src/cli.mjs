@@ -32,6 +32,7 @@ import { stateReads } from './state-reads.mjs';
 import { collections } from './collections.mjs';
 import { accessibleNames } from './accessible-names.mjs';
 import { conditionalAssertions } from './conditional-assertions.mjs';
+import { demoteToReviewHint } from './review-hints.mjs';
 import { credentials } from './credentials.mjs';
 import { analysisDiagnostic, inventoryDiagnostic, analysisReviewTasks } from './diagnostics.mjs';
 import { incompleteSummary } from './incomplete-summary.mjs';
@@ -362,6 +363,11 @@ if (process.argv.slice(2).includes('--check-report')) {
           if (staticMode) {
             for (const detector of [waits, assertions, suiteData, controlFlow, networkIdle, actions, promises, pageReads, cypressAssignment, domQueries, catchHandlers, timeoutZero, softAssertions, cypressCallbacks, stateReads, collections, accessibleNames, conditionalAssertions, credentials, reviewCandidates]) results.push(runDetector(detector.name, () => detector(bytes, candidate.path, { scope, waitTimeouts })));
           }
+          // (f) P0 candidates in a file outside every E2E test directory that
+          // no E2E file imports are review hints, not P0 (scope.outsideE2EScope).
+          if (scan && scope && results.some(result => result.findings.some(finding => finding.severity === 'P0' && finding.disposition === 'candidate')) &&
+              isolated('e2eScope', candidate.path, () => scope.outsideE2EScope(candidate.path), false))
+            for (const result of results) for (const finding of result.findings) demoteToReviewHint(finding, 'outside-e2e-scope');
           for (const result of results) {
             const processed = staticMode ? isolated('applyJustified', candidate.path,
               () => applyJustified(bytes, candidate.path, result.findings),

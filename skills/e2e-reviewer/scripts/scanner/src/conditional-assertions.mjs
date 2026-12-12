@@ -4,6 +4,7 @@ import { createReceivers } from './receivers.mjs';
 import { dot, unwrap, walk, member, isWritten, objectMutationTarget, ts } from './source.mjs';
 import { gateHelper, parameterGates, helperCallSites, staticArgument } from './parameter-gates.mjs';
 import { demoteToReviewHint } from './review-hints.mjs';
+import { outcomeContexts } from './outcome-contexts.mjs';
 import { LOCATORS, REFINEMENTS } from './summaries.mjs';
 
 const AWAITED_CONDITION = '#5a condition dataflow from an awaited variable is outside this inline slice';
@@ -1876,6 +1877,151 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
     // A gate whose read the scanner cannot tie to UI state stays open.
     for (const index of open) if (asserting(index)) { diagnostic(call, '#5a helper gate on an unproven state read'); return; }
   }
+  // Review hints for a gate whose context cannot decide the scenario's own
+  // outcome. In an after-hook, the gated branch must verify only values it
+  // produced itself (cleanup checking its own request); in a route or
+  // intercept handler, the condition must read only the intercepted request
+  // (mock dispatch by method, URL or body).
+  const contexts = outcomeContexts({ scope, filename, receivers });
+  const BUILTINS = new Set(['URL', 'URLSearchParams', 'JSON', 'Number', 'String', 'Boolean', 'decodeURIComponent', 'RegExp', 'Object', 'Array', 'undefined']);
+  function freeIdentifiers(root) {
+    const found = [];
+    walk(root, item => {
+      if (!ts.isIdentifier(item)) return;
+      const parent = item.parent;
+      if ((ts.isPropertyAccessExpression(parent) && parent.name === item) || (ts.isPropertyAssignment(parent) && parent.name === item) ||
+          ts.isTypeReferenceNode(parent) || ts.isQualifiedName(parent)) return;
+      found.push(item);
+    });
+    return found;
+  }
+  function localTo(identifier, root) {
+    const declaration = checker.getSymbolAtLocation(identifier)?.declarations?.[0];
+    return Boolean(declaration && declaration.getSourceFile() === source && declaration.pos >= root.pos && declaration.end <= root.end);
+  }
+  // A value the branch produced itself: a parameter of a callback inside it,
+  // or a variable whose initializer makes a call (its own request or read).
+  function producedIn(identifier, root) {
+    if (!localTo(identifier, root)) return false;
+    const declaration = checker.getSymbolAtLocation(identifier).declarations[0];
+    if (ts.isParameter(declaration)) return true;
+    if (!ts.isVariableDeclaration(declaration) || !declaration.initializer) return false;
+    let call = false;
+    walk(declaration.initializer, item => { if (ts.isCallExpression(item)) call = true; });
+    return call;
+  }
+  function selfVerifyingBranch(branch) {
+    let subjects = 0, other = false;
+    walk(branch, item => {
+      if (other || !ts.isCallExpression(item)) return;
+      const callee = unwrap(item.expression);
+      if (ts.isIdentifier(callee) && (quietKind(callee) === 'expect' || callee.text === 'expect')) {
+        subjects++;
+        if (!item.arguments.length || !freeIdentifiers(item.arguments[0]).every(name => producedIn(name, branch))) other = true;
+      } else if (ts.isIdentifier(callee) && !BUILTINS.has(callee.text) && !localTo(callee, branch)) {
+        // An outside helper call may assert on test state.
+        const declarations = checker.getSymbolAtLocation(callee)?.declarations ?? [];
+        if (declarations.some(d => d.getSourceFile() === source || ts.isImportSpecifier(d) || ts.isImportClause(d))) other = true;
+      }
+    });
+    return subjects > 0 && !other;
+  }
+  function handlerDispatch(condition, handler, seen = new Set()) {
+    const names = freeIdentifiers(condition);
+    return names.length > 0 && names.every(name => {
+      const symbol = checker.getSymbolAtLocation(name), declarations = symbol?.declarations ?? [];
+      if (BUILTINS.has(name.text) && declarations.every(item => item.getSourceFile() !== source)) return true;
+      const declaration = declarations.length === 1 ? declarations[0] : null;
+      if (!declaration || declaration.getSourceFile() !== source) return false;
+      if (ts.isParameter(declaration)) return declaration.parent === handler;
+      if (!ts.isVariableDeclaration(declaration) || !ts.isIdentifier(declaration.name) || !declaration.initializer ||
+          !(declaration.parent.flags & ts.NodeFlags.Const) || ts.getContainingFunction(declaration) !== handler || seen.has(declaration)) return false;
+      seen.add(declaration);
+      return handlerDispatch(declaration.initializer, handler, seen);
+    });
+  }
+  // (c)/(e) A gate on a Locator state read whose branch is a recovery or an
+  // optional prompt step, and whose outcome is checked unconditionally after
+  // the if: 'gate-rechecked' when a later hard assertion in the same block
+  // re-asserts the very Locator the condition read; 'optional-prompt' when
+  // the branch acts on that Locator and asserts only on it (or inside it),
+  // and a later hard assertion in the same block still runs. The branch may
+  // not leave the block (return, throw, break, continue) or call a helper.
+  const squash = node => node.getText(source).replace(/\s+/g, '');
+  function gatedLocators(condition, depth = 0) {
+    const found = [];
+    walk(condition, item => {
+      if (ts.isCallExpression(item) && !item.questionDotToken) {
+        const access = dot(item.expression);
+        if (access && STATE_METHODS.has(access.name) && quietKind(access.object) === 'locator') found.push(unwrap(access.object));
+      } else if (depth < 2 && ts.isIdentifier(item) && !(ts.isPropertyAccessExpression(item.parent) && item.parent.name === item)) {
+        const initial = localConst(item);
+        if (initial) found.push(...gatedLocators(initial, depth + 1));
+      }
+    });
+    return found;
+  }
+  function leaves(branch) {
+    let exit = false;
+    (function visit(item) {
+      if (exit || ts.isFunctionLike(item)) return;
+      if (ts.isReturnStatement(item) || ts.isThrowStatement(item) || ts.isBreakStatement(item) || ts.isContinueStatement(item)) exit = true;
+      ts.forEachChild(item, visit);
+    })(branch);
+    return exit;
+  }
+  // `await expect(subject).matcher(...)` as a whole statement on a proven,
+  // hard expect; returns the subject.
+  function hardExpectSubject(statement) {
+    if (!expectStatement(statement)) return null;
+    let call = unwrap(statement.expression);
+    if (ts.isAwaitExpression(call)) call = unwrap(call.expression);
+    let base = unwrap(call.expression);
+    while (ts.isPropertyAccessExpression(base)) base = unwrap(base.expression);
+    if (!ts.isCallExpression(base) || !ts.isIdentifier(unwrap(base.expression)) || base.arguments.length < 1) return null;
+    return unwrap(base.arguments[0]);
+  }
+  function checkedAfter(statement) {
+    const block = statement.parent.statements, later = [];
+    for (const item of block.slice(block.indexOf(statement) + 1)) {
+      if (ts.isReturnStatement(item) || ts.isThrowStatement(item) || ts.isBreakStatement(item) || ts.isContinueStatement(item)) break;
+      const subject = hardExpectSubject(item);
+      if (subject) later.push(squash(subject));
+    }
+    return later;
+  }
+  function promptStep(branch, targets) {
+    const inside = text => targets.some(target => text === target || text.startsWith(target + '.'));
+    let acts = false, clean = true, asserts = 0;
+    walk(branch, item => {
+      if (!clean || !ts.isCallExpression(item)) return;
+      const callee = unwrap(item.expression), access = dot(callee);
+      if (ts.isIdentifier(callee)) {
+        if (quietKind(callee) === 'expect') { asserts++; if (!item.arguments.length || !inside(squash(unwrap(item.arguments[0])))) clean = false; }
+        else clean = false;
+        return;
+      }
+      if (access && quietKind(access.object) === 'locator' && inside(squash(unwrap(access.object))) &&
+          ['click', 'fill', 'press', 'check', 'uncheck', 'selectOption', 'dblclick', 'tap', 'type', 'pressSequentially'].includes(access.name)) acts = true;
+    });
+    return clean && acts && asserts > 0;
+  }
+  function recheckedGate(statement) {
+    if (!ts.isIfStatement(statement) || statement.elseStatement || !ts.isBlock(statement.parent) || leaves(statement.thenStatement)) return null;
+    const targets = [...new Set(gatedLocators(statement.expression).map(squash))];
+    if (!targets.length) return null;
+    const later = checkedAfter(statement);
+    if (!later.length) return null;
+    if (later.some(subject => targets.includes(subject))) return 'gate-rechecked';
+    return promptStep(statement.thenStatement, targets) ? 'optional-prompt' : null;
+  }
+  function outcomeNeutralGate(statement, branch) {
+    const fns = contexts.functions(statement);
+    if (branch && fns.some(fn => contexts.afterHook(fn)) && selfVerifyingBranch(branch)) return 'after-hook-cleanup';
+    const handler = fns.find(fn => contexts.routeHandler(fn));
+    if (handler && ts.isIfStatement(statement) && handlerDispatch(statement.expression, handler)) return 'mock-handler';
+    return recheckedGate(statement);
+  }
   walk(source, node => {
     if (ts.isIfStatement(node)) earlyReturnGate(node);
     if (ts.isIfStatement(node)) {
@@ -1944,6 +2090,10 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
       if (gated?.variant === 'conditional-assertion' && gated.start === node.getStart(source) && gated.disposition === 'candidate' &&
           configurationCondition(node.expression))
         for (const finding of findings.slice(recorded)) demoteToReviewHint(finding, 'run-configuration-gate');
+      if (gated?.variant === 'conditional-assertion' && gated.start === node.getStart(source) && gated.disposition === 'candidate') {
+        const rule = outcomeNeutralGate(node, node.thenStatement);
+        if (rule) for (const finding of findings.slice(recorded)) demoteToReviewHint(finding, rule);
+      }
       // A recorded IfStatement spans both branches, so its existing review
       // candidate already covers a proven else assertion. Retain diagnostics
       // for deferred analysis within either branch and for else-only gaps.

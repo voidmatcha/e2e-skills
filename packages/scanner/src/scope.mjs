@@ -994,8 +994,7 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
     }
     return projects;
   }
-  function projectsFor(file) {
-    if (failures.length || !closedWorld || !/\.(?:spec|test)\.[cm]?[jt]sx?$/.test(file)) return null;
+  function loadConfigs() {
     if (parsedConfigs === undefined) {
       parsedConfigs = [];
       const files = configFiles();
@@ -1005,12 +1004,41 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
         parsedConfigs.push(projects);
       }
     }
-    if (!parsedConfigs) return null;
+    return parsedConfigs;
+  }
+  function projectsFor(file) {
+    if (failures.length || !closedWorld || !/\.(?:spec|test)\.[cm]?[jt]sx?$/.test(file)) return null;
+    if (!loadConfigs()) return null;
     const inside = (dir, target) => target.startsWith(dir === path.sep ? dir : dir + path.sep);
     const runs = parsedConfigs.map(projects => projects.filter(project => inside(project.testDir, file)))
       .filter(projects => projects.length);
     if (runs.some(projects => projects.some(project => project.unknown))) return null;
     return runs.length ? runs.map(projects => projects.map(({ name, browserName, isMobile }) => ({ name, browserName, isMobile }))) : null;
+  }
+  // (f) A file that no parsed Playwright config's (project) testDir
+  // contains, whose framework membership is complete and names neither
+  // Playwright nor Cypress, and that no Playwright or Cypress file reaches
+  // through relative imports: not an E2E file of this project (a unit test or
+  // a script). Every config must parse to a literal testDir and at least one
+  // must exist; anything unknown answers false.
+  function outsideE2EScope(file) {
+    if (failures.length || !closedWorld || !records.has(file)) return false;
+    if (!loadConfigs()?.length) return false;
+    const inside = (dir, target) => target.startsWith(dir === path.sep ? dir : dir + path.sep);
+    const queue = [file], seen = new Set();
+    while (queue.length) {
+      const item = queue.shift();
+      if (seen.has(item)) continue;
+      seen.add(item);
+      if (seen.size > 32) return false;
+      if (parsedConfigs.some(projects => projects.some(project => inside(project.testDir, item)))) return false;
+      const membership = framework(item);
+      if (!membership.complete || membership.frameworks.length) return false;
+      const importers = importersOf(item);
+      if (!importers) return false;
+      queue.push(...importers.map(entry => entry.file));
+    }
+    return true;
   }
   // The initializer of an exported never-written const named `name`, as
   // { file, node, model }, through `export const` or a local export list.
@@ -1343,6 +1371,7 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
     calledStateRead(file, node) { const selected = !failures.length && pinnedExpression(file, node); return selected ? summaries.calledStateRead(file, selected) : null; },
     memberStateRead(info, name) { return info && !failures.length ? summaries.memberStateRead(info, name) : null; },
     outOfScopeFramework(file) { return failures.length ? null : outOfScopeFramework(file); },
+    outsideE2EScope(file) { return outsideE2EScope(file); },
     // False when a pinned path mapping shadows the official package name.
     officialSpecifier(file, specifier) { return official(file, specifier); },
     // The function a relative or mapped import names, as { file, fn, model },

@@ -4,6 +4,7 @@
 import { createReceivers } from './receivers.mjs';
 import { isWritten, member, objectMutationTarget, unwrap, walk, ts } from './source.mjs';
 import { demoteToReviewHint } from './review-hints.mjs';
+import { outcomeContexts } from './outcome-contexts.mjs';
 
 export function catchHandlers(bytes, filename, { scope, waitTimeouts } = {}) {
   const receivers = createReceivers(bytes, filename, { scope });
@@ -1381,6 +1382,87 @@ export function catchHandlers(bytes, filename, { scope, waitTimeouts } = {}) {
     if (matcher === 'toBeGreaterThan' && !negated) return typeof V === 'number' && (typeof F !== 'number' || F <= V);
     return false;
   }
+  // Review hints for a `.catch` whose swallowed chain checks nothing (it
+  // names no expect/assert and is not an asserting or check-named helper)
+  // and that sits where it cannot decide the scenario's own outcome: in an
+  // after-hook, in a route/intercept handler, or in a retry callback whose
+  // own check still has to pass (a later toPass assertion, or a poll matcher
+  // that the literal fallback cannot satisfy).
+  const contexts = outcomeContexts({ scope, filename, receivers });
+  function checkingChain(call) {
+    let chain = unwrap(member(unwrap(call.expression))?.object ?? call.expression), named = false;
+    walk(chain, item => { if (ts.isIdentifier(item) && ['expect', 'assert', 'should'].includes(item.text)) named = true; });
+    if (named) return true;
+    while (ts.isCallExpression(chain) && member(unwrap(chain.expression)) &&
+      ['then', 'finally'].includes(member(unwrap(chain.expression)).name)) chain = unwrap(member(unwrap(chain.expression)).object);
+    if (ts.isAwaitExpression(chain)) chain = unwrap(chain.expression);
+    if (!ts.isCallExpression(chain)) return false;
+    const callee = unwrap(chain.expression), name = ts.isIdentifier(callee) ? callee.text : member(callee)?.name ?? '';
+    return /^(?:to[A-Z]|expect|assert|verify|check|ensure|should|validate)/.test(name) || assertingHelperCall(chain);
+  }
+  function retryChecked(call, fn, wrapper) {
+    if (wrapper.wrapper === 'toPass') {
+      // A hard expect statement later in the same callback body decides
+      // whether this attempt passes.
+      // The catch value is discarded (a statement), so it cannot steer a
+      // branch or an early return past that assertion.
+      if (!ts.isBlock(fn.body)) return false;
+      let held = skipParens(call);
+      if (ts.isAwaitExpression(held.parent) || ts.isVoidExpression(held.parent)) held = skipParens(held.parent);
+      if (!ts.isExpressionStatement(held.parent) || held.parent.parent !== fn.body) return false;
+      let statement = call;
+      while (statement.parent && statement.parent !== fn.body) statement = statement.parent;
+      const later = fn.body.statements.slice(fn.body.statements.indexOf(statement) + 1);
+      return later.some(item => {
+        if (!ts.isExpressionStatement(item)) return false;
+        let value = unwrap(item.expression);
+        if (ts.isAwaitExpression(value)) value = unwrap(value.expression);
+        let base = value;
+        while (ts.isCallExpression(base) || ts.isPropertyAccessExpression(base)) base = unwrap(base.expression);
+        return value !== base && ts.isIdentifier(base) && base.text === 'expect' && quietKind(base) === 'expect' &&
+          ts.isCallExpression(value) && /^to[A-Z]/.test(member(unwrap(value.expression))?.name ?? '') &&
+          !value.getText(source).includes('.soft(');
+      });
+    }
+    // poll: a positive literal matcher that the falsy literal fallback
+    // (or an empty handler's undefined) can never satisfy, whatever path the
+    // fallback takes through the callback, as long as every return of the
+    // callback is the catch value or a literal that also fails the matcher.
+    if (wrapper.negated) return false;
+    const handler = unwrap(call.arguments[0]);
+    const fallback = literalFallback(call) ?? (ts.isBlock(handler.body) && !handler.body.statements.length ? { value: undefined } : null);
+    if (!fallback || fallback.value) return false;
+    const args = wrapper.assertion.arguments;
+    const expected = args.length ? primitiveLiteral(args[0]) : null;
+    const fails = value => wrapper.matcher === 'toBeTruthy' ? !value :
+      ['toBe', 'toEqual', 'toStrictEqual'].includes(wrapper.matcher) && expected !== null && Boolean(expected.value) && value !== expected.value;
+    if (wrapper.matcher !== 'toBeTruthy' && !(expected && ['toBe', 'toEqual', 'toStrictEqual'].includes(wrapper.matcher))) return false;
+    if (!fails(fallback.value)) return false;
+    // The callback must return the catch value itself.
+    let value = skipParens(call);
+    if (ts.isAwaitExpression(value.parent)) value = skipParens(value.parent);
+    if (fn.body === value) return true;
+    if (!ts.isReturnStatement(value.parent)) return false;
+    let other = false;
+    (function visit(node) {
+      if (other || (node !== fn && ts.isFunctionLike(node))) return;
+      if (ts.isReturnStatement(node) && node !== value.parent) {
+        const returned = node.expression ? primitiveLiteral(node.expression) : { value: undefined };
+        if (!returned || !fails(returned.value)) other = true;
+      }
+      ts.forEachChild(node, visit);
+    })(fn.body);
+    return !other;
+  }
+  function outcomeNeutralCatch(call) {
+    if (checkingChain(call)) return null;
+    const fns = contexts.functions(call);
+    if (fns.some(fn => contexts.afterHook(fn))) return 'after-hook-cleanup';
+    if (fns.some(fn => contexts.routeHandler(fn))) return 'mock-handler';
+    const wrapper = fns.length ? contexts.retryWrapper(fns[0]) : null;
+    if (wrapper && retryChecked(call, fns[0], wrapper)) return 'retry-wrapper';
+    return null;
+  }
   function abruptFinally(block) {
     let abrupt = false;
     (function visit(node) {
@@ -1871,6 +1953,10 @@ export function catchHandlers(bytes, filename, { scope, waitTimeouts } = {}) {
     findings.push({ patternId: '#3', severity: triage?.timeout.inert ? 'P2' : 'P0', disposition: 'candidate', origin: 'ast', variant,
       file: filename, line: position.line + 1, column: position.character + 1, start, end: node.end, ...(triage ? { triage } : {}) });
     if (variant === 'fallback' && !triage && discardedFallback(node)) demoteToReviewHint(findings.at(-1), 'discarded-fallback');
+    else {
+      const rule = outcomeNeutralCatch(node);
+      if (rule) demoteToReviewHint(findings.at(-1), rule);
+    }
   });
   return { findings, diagnostics };
 }
