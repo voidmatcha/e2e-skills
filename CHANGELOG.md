@@ -1,5 +1,21 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Reviewer #2 guidance for subset removal: a count proves removal only when every matching item goes or the items cannot be told apart; deleting some of several distinguishable rows needs the survivors' or removed items' identity. A re-fetched count satisfies #22's call proof, not this identity proof.
+- Reviewer #2 guidance for logout, session revocation and password change: a redirect or a protected page revisited in the same browser proves only the client effect. Proof replays the old cookies or token in a fresh context, or calls a session-validate API expecting rejection. Tests whose title promises only navigation are not flagged.
+- Reviewer #8 guidance for verify/assert helpers whose expected-value parameter is never read (`void p`, `_p`, or unused): each call site is a missing assertion, P0 when it is the step's only check.
+- A weak-oracle question in the semantic review: for each load-bearing assertion, ask which broken state still satisfies it (an option label inside a row's `<select>`, `filter({ hasNotText })`, a count after a subset delete). No new pattern ID.
+- The reviewer's spec pass names `patterns/2.md` as the #2 contract to read once, and the #22 write-evidence step now hands a subset-delete count back to #2.
+- Five e2e-reviewer evals with true-positive and false-positive-guard assertions for these shapes.
+
+### Changed
+
+- Severity classification: in a multi-step scenario (BDD steps, `test.step`), a step whose title names an irreversible action (delete, refund, pay, revoke) is its own promise; an empty check for that step is P0 even when other steps verify other outcomes. It is not P0 when a later step's assertion covers its outcome. Before this change such a step could be reported P1 as a second promised effect.
+- The #2 common-patterns list now reads "delete without verifying which entities were removed" instead of "count decreased".
+
 ## [3.10.3] - 2026-12-09
 
 ### Fixed

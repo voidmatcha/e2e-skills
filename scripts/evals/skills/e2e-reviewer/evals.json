@@ -2450,6 +2450,70 @@
         "True positive: action-diagnostic.spec.ts:6 has literal force: true and is #5b P1.",
         "False-positive guard: action-diagnostic.spec.ts:4 and :5 must not be confirmed #5b merely because options are unknown; retain both distinct locations as unresolved."
       ]
+    },
+    {
+      "id": 166,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/subset-delete-identity.spec.ts. Do not run project tests.",
+      "expected_output": "Report #2 P0 for the bulk delete at line 9: the only postcondition, toHaveCount(1) at line 10, still passes when the wrong two of three distinguishable posts are deleted. Do not flag the survivor-identity check at line 20 or the delete-all count at line 29.",
+      "files": [
+        "files/subset-delete-identity.spec.ts"
+      ],
+      "assertions": [
+        "True positive: subset-delete-identity.spec.ts:9 (delete action; count-only oracle at :10) is #2 P0 because a count does not prove which of the distinguishable posts A, B, C were removed.",
+        "False-positive guard: subset-delete-identity.spec.ts:20 asserts the survivor's identity with toHaveText([/Post C/]) and must not be flagged under #2.",
+        "False-positive guard: subset-delete-identity.spec.ts:29 toHaveCount(0) after select-all removes every matching row, and the locator was proven to match at :26; it must not be flagged as a subset-count oracle."
+      ]
+    },
+    {
+      "id": 167,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/verify-helper-unused-param.spec.ts. Do not run project tests.",
+      "expected_output": "Report #8 P0 at the call sites line 33 and line 40: verifyInvoiceDeleted discards its expected value with `void name` (line 16) and verifyInvoiceArchived never reads `_name` (line 20), so each helper call is the step's only check and verifies nothing about the invoice. Do not flag verifyInvoiceRemoved at line 48, which asserts the filtered row has count 0 after the row was proven visible at line 46.",
+      "files": [
+        "files/verify-helper-unused-param.spec.ts"
+      ],
+      "assertions": [
+        "True positive: verify-helper-unused-param.spec.ts:33 calls verifyInvoiceDeleted, whose parameter is discarded with `void name` at :16; report #8 (missing assertion) at P0 because it is the only check for the delete.",
+        "True positive: verify-helper-unused-param.spec.ts:40 calls verifyInvoiceArchived, whose `_name` parameter at :20 is never read; report #8 P0.",
+        "False-positive guard: verify-helper-unused-param.spec.ts:48 calls verifyInvoiceRemoved, which reads its parameter and asserts toHaveCount(0) on the filtered row (:25) after the row was asserted visible at :46; it must not be flagged."
+      ]
+    },
+    {
+      "id": 168,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/step-irreversible-severity.spec.ts. Do not run project tests.",
+      "expected_output": "Report #2 P0 for the 'delete invoice' step in 'invoice lifecycle' (lines 11-12): the step names an irreversible action and has no check of its own; the create and reports assertions in other steps do not prove the deletion. In 'invoice lifecycle with list check', the same delete step (lines 28-29) is covered by the later step's toHaveCount(0) at line 33 and must not be reported P0.",
+      "files": [
+        "files/step-irreversible-severity.spec.ts"
+      ],
+      "assertions": [
+        "True positive: step-irreversible-severity.spec.ts:12 (delete step, lines 10-13) is #2 P0 even though the create step (:8) and the reports step (:16) assert other outcomes.",
+        "False-positive guard: step-irreversible-severity.spec.ts:29 must not be P0, because the later step asserts the deleted row is gone at :33 after it was proven present at :25."
+      ]
+    },
+    {
+      "id": 169,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/logout-session.spec.ts. Do not run project tests.",
+      "expected_output": "Report #2 P0 for 'user can log out' at the logout click on line 5: the URL check at line 6 and the same-browser protected-page visit at lines 7-8 prove only the client effect and still pass when server-side session invalidation is removed. Do not flag the cookie-replay test (line 16), the token-validation test expecting 401 (line 30), or 'logout button navigates to /login', whose title promises only navigation.",
+      "files": [
+        "files/logout-session.spec.ts"
+      ],
+      "assertions": [
+        "True positive: logout-session.spec.ts:5 is #2 P0: the only checks (:6, :8) are a redirect and a same-context revisit after the client already cleared its cookies, so the old credential is never shown to be rejected server-side.",
+        "False-positive guard: logout-session.spec.ts:16 replays the saved storage state in a fresh context and asserts rejection at :19; it must not be flagged.",
+        "False-positive guard: logout-session.spec.ts:30 calls the session API with the old token and asserts 401; it must not be flagged.",
+        "False-positive guard: logout-session.spec.ts:34 'logout button navigates to /login' promises only navigation and asserts it at :37; it must not be flagged for missing server-side invalidation."
+      ]
+    },
+    {
+      "id": 170,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/select-label-oracle.spec.ts. Do not run project tests.",
+      "expected_output": "Report #2 P0 for the role change at line 20 in 'owner promotes a member to admin': toContainText('Admin') at line 21 matches the option label inside the row's select whatever value is selected, so it cannot fail. Do not flag the toHaveValue('admin') check at line 28.",
+      "files": [
+        "files/select-label-oracle.spec.ts"
+      ],
+      "assertions": [
+        "True positive: select-label-oracle.spec.ts:21 is a weak oracle: the row's text always includes every option label (Viewer, Editor, Admin), so the promotion at :20 is unverified; report #2 P0 anchored at :20 (citing :21).",
+        "False-positive guard: select-label-oracle.spec.ts:28 asserts the select's value with toHaveValue('admin'), which fails when the role is not changed; it must not be flagged."
+      ]
     }
   ]
 }
