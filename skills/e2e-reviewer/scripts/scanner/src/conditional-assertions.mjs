@@ -678,6 +678,38 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
   // `if (T.length > 0) expect(T).toHaveLength(0)` and similar: when the
   // condition is false the asserted value already holds, so skipping the
   // branch cannot hide a failure. Only these exact shapes are accepted.
+  // An if/else that asserts on both paths is not a bypass, except when the
+  // condition compares an observed value with a literal and a branch then
+  // asserts that same value equals a different literal: the test explicitly
+  // accepts two outcomes of what it observed, for example
+  // `if (res.status() === 409) {...} else { expect(res.status()).toBe(200) }`.
+  // A branch on a test parameter or fixture never asserts its own subject.
+  function eitherOutcome(statement) {
+    if (!statement.elseStatement || ts.isIfStatement(statement.elseStatement)) return false;
+    const condition = unwrap(statement.expression), K = ts.SyntaxKind;
+    if (!ts.isBinaryExpression(condition) || ![K.EqualsEqualsEqualsToken, K.EqualsEqualsToken, K.ExclamationEqualsEqualsToken, K.ExclamationEqualsToken].includes(condition.operatorToken.kind)) return false;
+    const text = node => unwrap(node).getText(source).replace(/\s+/g, '');
+    const literal = node => ts.isNumericLiteral(unwrap(node)) || ts.isStringLiteralLike(unwrap(node));
+    const [observed, value] = literal(condition.right) ? [condition.left, condition.right] : literal(condition.left) ? [condition.right, condition.left] : [];
+    if (!observed || literal(observed)) return false;
+    // The observed side reads a result through a call (res.status(), await rows.count());
+    // a bare parameter, role or fixture property never qualifies.
+    let reads = false;
+    walk(observed, item => { if (ts.isCallExpression(item)) reads = true; });
+    if (!reads) return false;
+    const subject = text(observed), tested = text(value);
+    let accepts = false;
+    for (const branch of [statement.thenStatement, statement.elseStatement]) walk(branch, item => {
+      if (accepts || !ts.isCallExpression(item)) return;
+      const matcher = dot(item.expression);
+      if (!matcher || !['toBe', 'toEqual', 'toStrictEqual'].includes(matcher.name) || item.arguments.length !== 1 || !literal(item.arguments[0])) return;
+      const expectation = unwrap(matcher.object);
+      if (!ts.isCallExpression(expectation) || !expectation.arguments.length || !ts.isIdentifier(unwrap(expectation.expression)) ||
+          quietKind(expectation.expression) !== 'expect') return;
+      if (text(expectation.arguments[0]) === subject && text(item.arguments[0]) !== tested) accepts = true;
+    });
+    return accepts;
+  }
   function selfCheckingCondition(statement) {
     let branch = statement.thenStatement;
     if (ts.isBlock(branch)) { if (branch.statements.length !== 1) return false; branch = branch.statements[0]; }
@@ -2066,6 +2098,7 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
       if (thenAssertion && !elseAssertion && !elseFails && !reachableStaticCondition(node.expression) && !selfChecking && !alwaysTruthyCondition(node.expression) &&
           !helperParameterGate(node) && !projectGate(node.expression))
         record(node, 'conditional-assertion');
+      else if (thenAssertion && elseAssertion && eitherOutcome(node)) record(node, 'either-outcome');
       else if (!thenAssertion) unboundAssertCandidate(node);
       // Neither the self-checking shape nor an if/else asserting on both paths
       // depends on what the condition evaluates to, so an unresolved awaited

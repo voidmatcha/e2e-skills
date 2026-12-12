@@ -206,3 +206,31 @@ test('(f) a unit test outside every Playwright testDir is outside E2E scope; an 
   const dynamic = scopeOf({ ...files, 'playwright.config.ts': "import { defineConfig } from '@playwright/test';\nconst dir = './e2e';\nexport default defineConfig({ testDir: dir });\n" }).scope;
   assert.equal(dynamic.outsideE2EScope('/pinned/tests/unit/menu.test.ts'), false, 'non-literal testDir: unknown');
 });
+
+test('an if/else that accepts either outcome of the observed result is a #5a candidate', () => {
+  const rows = run(PW + [
+    "test('stale write', async ({ request }) => {",                               // 2
+    "  const res = await request.put('/api/items', { data: { hash: 'stale' } });", // 3
+    '  if (res.status() === 409) {',                                               // 4 either 409 or 200 passes
+    "    expect((await res.json()).code).toBe('CONFLICT');",                      // 5
+    '  } else {',                                                                  // 6
+    '    expect(res.status()).toBe(200);',                                         // 7
+    '  }',                                                                         // 8
+    '});',                                                                         // 9
+    "test('by role', async ({ page }, testInfo) => {",                            // 10
+    "  const role = testInfo.project.name;",                                       // 11
+    "  if (role === 'admin') {",                                                   // 12 test parameter: not an outcome
+    "    await expect(page.getByRole('button', { name: 'Delete' })).toBeVisible();", // 13
+    '  } else {',                                                                  // 14
+    "    expect(role).toBe('member');",                                            // 15
+    '  }',                                                                         // 16
+    "  const rows = await page.getByRole('row').count();",                        // 17
+    '  if (rows === 0) {',                                                         // 18 same literal: self-checking, not two outcomes
+    "    await expect(page.getByText('Empty')).toBeVisible();",                   // 19
+    '  } else {',                                                                  // 20
+    '    expect(await page.getByRole(\'row\').count()).toBe(rows);',                // 21
+    '  }',                                                                         // 22
+    '});',                                                                         // 23
+  ].join('\n'));
+  assert.deepEqual(p0(rows), [[4, '#5a']]);
+});

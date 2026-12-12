@@ -2468,14 +2468,28 @@
     {
       "id": 167,
       "prompt": "Review scripts/evals/skills/e2e-reviewer/files/outcome-context-guards.spec.ts. Do not run project tests.",
-      "expected_output": "Report #5a P0 at lines 5, 14 and 23: each gates the scenario's own outcome (the widget delete, the invite revoke, the permanent delete) behind a state read, and no later check proves that outcome.",
+      "expected_output": "Report #5a P0 at lines 5, 14, 23 and 34: lines 5, 14 and 23 gate the scenario's own outcome (the widget delete, the invite revoke, the permanent delete) behind a state read with no later check proving it; line 34 branches on the observed status and accepts either 409 or 200. Do not flag line 44, which branches on the test parameter.",
       "files": [
         "files/outcome-context-guards.spec.ts"
       ],
       "assertions": [
         "True positive: outcome-context-guards.spec.ts:5 gates the whole delete and its disappearance check on isVisible(); when the button is missing the test passes without deleting anything (#5a P0). The Back click after the if is not a check.",
         "True positive: outcome-context-guards.spec.ts:14 gates the revoke and its check; the Team heading assertion on line 18 checks another subject and does not prove the revoke (#5a P0), so it is not an optional prompt.",
-        "True positive: outcome-context-guards.spec.ts:23 returns early on the Trash fallback, so the permanent delete on lines 28-29 is skipped when the menu item is missing (#5a P0)."
+        "True positive: outcome-context-guards.spec.ts:23 returns early on the Trash fallback, so the permanent delete on lines 28-29 is skipped when the menu item is missing (#5a P0).",
+        "True positive: outcome-context-guards.spec.ts:34 branches on the status of the stale write itself and asserts 200 in the else branch, so the test passes whether or not the conflict is detected (#5a P0, either-outcome).",
+        "False-positive guard: outcome-context-guards.spec.ts:44 branches on the loop parameter role, not on an observed result, and each branch makes a hard assertion; it must not be flagged."
+      ]
+    },
+    {
+      "id": 168,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/suite-hook-page.spec.ts. Do not run project tests.",
+      "expected_output": "Report #4f P0 at line 28: a Locator object is always truthy, so toBeTruthy() passes whether or not the button exists. The page is created once in beforeAll and read by tests in the suite and its nested suite; do not report the hard assertions on lines 19 and 20.",
+      "files": [
+        "files/suite-hook-page.spec.ts"
+      ],
+      "assertions": [
+        "True positive: suite-hook-page.spec.ts:28 asserts toBeTruthy() on a Locator built from the page assigned once in beforeAll; the Locator is always truthy (#4f P0).",
+        "False-positive guard: suite-hook-page.spec.ts:19 and :20 are hard web-first assertions (toHaveText, toHaveURL) on the same beforeAll page; they must not be flagged."
       ]
     }
   ]

@@ -30,7 +30,10 @@ test('conditional setup, multiple writes, aliases, dynamic execution and custom 
     "let screen;test.beforeEach(async({page})=>{screen=page;});test(\'other\',async({page})=>{patch(page);});",
     "let screen;test.beforeEach(async({page})=>{screen=page;eval('screen=custom');});",
     "let screen;test.beforeEach(async({page})=>{return;screen=page;});",
-    "let screen;test.beforeAll(async({browser})=>{screen=await browser.newPage();});",
+    "let screen;test.beforeAll(async({browser})=>{screen=await browser.newPage();if(screen){}});",
+    "let screen;test.beforeAll(async({browser})=>{screen=await browser.newPage();});test.beforeAll(()=>{screen.goto('/');});const run=()=>helper(screen);",
+    "let screen;test.beforeAll(async({browser})=>{const context=await browser.newContext();screen=await context.newPage();track(context);});",
+    "let screen;test.beforeAll(async({browser})=>{if(skip)return;screen=await browser.newPage();});",
     "let screen;test.beforeEach(async({page})=>{screen=screen;});",
     "let screen;test.use({page:custom});test.beforeEach(async({page})=>{screen=page;});",
   ];
@@ -59,4 +62,25 @@ test('case',async()=>{${truthy}});`;
   const report = inspect(t, body);
   assert.equal(hits(report).length, 2);
   assert.equal(report.status, 'INCOMPLETE');
+});
+
+test('a fresh page from one beforeAll is proven for later hooks, nested suites and test.step reads', t => {
+  for (const setup of [
+    "test.beforeAll(async({browser})=>{screen=await browser.newPage();});",
+    "test.beforeAll(async({browser})=>{const context=await browser.newContext();screen=await context.newPage();});",
+    "test.beforeAll(async({browser})=>{await setup();screen=await browser.newPage();});",
+  ]) {
+    const body = `let screen;${setup}test.afterAll(async()=>{await screen?.close();});`;
+    for (const reader of [
+      `test('case',async()=>{await screen.keyboard.press('A');await expect(screen).toHaveURL('/');${truthy}});`,
+      `test.describe('nested',()=>{test('case',async()=>{await test.step('step',async()=>{${truthy}});});});`,
+      `test.beforeEach(async()=>{${truthy}});`,
+      `test('case',async()=>{await login(screen);await open({ page: screen });new Panel(screen);${truthy}});`,
+    ]) assert.equal(hits(inspect(t, body + reader)).length, 1, setup + reader);
+  }
+  // A later beforeAll of the same suite reads after the assignment; an earlier one does not.
+  assert.equal(hits(inspect(t, `let screen;test.beforeAll(async({browser})=>{screen=await browser.newPage();});test.beforeAll(()=>{${truthy}});`)).length, 1);
+  assert.equal(hits(inspect(t, `let screen;test.beforeAll(()=>{${truthy}});test.beforeAll(async({browser})=>{screen=await browser.newPage();});`)).length, 0);
+  // A beforeEach value is not available to beforeAll or afterAll.
+  assert.equal(hits(inspect(t, `let screen;test.beforeEach(async({page})=>{screen=page;});test.afterAll(()=>{${truthy}});`)).length, 0);
 });

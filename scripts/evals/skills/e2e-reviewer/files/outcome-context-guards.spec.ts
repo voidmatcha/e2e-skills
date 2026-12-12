@@ -28,3 +28,23 @@ test('permanently deletes a comment', async ({ page }) => {
   await item.click();
   await expect(page.getByRole('row', { name: 'spam' })).toBeHidden();
 });
+
+test('rejects a stale write', async ({ request }) => {
+  const res = await request.put('/api/settings', { data: { hash: 'stale' } });
+  if (res.status() === 409) {
+    expect((await res.json()).code).toBe('CONFLICT');
+  } else {
+    expect(res.status()).toBe(200);
+  }
+});
+
+for (const role of ['admin', 'member']) {
+  test(`shows the delete control for ${role}`, async ({ page }) => {
+    await page.goto(`/settings?as=${role}`);
+    if (role === 'admin') {
+      await expect(page.getByRole('button', { name: 'Delete' })).toBeVisible();
+    } else {
+      await expect(page.getByRole('button', { name: 'Delete' })).toBeHidden();
+    }
+  });
+}

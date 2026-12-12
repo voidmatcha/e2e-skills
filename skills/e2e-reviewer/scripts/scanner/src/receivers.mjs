@@ -841,9 +841,17 @@ export function createReceivers(bytes, filename, { scope } = {}) {
     return false;
   }
   // A deliberately narrow lifecycle proof: an uninitialized suite-local let
-  // receives a Page/Locator at the first statement of one direct beforeEach.
-  // Only direct hooks/tests in that same suite may read it; no escaping aliases,
-  // property mutations, conditional setup or cross-suite assumptions are used.
+  // receives a Page/Locator in exactly one direct beforeEach or beforeAll of
+  // that suite, at a top-level statement preceded only by plain declarations
+  // and expression statements. Tests and hooks of that suite and its nested
+  // suites (and test.step callbacks inside them) may read it after the hook
+  // runs, as a call receiver, a property-read chain, an expect() subject or
+  // a helper argument there. Other writes, property mutation, conditional
+  // setup, reads outside those callbacks and cross-suite assumptions stay
+  // unresolved. A fixture alias additionally
+  // forbids other uses of that fixture; a fresh `newPage()` is no alias.
+  const SETUP_HOOKS = new Set(['beforeEach', 'beforeAll']);
+  const READ_HOOKS = { beforeEach: new Set(['beforeEach', 'afterEach']), beforeAll: new Set(['beforeAll', 'beforeEach', 'afterEach', 'afterAll']) };
   function hookInitializedAt(symbol, declaration, node) {
     if (hasDynamicLexicalScope() || !declaration || !ts.isVariableDeclaration(declaration) ||
         !ts.isIdentifier(declaration.name) || declaration.initializer ||
@@ -851,27 +859,53 @@ export function createReceivers(bytes, filename, { scope } = {}) {
         !ts.isVariableStatement(declaration.parent.parent) ||
         isWritten(source, checker, symbol, { properties: true, propertyOnly: true })) return null;
     const owner = declaration.parent.parent.parent;
+    // method: null for test(title, fn), 'describe'/'step' for (title, fn), or a hook name.
     function registration(fn, method) {
       if (!fn || !(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) || !ts.isBlock(fn.body) || fn.asteriskToken) return null;
       const call = fn.parent;
-      if (!ts.isCallExpression(call) || call.questionDotToken || call.arguments.at(-1) !== fn ||
-          !ts.isExpressionStatement(call.parent)) return null;
+      if (!ts.isCallExpression(call) || call.questionDotToken || call.arguments.at(-1) !== fn) return null;
       const callee = unwrap(call.expression), access = member(callee);
       const root = method ? access?.name === method && ts.isPropertyAccessExpression(callee) &&
         !callee.questionDotToken && access.object : callee;
       if (!root || !officialExport(root, 'test')) return null;
-      if (method === 'beforeEach' ? call.arguments.length !== 1 :
+      if (method && method !== 'describe' && method !== 'step' ? call.arguments.length !== 1 :
           call.arguments.length !== 2 || !ts.isStringLiteral(unwrap(call.arguments[0]))) return null;
-      return { fn, call, owner: call.parent.parent };
+      if (method !== 'step' && !ts.isExpressionStatement(call.parent)) return null;
+      return { fn, call, method, owner: call.parent.parent };
+    }
+    function suiteBlock(block) {
+      if (!ts.isBlock(block)) return null;
+      const suite = registration(block.parent, 'describe');
+      return suite && !suite.fn.modifiers?.some(m => m.kind === ts.SyntaxKind.AsyncKeyword) ? suite : null;
     }
     if (!ts.isSourceFile(owner)) {
-      if (!ts.isBlock(owner)) return null;
-      const suite = registration(owner.parent, 'describe');
-      if (!suite || !ts.isSourceFile(suite.owner) || suite.fn.modifiers?.some(m => m.kind === ts.SyntaxKind.AsyncKeyword)) return null;
+      const suite = suiteBlock(owner);
+      if (!suite || !(ts.isSourceFile(suite.owner) || suiteBlock(suite.owner))) return null;
     }
-    const fn = ts.getContainingFunction(node);
-    const use = registration(fn, null) ?? registration(fn, 'beforeEach');
-    if (!use || use.owner !== owner) return null;
+    // The read's test or hook, through test.step callbacks; then its suite
+    // block must be the declaration's block or nested in it through describes.
+    function siteOf(read) {
+      let fn = ts.getContainingFunction(read);
+      for (let depth = 0; fn && depth < 8; depth++) {
+        const site = registration(fn, null) ?? [...READ_HOOKS.beforeAll].map(name => registration(fn, name)).find(Boolean);
+        if (site) return within(site.owner) ? site : null;
+        const step = registration(fn, 'step');
+        if (!step) return null;
+        fn = ts.getContainingFunction(step.call);
+      }
+      return null;
+    }
+    const use = siteOf(node);
+    if (!use) return null;
+    function within(block) {
+      for (let depth = 0; block && depth < 16; depth++) {
+        if (block === owner) return true;
+        const suite = suiteBlock(block);
+        if (!suite) return false;
+        block = suite.owner;
+      }
+      return false;
+    }
     let assignment = null, safe = true;
     walk(source, item => {
       if (!safe || !ts.isIdentifier(item) || item === declaration.name) return;
@@ -881,15 +915,36 @@ export function createReceivers(bytes, filename, { scope } = {}) {
       if (ts.isBinaryExpression(parent) && parent.left === item && parent.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
         if (assignment) safe = false;
         assignment = parent;
-      } else if (!ts.isPropertyAccessExpression(parent) || parent.expression !== item || parent.questionDotToken ||
-          !ts.isCallExpression(parent.parent) || parent.parent.expression !== parent || parent.parent.questionDotToken) safe = false;
+      } else if (ts.isPropertyAccessExpression(parent) && parent.expression === item) {
+        // A method call on the value or on a property-read chain of it
+        // (`page.keyboard.press()`); property writes were rejected above.
+        let top = parent;
+        while (ts.isPropertyAccessExpression(top.parent) && top.parent.expression === top) top = top.parent;
+        for (let link = top; link !== item; link = link.expression)
+          if (/^(?:__\w*|constructor|prototype)$/.test(link.name.text)) safe = false;
+        if (!ts.isCallExpression(top.parent) || top.parent.expression !== top) safe = false;
+      } else if (ts.isCallExpression(parent) && parent.arguments.length === 1 && parent.arguments[0] === item && !parent.questionDotToken &&
+          ts.isIdentifier(unwrap(parent.expression)) && officialExport(parent.expression, 'expect')) {
+        // An expect() subject reads the value.
+      } else if (siteOf(item) && (ts.isCallExpression(parent) || ts.isNewExpression(parent)) && parent.arguments?.includes(item) ||
+          siteOf(item) && (ts.isShorthandPropertyAssignment(parent) || ts.isPropertyAssignment(parent) && parent.initializer === item) &&
+            ts.isObjectLiteralExpression(parent.parent) && (ts.isCallExpression(parent.parent.parent) || ts.isNewExpression(parent.parent.parent)) &&
+            parent.parent.parent.arguments?.includes(parent.parent)) {
+        // Inside the suite's tests and hooks the value may be handed to a
+        // helper, as a fixture `page` may: a helper cannot rebind this let.
+      } else safe = false;
     });
     if (!safe || !assignment || !ts.isExpressionStatement(assignment.parent)) return null;
-    const hook = registration(ts.getContainingFunction(assignment), 'beforeEach');
-    if (!hook || hook.owner !== owner || (!registration(fn, null) && fn !== hook.fn) ||
-        assignment.parent !== hook.fn.body.statements[0] ||
-        declaration.parent.parent.end > hook.call.getStart(source) ||
-        (fn === hook.fn && assignment.end >= node.getStart(source))) return null;
+    const assigner = ts.getContainingFunction(assignment);
+    const hook = [...SETUP_HOOKS].map(name => registration(assigner, name)).find(Boolean);
+    if (!hook || hook.owner !== owner || declaration.parent.parent.end > hook.call.getStart(source)) return null;
+    const statements = hook.fn.body.statements, index = statements.indexOf(assignment.parent);
+    if (index < 0 || statements.slice(0, index).some(item => !ts.isVariableStatement(item) && !ts.isExpressionStatement(item))) return null;
+    // A read in another hook must run after the assignment: an earlier
+    // registration of the same hook kind in the same suite runs first.
+    if (use.fn === hook.fn ? assignment.end >= node.getStart(source) :
+        use.method !== null && (!READ_HOOKS[hook.method].has(use.method) ||
+          use.method === hook.method && use.owner === hook.owner && use.call.getStart(source) < hook.call.end)) return null;
     // An initializer can depend on the hook's official fixtures, but cannot
     // recursively read the very binding whose initialization we are proving.
     let recursive = false;
@@ -897,38 +952,62 @@ export function createReceivers(bytes, filename, { scope } = {}) {
       if (ts.isIdentifier(item) && checker.getSymbolAtLocation(item) === symbol) recursive = true;
     });
     if (recursive) return null;
-    // The source fixture is another alias of the assigned object. Do not
-    // prove the suite binding while that fixture can escape or be used to
-    // obtain an alias elsewhere. Limit origins to direct hook fixtures and
-    // conservatively reject other uses of the same fixture in this source.
-    let origin = unwrap(assignment.right);
-    while (true) {
-      if (ts.isAwaitExpression(origin)) { origin = unwrap(origin.expression); continue; }
-      const access = ts.isCallExpression(origin) && member(origin.expression);
-      if (access) { origin = unwrap(access.object); continue; }
-      break;
-    }
-    const originSymbol = ts.isIdentifier(origin) && checker.getSymbolAtLocation(origin);
-    const originDeclaration = originSymbol?.declarations?.length === 1 && originSymbol.declarations[0];
-    if (!originDeclaration || !ts.isBindingElement(originDeclaration) ||
-        originDeclaration.parent.parent !== hook.fn.parameters[0]) return null;
-    const fixtureName = (originDeclaration.propertyName ?? originDeclaration.name).text;
-    if (!['page', 'context', 'browser'].includes(fixtureName)) return null;
-    const fixtureSymbols = new Set([originSymbol]), fixtureNames = new Set([originDeclaration.name]);
-    walk(source, item => {
-      if (ts.isBindingElement(item) && (item.propertyName ?? item.name).text === fixtureName && ts.isIdentifier(item.name)) {
-        fixtureSymbols.add(checker.getSymbolAtLocation(item.name));
-        fixtureNames.add(item.name);
+    function originOf(expression) {
+      let origin = unwrap(expression);
+      while (true) {
+        if (ts.isAwaitExpression(origin)) { origin = unwrap(origin.expression); continue; }
+        const access = ts.isCallExpression(origin) && member(origin.expression);
+        if (access) { origin = unwrap(access.object); continue; }
+        return origin;
       }
-    });
-    let escaped = false;
-    walk(source, item => {
-      if (!ts.isIdentifier(item) || item === origin || fixtureNames.has(item)) return;
-      const binding = ts.isShorthandPropertyAssignment(item.parent) ?
-        checker.getShorthandAssignmentValueSymbol(item.parent) : checker.getSymbolAtLocation(item);
-      if (binding && fixtureSymbols.has(binding)) escaped = true;
-    });
-    if (escaped) return null;
+    }
+    function fixtureOf(identifier) {
+      const originSymbol = ts.isIdentifier(identifier) && checker.getSymbolAtLocation(identifier);
+      const originDeclaration = originSymbol?.declarations?.length === 1 && originSymbol.declarations[0];
+      if (!originDeclaration || !ts.isBindingElement(originDeclaration) ||
+          originDeclaration.parent.parent !== hook.fn.parameters[0]) return null;
+      const name = (originDeclaration.propertyName ?? originDeclaration.name).text;
+      return ['page', 'context', 'browser'].includes(name) ? { symbol: originSymbol, declaration: originDeclaration, name } : null;
+    }
+    let right = unwrap(assignment.right);
+    if (ts.isAwaitExpression(right)) right = unwrap(right.expression);
+    const created = ts.isCallExpression(right) && !right.questionDotToken && member(right.expression);
+    const fresh = created?.name === 'newPage' && !right.expression.questionDotToken;
+    let origin = originOf(assignment.right), fixture = fixtureOf(origin);
+    // A hook-local const context (`const context = await browser.newContext()`)
+    // read only as the newPage() receiver is part of the same fresh setup.
+    if (!fixture && fresh && ts.isIdentifier(origin)) {
+      const local = checker.getSymbolAtLocation(origin), localDeclaration = local?.declarations?.length === 1 && local.declarations[0];
+      if (!localDeclaration || !ts.isVariableDeclaration(localDeclaration) || !localDeclaration.initializer ||
+          !(localDeclaration.parent.flags & ts.NodeFlags.Const) || !statements.slice(0, index).includes(localDeclaration.parent.parent)) return null;
+      let reads = 0;
+      walk(hook.fn.body, item => {
+        if (ts.isIdentifier(item) && item !== localDeclaration.name && checker.getSymbolAtLocation(item) === local) reads++;
+      });
+      if (reads !== 1) return null;
+      fixture = fixtureOf(originOf(localDeclaration.initializer));
+    }
+    if (!fixture) return null;
+    if (!fresh) {
+      // The source fixture is another alias of the assigned object. Do not
+      // prove the suite binding while that fixture can escape or be used to
+      // obtain an alias elsewhere: conservatively reject other uses of it.
+      const fixtureSymbols = new Set([fixture.symbol]), fixtureNames = new Set([fixture.declaration.name]);
+      walk(source, item => {
+        if (ts.isBindingElement(item) && (item.propertyName ?? item.name).text === fixture.name && ts.isIdentifier(item.name)) {
+          fixtureSymbols.add(checker.getSymbolAtLocation(item.name));
+          fixtureNames.add(item.name);
+        }
+      });
+      let escaped = false;
+      walk(source, item => {
+        if (!ts.isIdentifier(item) || item === origin || fixtureNames.has(item)) return;
+        const binding = ts.isShorthandPropertyAssignment(item.parent) ?
+          checker.getShorthandAssignmentValueSymbol(item.parent) : checker.getSymbolAtLocation(item);
+        if (binding && fixtureSymbols.has(binding)) escaped = true;
+      });
+      if (escaped) return null;
+    }
     const value = expression(assignment.right);
     return value.complete && ['page', 'locator'].includes(value.kind) ? value : null;
   }
@@ -993,7 +1072,11 @@ export function createReceivers(bytes, filename, { scope } = {}) {
             const registration = unwrap(callback.parent.expression);
             if (callback.parent.questionDotToken || registration.questionDotToken) return result('unknown', ['optional fixture registration']);
             const access = member(registration);
-            let root = access && FIXTURE_REGISTRATIONS.has(access.name) ? access.object : registration;
+            // beforeAll/afterAll receive worker-scoped fixtures; the built-in
+            // browser is the only one with a tracked kind.
+            const workerHook = (access?.name === 'beforeAll' || access?.name === 'afterAll') &&
+              (declaration.propertyName || declaration.name).text === 'browser';
+            let root = access && (FIXTURE_REGISTRATIONS.has(access.name) || workerHook) ? access.object : registration;
             // The official nested registration is specifically test.fail.only.
             // Do not accept arbitrary modifier chains such as test.only.only.
             const inner = member(root);
