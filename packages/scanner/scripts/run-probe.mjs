@@ -798,9 +798,12 @@ async function executePhases(plan,{source,files,deps,effectiveEnvironment = envi
   };
   function reportedValues(evidence, kind) {
     const cypressText = /\bto have text ['"]([^'"\n]+)['"], but the text was ['"]([^'"\n]+)['"]/i.exec(evidence);
+    // Playwright reports a toBeVisible() locator that never resolved without a Received line
+    // (1.55+) or as `Received: <element(s) not found>` (older); either way the element was not visible.
+    const notFound = kind === 'visibility' && /\bExpected:\s*(visible)\s*\n(?:\s*Received:\s*<element\(s\) not found>|\s*Timeout:\s*\d+ms\s*\n\s*Error:\s*element\(s\) not found)/i.exec(evidence);
     const playwright = /\bExpected:\s*([^\n]+)\s*\n\s*Received:\s*([^\n]+)/i.exec(evidence);
     const simple = /\bexpected\s+([^\n]+?)\s+but received\s+([^\n]+?)(?:[ \t]+at[ \t]+\S+:\d+(?::\d+)?|\n|$)/i.exec(evidence);
-    const pair = cypressText ?? playwright ?? simple;
+    const pair = cypressText ?? (notFound ? [notFound[0],notFound[1],'hidden'] : null) ?? playwright ?? simple;
     if (!pair) return null;
     const clean = value => value.trim().replace(/^['"`]|['"`]$/g,'');
     const convert = (value,type) => {
@@ -812,20 +815,53 @@ async function executePhases(plan,{source,files,deps,effectiveEnvironment = envi
     const type = plan.expected_failure.values.expected.type;
     return {expected:convert(pair[1],type),actual:convert(pair[2],type)};
   }
+  // Playwright web-first assertions and expect.poll() retry until their own timeout, so a
+  // failed assertion carries timeout wording. Only these assertion-owned phrases are exempt;
+  // a test, hook, fixture, navigation, action or webServer timeout still blocks attribution.
+  const assertionTimeoutPhrases = [
+    /^\s*Timeout:\s*\d+ms\s*$/gim,
+    /\bTimed out \d+ms waiting for (?=expect(?:\.soft)?\()/gi,
+    /\bwith timeout \d+ms\b/gi,
+    /\bTimeout \d+ms exceeded while waiting on the predicate\b/gi,
+  ];
+  const withoutAssertionTimeout = evidence => assertionTimeoutPhrases.reduce((text,pattern) => text.replace(pattern,''),evidence);
+  const foreignFailure = evidence =>
+    /\b(?:before(?:Each|All)|after(?:Each|All)|before (?:each|all)|after (?:each|all)|hook|setup|tearing down)\b/i.test(evidence) ||
+    /\bTest timeout of \d+ms exceeded\b|\bTimeoutError\b|\bNavigation timeout of\b|\bconfig\.webServer\b|\b(?:page|frame|locator|context|browser|request|elementHandle|apiRequestContext)\.[A-Za-z]+: Timeout \d+ms exceeded\b/i.test(evidence);
+  const kindMatchers = {visibility:['toBeVisible','toBeHidden'],count:['toHaveCount'],text:['toHaveText','toContainText'],url:['toHaveURL']};
+  // The matcher Playwright names in its failure header must be the anchored assertion's
+  // matcher: the quoted statement, the source token at the reported line and column, or the matcher text.
+  function anchoredMatcher(evidence, phase, entry) {
+    const header = /(?:^|\n)\s*(?:Error:\s*)?(?:Timed out \d+ms waiting for )?expect(?:\.soft|\.poll)?\((?:locator|page|received)\)\.(?:not\.)?([A-Za-z]+)\(/.exec(evidence);
+    if (!header) return false;
+    const matcher = header[1], kind = plan.expected_failure.kind;
+    if (kind !== 'assertion' && !kindMatchers[kind].includes(matcher)) return false;
+    if (target.matcher) return target.matcher.includes(matcher);
+    if (target.path) return String(plan.expected_failure.locator?.assertion?.quote ?? '').includes('.' + matcher + '(');
+    const location = entry.location;
+    if (!location || !/^\d+$/.test(String(location.line))) return false;
+    try {
+      const lines = readText(path.resolve(output,phase,'project',wanted[1])).split('\n');
+      const text = lines[Number(location.line) - 1] ?? '';
+      return location.column != null ? text.slice(Number(location.column) - 1).startsWith(matcher + '(') : text.includes('.' + matcher + '(');
+    } catch { return false; }
+  }
   function attribution(item, phase) {
     if (item.native !== 'failed') return {matched:false,reason:'native status is not failed'};
     if (target.vague) return {matched:false,reason:'expected_failure legacy free-text field is vague'};
     if (plan.expected_failure.spec !== item.reported_spec) return {matched:false,reason:'expected_failure.spec mismatched'};
     if (plan.expected_failure.title !== plan.test_selector) return {matched:false,reason:'expected_failure.title mismatched'};
     const errors = phaseErrors.get(phase) ?? [];
+    // A test, hook, fixture, navigation or action timeout anywhere in the attempt is not the anchored assertion failing.
+    if (errors.some(entry => foreignFailure(failureEvidence(entry.text)))) return {matched:false,reason:'fault is setup or timeout failure'};
     const failures = errors.map(entry => {
       const evidence = failureEvidence(entry.text);
       const located = target.matcher ? evidence.includes(target.matcher) :
         entry.invocation_stack ? locationMatches(entry.invocation_stack,phase,item) :
         entry.location ? sameLocation(entry.location.file,entry.location.line,entry.location.column,phase,item) : locationMatches(evidence,phase,item);
       if (!located) return 'expected_failure.locator mismatched';
-      if (/\b(?:beforeEach|before each|afterEach|after each|hook|setup)\b/i.test(evidence) ||
-          (/\b(?:TimeoutError|timed out|timeout)\b/i.test(evidence) && !/\bAssertionError\b/i.test(evidence))) return 'fault is setup or timeout failure';
+      if (foreignFailure(evidence) || (/\b(?:TimeoutError|timed out|timeout)\b/i.test(withoutAssertionTimeout(evidence)) && !/\bAssertionError\b/i.test(evidence))) return 'fault is setup or timeout failure';
+      if (withoutAssertionTimeout(evidence) !== evidence && !anchoredMatcher(evidence,phase,entry)) return 'assertion timeout matcher is not the anchored assertion';
       if (!kindPattern[plan.expected_failure.kind].test(evidence)) return 'expected_failure.kind mismatched';
       const values = reportedValues(evidence,plan.expected_failure.kind);
       if (!values || values.expected === undefined || values.actual === undefined) return 'expected_failure.values shape unavailable in native error';

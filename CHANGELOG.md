@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Runtime probe: a Playwright web-first assertion or `expect.poll()` that fails by reaching its own timeout at the anchored assertion now counts as the expected failure instead of `fault is setup or timeout failure`. The exemption covers only assertion-owned timeout wording, requires the anchored file and line, and requires the matcher named in Playwright's failure header to be the anchored one (the quoted statement, or the source token at the reported column). A `toBeVisible()` locator that was never found now reads as not visible. Test, `beforeAll`/`beforeEach` hook, fixture, navigation, action and webServer timeouts anywhere in the attempt still leave the probe `CANNOT_VERIFY`.
+
 ## [3.10.3] - 2026-12-09
 
 ### Fixed

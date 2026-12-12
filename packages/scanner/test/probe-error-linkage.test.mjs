@@ -10,13 +10,13 @@ import {prepare, execute} from '../scripts/run-probe.mjs';
 
 const sha = value => createHash('sha256').update(value).digest('hex');
 const linked = {message:'AssertionError: expected transfer but received old',location:{file:'test.spec.ts',line:25,column:3}};
-async function probe(t, {format='playwright-json', errors=[linked], restoredErrors=errors, correct=false, observerFault, nativeFault, mode='behavior-fault', location='test.spec.ts:25:3', spec='test.spec.ts'}={}) {
+async function probe(t, {format='playwright-json', errors=[linked], restoredErrors=errors, correct=false, observerFault, nativeFault, mode='behavior-fault', location='test.spec.ts:25:3', spec='test.spec.ts', specText='WORKS', expectedFailure, failedStatus='failed'}={}) {
   const root=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'probe-linkage-')));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
   const source=path.join(root,'source'),out=path.join(root,'out');fs.mkdirSync(source);fs.mkdirSync(out);
   const native=`import fs from 'node:fs';
 const changed=fs.readFileSync(${JSON.stringify(mode==='behavior-fault'?'app.js':'test.spec.ts')},'utf8').includes('BROKEN');
-const failed=${correct?'changed':'!changed'},status=failed?'failed':'passed';
+const failed=${correct?'changed':'!changed'},status=failed?${JSON.stringify(failedStatus)}:'passed';
 const errors=JSON.parse(JSON.stringify(failed?(process.env.E2E_PROBE_PHASE==='restored'?${JSON.stringify(restoredErrors)}:${JSON.stringify(errors)}):[]).replaceAll('{project}',process.cwd()));
 const report=${JSON.stringify(format)}==='playwright-json'
  ?{config:{workers:1},suites:[{specs:[{title:'transfer',file:'test.spec.ts',tests:[{expectedStatus:'passed',results:[{status,retry:0,errors}]}]}]}]}
@@ -35,9 +35,9 @@ if(broken&&reachability) fs.appendFileSync(reachability.artifact,JSON.stringify(
 const observation={project:process.cwd(),promised_effect:!broken,fault_reached:broken,evidence:[{path:'observation.json',sha256:createHash('sha256').update(value).digest('hex')}]};
 ${observerFault==='provenance'?"observation.project+='/wrong';":observerFault==='hash'?"observation.evidence[0].sha256='0'.repeat(64);":observerFault==='missing-evidence'?'observation.evidence=[];':observerFault==='wrong-token'?"if (broken && reachability) fs.writeFileSync(reachability.artifact,JSON.stringify({...reachability,edit_index:0,token:'wrong',url:'synthetic://fixture'})+'\\n');":''}
 console.log(JSON.stringify(observation));${observerFault==='exit'?'process.exitCode=1;':''}`;
-  const files={'app.js':'function action() { WORKS; }',[spec]:'WORKS','README.md':'copy transfers content','native.mjs':native,'observer.mjs':observer};
+  const files={'app.js':'function action() { WORKS; }',[spec]:specText,'README.md':'copy transfers content','native.mjs':native,'observer.mjs':observer};
   for(const [name,value] of Object.entries(files))fs.writeFileSync(path.join(source,name),value);
-  const plan={version:1,source,test_selector:'transfer',test_paths:[spec],mode,promise:{path:'README.md',quote:files['README.md'],sha256:sha(files['README.md'])},edits:[{path:mode==='behavior-fault'?'app.js':spec,before:mode==='behavior-fault'?'WORKS;':'WORKS',after:mode==='behavior-fault'?'BROKEN;':'BROKEN',sha256:sha(mode==='behavior-fault'?files['app.js']:'WORKS'),kind:mode==='behavior-fault'?'source':'test'}],test:{argv:[process.execPath,'native.mjs'],timeout_seconds:5,source:{path:'native.mjs',sha256:sha(native)}},...(mode==='behavior-fault'?{reachability:{kind:'browser-binding',edit_path:'app.js'},observer:{argv:[process.execPath,'observer.mjs'],source:{path:'observer.mjs',sha256:sha(observer)}}}:{}),report:{format,path:'native-report.json'},expected_failure:{spec,title:'transfer',locator:{location},kind:'assertion',values:{expected:{type:'string',value:'transfer'},actual:{type:'string',relation:'different'}}}};
+  const plan={version:1,source,test_selector:'transfer',test_paths:[spec],mode,promise:{path:'README.md',quote:files['README.md'],sha256:sha(files['README.md'])},edits:[{path:mode==='behavior-fault'?'app.js':spec,before:mode==='behavior-fault'?'WORKS;':'WORKS',after:mode==='behavior-fault'?'BROKEN;':'BROKEN',sha256:sha(mode==='behavior-fault'?files['app.js']:'WORKS'),kind:mode==='behavior-fault'?'source':'test'}],test:{argv:[process.execPath,'native.mjs'],timeout_seconds:5,source:{path:'native.mjs',sha256:sha(native)}},...(mode==='behavior-fault'?{reachability:{kind:'browser-binding',edit_path:'app.js'},observer:{argv:[process.execPath,'observer.mjs'],source:{path:'observer.mjs',sha256:sha(observer)}}}:{}),report:{format,path:'native-report.json'},expected_failure:{spec,title:'transfer',locator:{location},kind:'assertion',values:{expected:{type:'string',value:'transfer'},actual:{type:'string',relation:'different'}},...expectedFailure}};
   if (nativeFault==='timeout') plan.test.timeout_seconds=1;
   const result=await execute(plan,prepare(plan),out);
   if (nativeFault==='timeout') {
@@ -153,4 +153,85 @@ for (const frame of ['webpack:///./other/test.spec.ts:25:3','webpack:///./../tes
 });
 test('Playwright cannot adopt a Cypress webpack source identity',async t=>{
   noSignal(await probe(t,{errors:['AssertionError: expected transfer but received old\n    at Context.eval (webpack:///./test.spec.ts:25:3)']}));
+});
+
+// Playwright web-first assertions retry until their own timeout, so the expected
+// assertion failure carries "Timeout" wording. Message shapes below copy the native
+// reports of two human-confirmed OSS fault runs (Playwright 1.5x JSON reporter),
+// with the absolute phase path replaced by {project}; they are not accuracy evidence.
+const dim = text => `\u001b[2m${text}\u001b[22m`;
+const visibilityTimeout = (timeout=5000,matcher='toBeVisible') => `Error: ${dim('expect(')}\u001b[31mlocator\u001b[39m${dim(').')}${matcher}${dim('(')}${dim(')')} failed\n\nLocator: getByTestId('register-success-heading')\nExpected: visible\nTimeout: ${timeout}ms\nError: element(s) not found\n\nCall log:\n${dim(`  - Expect "${matcher}" getByTestId('register-success-heading') with timeout ${timeout}ms`)}\n${dim("  - waiting for getByTestId('register-success-heading')")}\n`;
+const assertionLine = "    await expect(page.getByTestId('register-success-heading')).toBeVisible();";
+const matcherColumn = assertionLine.indexOf('toBeVisible') + 1;
+const specLines = (line25, extra={}) => {
+  const lines = ["import { test, expect } from '@playwright/test';", "test('transfer', async ({ page }) => {"];
+  while (lines.length < 24) lines.push(extra[lines.length + 1] ?? '    // step');
+  lines.push(line25, extra[26] ?? '    // step', '});', '');
+  return lines.join('\n');
+};
+const visibility = {kind:'visibility',values:{expected:{type:'boolean',value:true},actual:{type:'boolean',relation:'exact',value:false}}};
+const at = (line=25,column=matcherColumn) => ({file:'{project}/test.spec.ts',line,column});
+const timeoutProbe = (t,options={}) => probe(t,{correct:true,specText:specLines(assertionLine,options.extra),location:`test.spec.ts:25:${matcherColumn}`,expectedFailure:visibility,...options});
+const detected = result => { assert.equal(result.verdict,'DETECTED'); assert.equal(result.failure_attribution,'structured-expected-failure'); assert.equal(result.behavior_proof,true); };
+const notDetected = (result, reason) => { assert.equal(result.verdict,'CANNOT_VERIFY'); assert.equal(result.failure_attribution,null); assert.equal(result.behavior_proof,false); if (reason) assert.match(result.error,reason); };
+
+test('Playwright assertion timeout at the anchored location counts as the expected failure (vendure shape)',async t=>{
+  detected(await timeoutProbe(t,{errors:[{message:visibilityTimeout(10000),location:at()}]}));
+});
+test('Playwright assertion timeout inside the anchored quote counts as the expected failure (tududi shape)',async t=>{
+  const quote = assertionLine.trim();
+  detected(await timeoutProbe(t,{location:undefined,expectedFailure:{...visibility,locator:{assertion:{path:'test.spec.ts',quote}}},errors:[{message:visibilityTimeout(),location:at()}]}));
+});
+test('pre-1.55 Playwright "Timed out ... waiting for expect" form counts at the anchor',async t=>{
+  const message = "Timed out 5000ms waiting for expect(locator).toBeVisible()\n\nLocator: getByTestId('register-success-heading')\nExpected: visible\nReceived: <element(s) not found>\nCall log:\n  - expect.toBeVisible with timeout 5000ms\n  - waiting for getByTestId('register-success-heading')\n";
+  detected(await timeoutProbe(t,{errors:[{message,location:at()}]}));
+});
+test('Playwright toHaveText timeout with received text counts at the anchor',async t=>{
+  const line = "    await expect(page.getByTestId('status')).toHaveText('Saved');";
+  const message = "Error: expect(locator).toHaveText(expected) failed\n\nLocator: getByTestId('status')\nExpected: \"Saved\"\nReceived: \"Error\"\nTimeout: 5000ms\n\nCall log:\n  - Expect \"toHaveText\" with timeout 5000ms\n";
+  detected(await timeoutProbe(t,{specText:specLines(line),location:`test.spec.ts:25:${line.indexOf('toHaveText')+1}`,expectedFailure:{kind:'text',values:{expected:{type:'string',value:'Saved'},actual:{type:'string',relation:'different'}}},errors:[{message,location:at(25,line.indexOf('toHaveText')+1)}]}));
+});
+test('expect.poll predicate timeout counts at the anchored matcher',async t=>{
+  const line = '    await expect.poll(() => fetchStatus()).toBe(200);';
+  const message = 'Error: expect(received).toBe(expected) // Object.is equality\n\nExpected: 200\nReceived: 404\n\nCall Log:\n- Timeout 5000ms exceeded while waiting on the predicate\n';
+  detected(await timeoutProbe(t,{specText:specLines(line),location:`test.spec.ts:25:${line.indexOf('toBe(')+1}`,expectedFailure:{kind:'assertion',values:{expected:{type:'number',value:200},actual:{type:'number',relation:'different'}}},errors:[{message,location:at(25,line.indexOf('toBe(')+1)}]}));
+});
+test('assertion timeout at a different line stays unverified',async t=>{
+  notDetected(await timeoutProbe(t,{extra:{26:assertionLine},errors:[{message:visibilityTimeout(),location:at(26)}]}),/expected_failure\.locator mismatched/);
+});
+test('assertion timeout naming another matcher than the anchored source token stays unverified',async t=>{
+  notDetected(await timeoutProbe(t,{errors:[{message:visibilityTimeout(5000,'toBeHidden'),location:at()}]}),/not the anchored assertion/);
+});
+test('assertion timeout without a Playwright matcher header stays unverified',async t=>{
+  notDetected(await timeoutProbe(t,{errors:[{message:'Error: something failed\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n',location:at()}]}),/not the anchored assertion/);
+});
+test('test-level timeout status is not admitted as a linked failure',async t=>{
+  notDetected(await timeoutProbe(t,{failedStatus:'timedOut',errors:[{message:'Test timeout of 30000ms exceeded.'},{message:visibilityTimeout(),location:at()}]}),/timeout not admitted/);
+});
+for (const [name,message] of [
+  ['test timeout',"Test timeout of 30000ms exceeded."],
+  ['beforeEach hook timeout','Test timeout of 30000ms exceeded while running "beforeEach" hook.'],
+  ['beforeAll hook failure','"beforeAll" hook timeout of 30000ms exceeded.'],
+  ['fixture timeout','Fixture "page" timeout of 1000ms exceeded during setup.'],
+  ['webServer startup','Error: Timed out waiting 60000ms from config.webServer.'],
+]) test(`${name} beside an anchored assertion timeout stays unverified`,async t=>{
+  notDetected(await timeoutProbe(t,{errors:[{message,location:{file:'{project}/test.spec.ts',line:2,column:1}},{message:visibilityTimeout(),location:at()}]}),/setup or timeout failure/);
+});
+for (const [name,message] of [
+  ['navigation timeout','TimeoutError: page.goto: Timeout 30000ms exceeded.\nCall log:\n  - navigating to "http://localhost:3000/", waiting until "load"\n'],
+  ['action timeout','Error: locator.click: Timeout 5000ms exceeded.\nCall log:\n  - waiting for getByTestId(\'register-success-heading\')\n'],
+  ['hook-wrapped assertion timeout',visibilityTimeout().replace('failed','failed in "beforeEach" hook')],
+]) test(`${name} at the anchored location stays unverified`,async t=>{
+  notDetected(await timeoutProbe(t,{errors:[{message,location:at()}]}),/setup or timeout failure/);
+});
+// Cypress retried assertions are AssertionError and were already admitted; command
+// timeouts and hook failures must stay unverified at the same anchor.
+test('Cypress retried assertion timeout at the anchor counts as the expected failure',async t=>{
+  detected(await probe(t,{format:'cypress-json',correct:true,errors:['AssertionError: Timed out retrying after 4000ms: expected transfer but received old\n    at Context.eval (webpack:///./test.spec.ts:25:3)']}));
+});
+for (const [name,error] of [
+  ['command timeout','CypressError: Timed out retrying after 4000ms: expected transfer but received old\n    at Context.eval (webpack:///./test.spec.ts:25:3)'],
+  ['before each hook','AssertionError: Timed out retrying after 4000ms: expected transfer but received old\n\nBecause this error occurred during a `before each` hook we are skipping the remaining tests\n    at Context.eval (webpack:///./test.spec.ts:25:3)'],
+]) test(`Cypress ${name} at the anchor stays unverified`,async t=>{
+  notDetected(await probe(t,{format:'cypress-json',correct:true,errors:[error]}),/setup or timeout failure/);
 });
