@@ -76,7 +76,21 @@ test('should cancel edit on Escape', async ({ page }) => {
 2. List the expected state changes (element appears/disappears, text changes, count changes)
 3. Check that BOTH sides of the state change are asserted
 
-**Common patterns:** Cancel/Escape without verifying input is hidden, delete without verifying count decreased, submit without verifying form resets, tab switch without verifying previous tab content is hidden.
+**Common patterns:** Cancel/Escape without verifying input is hidden, delete without verifying which entities were removed, submit without verifying form resets, tab switch without verifying previous tab content is hidden.
+
+**Subset removal identity:** A count is a valid removal check only when the action removes every matching item or the items cannot be told apart. For a subset of distinguishable entities, require the identity of the survivors or of the removed items. Selecting 2 of 3 named rows, deleting, then asserting only `toHaveCount(1)` still passes when the wrong two rows are deleted; report #2 at the delete action. A re-fetched count that proves the request ran satisfies #22's call proof, not this identity proof.
+
+```typescript
+// BAD — 2 of 3 distinguishable rows deleted; any 2 deletions leave count 1
+await row('A').check(); await row('B').check();
+await page.getByRole('button', { name: 'Delete' }).click();
+await expect(rows).toHaveCount(1);
+
+// GOOD — the survivor's identity is asserted
+await expect(rows).toHaveText(['C']);
+```
+
+**Session-ending actions (logout, session revocation, password change):** the promised outcome is that the server rejects the old credential. A redirect to `/login`, a hidden avatar, or a protected page loaded in the same browser context after logout proves only the client effect: the client already dropped the cookie or token, so the server still rejects the next request when server-side invalidation is deleted. When the title or contract promises logout, sign-out, revocation, or session invalidation and the only checks are those client effects, report #2 P0 at the logout/revoke action: the client effect is not the session end the title promises. Proof is one of: the saved cookies or token replayed in a fresh context (`browser.newContext({ storageState })`, `request.newContext` with the old `Authorization` header) and rejected, or a session-validate/`/me` API called with the old credential expecting `401`/`403`. Do NOT flag a test that replays old cookies or the old token and asserts rejection, a test that calls a validate API with the old credential expecting `401`, or a UI test whose title promises only navigation (`logout button navigates to /login`) and asserts that navigation.
 
 **Do NOT flag (Phase 2 accept-criteria) — the verification is often non-obvious; confirm it is *truly* absent before flagging.** A delete/remove test is fine when any of these is present:
 
@@ -501,6 +515,16 @@ await expect(page.getByRole('status')).toBeVisible();
 ```
 
 Unlike 8a/8b this is P0 on its own: the statement was written as the verification and cannot fail. In Cypress, a Chai property assertion such as `expect(flag).to.be.true`, `.to.be.visible` or sinon-chai `.to.have.been.called` is a real assertion and never matches. Two Cypress forms are 8c candidates in the scanner: a statement under the ambient Chai `expect` whose every word after `expect(...)` is a chain word or a Chai method left uncalled (`expect($el.text()).to.equal;`, `expect($el).to.have.class;`, `.not.to.include;`), and a `.should(fn)`/`.and(fn)` on a proven `cy` chain whose inline, non-async callback only reads and compares (`.should(($el) => { $el.text() === 'Saved'; })`, `.should(($el) => $el.hasClass('on'))`, `.should(() => {})`). Cypress ignores a `.should()` callback's return value, so such a callback cannot fail. A callback that calls `expect`/`assert`, throws, assigns (`codes = c` captures a value), calls any function outside a closed set of jQuery and string reads, or is passed by reference is not this shape. Not 8c: a called matcher, an assignment (`const check = expect(x).toBeVisible;` is a stored function, review its call site), a statement continued on the next line (`expect(x)` followed by `.toBeVisible()`), or the shape inside a comment or string. Not covered mechanically, so Phase 2 reads them: a statement that does not start with `expect` or `await expect` (`return expect(x).toBeVisible;`, `if (ready) expect(x).toBeVisible;`), a type argument before the call (`expect<string>(value).toBe;`), and an uncalled matcher left on a continuation line. A matcher followed by a line that opens with a backtick (a tagged-template continuation) is a rare technical false positive of the mechanical check; dismiss it in Phase 2.
+
+**Unused expected value in a verify helper.** A verify/assert helper or page-object method (`verifyDeleted(name)`, `assertRowGone(text)`) whose expected-value parameter is never read — `void p;`, an underscore name such as `_p`, or a parameter no statement uses — asserts nothing about that value. Each call site is a missing assertion; it is P0 when the helper call is the only check for that step's promised outcome. Read the helper body before clearing a call site that looks verified.
+
+```typescript
+// BAD — name is discarded; the helper never checks the deleted row
+async verifyInvoiceDeleted(name: string) { void name; await expect(this.table).toBeVisible(); }
+
+// GOOD — the filtered row is proven gone
+async verifyInvoiceDeleted(name: string) { await expect(this.table.getByRole('row').filter({ hasText: name })).toHaveCount(0); }
+```
 
 **Rule:** Every Playwright locator expression and every Playwright boolean state call must either feed into `expect()`, be assigned and used later, or be chained with an action. Standalone Playwright expressions are dead code, but report P0 #8 only when the discarded expression is the scenario's intended verification and removing it leaves no independent meaningful verification or failure evidence. Skip a leftover read in a test that already has real assertions. Also skip a discarded pre-check immediately followed by an action on the same locator: the action can fail on absence/actionability, while a missing outcome assertion is #2 anchored at the action. Do not generalize this rule to Cypress: `cy.get(...)` is a retrying query that requires the element to exist even without a `.should(...)` chain. 8c is reported as P0 whenever its statement is confirmed; the independent-verification test above does not apply to it.
 
