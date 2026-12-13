@@ -3043,6 +3043,21 @@ def assert_suite_hook_page_resolves() -> None:
             for item in result.report["findings"] if item["severity"] == "P0"] == [("#4f", "P0", "confirmed", 28)], result.report
 
 
+def assert_suite_hook_destructured_page_is_type_only() -> None:
+    """A Page-annotated suite `let page` written once in beforeAll by a
+    destructured setup-helper assignment, through `const { beforeAll,
+    describe } = test` aliases, is no longer a mutable binding: it proves the
+    declared type only, so a weak matcher on it is a P0 candidate, never a
+    confirmed finding, and the hard assertion beside it stays silent."""
+    fixture = EVAL_FILES / "suite-hook-destructured.spec.ts"
+    # The only unresolved location is the type-only #4f subject itself.
+    result = node_scan(fixture, expected_diagnostics=source_diagnostics(fixture, [
+        ("provenance-unsupported", "assertions", fixture.name, 659,
+         "page.getByRole('button', { name: 'Delete' })")]))
+    assert [(item["patternId"], item["severity"], item["disposition"], item["line"])
+            for item in result.report["findings"] if item["severity"] == "P0"] == [("#4f", "P0", "candidate", 21)], result.report
+
+
 def assert_helper_objects_and_read_only_data_resolve() -> None:
     """A field of an object-of-Locators helper and plain data that is rewritten,
     mapped, or passed to a read-only same-file helper resolve instead of making
@@ -7714,6 +7729,7 @@ def main() -> None:
         assert_generated_spec_shapes_resolve,
         assert_p0_candidates_skip_provably_safe_shapes,
         assert_outcome_context_hints_and_guards, assert_suite_hook_page_resolves,
+        assert_suite_hook_destructured_page_is_type_only,
         assert_helper_objects_and_read_only_data_resolve,
         assert_field_scan_shapes_narrow_p0_candidates,
         assert_settle_and_sentinel_shapes_narrow_p0_candidates,

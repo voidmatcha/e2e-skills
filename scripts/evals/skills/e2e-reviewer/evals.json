@@ -2555,6 +2555,18 @@
         "True positive: select-label-oracle.spec.ts:21 is a weak oracle: the row's text always includes every option label (Viewer, Editor, Admin), so the promotion at :20 is unverified; report #2 P0 anchored at :20 (citing :21).",
         "False-positive guard: select-label-oracle.spec.ts:28 asserts the select's value with toHaveValue('admin'), which fails when the role is not changed; it must not be flagged."
       ]
+    },
+    {
+      "id": 174,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/suite-hook-destructured.spec.ts. Do not run project tests.",
+      "expected_output": "Report #4f P0 at line 21: a Locator object is always truthy, so toBeTruthy() passes whether or not the Delete button exists. The page comes from a destructured setup-helper assignment in beforeAll, registered through destructured describe/beforeAll aliases of test; do not report the hard assertion on line 20.",
+      "files": [
+        "files/suite-hook-destructured.spec.ts"
+      ],
+      "assertions": [
+        "True positive: suite-hook-destructured.spec.ts:21 asserts toBeTruthy() on a Locator built from the page destructured once in beforeAll from the openAdmin() helper; the Locator is always truthy (#4f P0).",
+        "False-positive guard: suite-hook-destructured.spec.ts:20 is a hard web-first assertion (toBeChecked) on the same page; it must not be flagged."
+      ]
     }
   ]
 }

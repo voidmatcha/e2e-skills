@@ -867,11 +867,25 @@ export function createReceivers(bytes, filename, { scope } = {}) {
       const callee = unwrap(call.expression), access = member(callee);
       const root = method ? access?.name === method && ts.isPropertyAccessExpression(callee) &&
         !callee.questionDotToken && access.object : callee;
-      if (!root || !officialExport(root, 'test')) return null;
+      if (!(root && officialExport(root, 'test')) && !(method && method !== 'step' && testAlias(callee, method))) return null;
       if (method && method !== 'describe' && method !== 'step' ? call.arguments.length !== 1 :
           call.arguments.length !== 2 || !ts.isStringLiteral(unwrap(call.arguments[0]))) return null;
       if (method !== 'step' && !ts.isExpressionStatement(call.parent)) return null;
       return { fn, call, method, owner: call.parent.parent };
+    }
+    // `const { describe, beforeAll } = test`: an unwritten const binding
+    // destructured by its plain name from the official, unwritten test.
+    function testAlias(callee, method) {
+      if (!ts.isIdentifier(callee)) return false;
+      const alias = checker.getSymbolAtLocation(callee);
+      const binding = alias?.declarations?.length === 1 ? alias.declarations[0] : null;
+      if (!binding || !ts.isBindingElement(binding) || binding.dotDotDotToken || binding.initializer ||
+          !ts.isIdentifier(binding.name) || (binding.propertyName ?? binding.name).getText(source) !== method ||
+          !ts.isObjectBindingPattern(binding.parent)) return false;
+      const variable = binding.parent.parent;
+      return ts.isVariableDeclaration(variable) && Boolean(variable.initializer) && ts.isVariableDeclarationList(variable.parent) &&
+        Boolean(variable.parent.flags & ts.NodeFlags.Const) && officialExport(variable.initializer, 'test') &&
+        !isWritten(source, checker, alias, { properties: true });
     }
     function suiteBlock(block) {
       if (!ts.isBlock(block)) return null;
@@ -906,7 +920,16 @@ export function createReceivers(bytes, filename, { scope } = {}) {
       }
       return false;
     }
-    let assignment = null, safe = true;
+    // `({ page } = await setup())`: a plain shorthand target of an object
+    // destructuring assignment. Its value comes from a helper this file
+    // cannot see, so it proves at most the declared Page/Locator type.
+    function destructuring(property) {
+      if (!ts.isShorthandPropertyAssignment(property) || property.objectAssignmentInitializer) return null;
+      const target = property.parent, parent = target.parent;
+      return ts.isObjectLiteralExpression(target) && ts.isBinaryExpression(parent) && parent.left === target &&
+        parent.operatorToken.kind === ts.SyntaxKind.EqualsToken ? parent : null;
+    }
+    let assignment = null, destructured = false, safe = true;
     walk(source, item => {
       if (!safe || !ts.isIdentifier(item) || item === declaration.name) return;
       if (checker.getSymbolAtLocation(item) !== symbol &&
@@ -915,6 +938,10 @@ export function createReceivers(bytes, filename, { scope } = {}) {
       if (ts.isBinaryExpression(parent) && parent.left === item && parent.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
         if (assignment) safe = false;
         assignment = parent;
+      } else if (destructuring(parent)) {
+        if (assignment) safe = false;
+        assignment = destructuring(parent);
+        destructured = true;
       } else if (ts.isPropertyAccessExpression(parent) && parent.expression === item) {
         // A method call on the value or on a property-read chain of it
         // (`page.keyboard.press()`); property writes were rejected above.
@@ -934,12 +961,15 @@ export function createReceivers(bytes, filename, { scope } = {}) {
         // helper, as a fixture `page` may: a helper cannot rebind this let.
       } else safe = false;
     });
-    if (!safe || !assignment || !ts.isExpressionStatement(assignment.parent)) return null;
+    if (!safe || !assignment) return null;
+    let statement = assignment.parent;
+    while (destructured && ts.isParenthesizedExpression(statement)) statement = statement.parent;
+    if (!ts.isExpressionStatement(statement)) return null;
     const assigner = ts.getContainingFunction(assignment);
     const hook = [...SETUP_HOOKS].map(name => registration(assigner, name)).find(Boolean);
     if (!hook || hook.owner !== owner || declaration.parent.parent.end > hook.call.getStart(source)) return null;
-    const statements = hook.fn.body.statements, index = statements.indexOf(assignment.parent);
-    if (index < 0 || statements.slice(0, index).some(item => !ts.isVariableStatement(item) && !ts.isExpressionStatement(item))) return null;
+    const statements = hook.fn.body.statements, index = statements.indexOf(statement);
+    if (index < 0 || statements.slice(0, index).some(item => !ts.isVariableStatement(item) && !ts.isExpressionStatement(item) && !ts.isEmptyStatement(item))) return null;
     // A read in another hook must run after the assignment: an earlier
     // registration of the same hook kind in the same suite runs first.
     if (use.fn === hook.fn ? assignment.end >= node.getStart(source) :
@@ -952,6 +982,13 @@ export function createReceivers(bytes, filename, { scope } = {}) {
       if (ts.isIdentifier(item) && checker.getSymbolAtLocation(item) === symbol) recursive = true;
     });
     if (recursive) return null;
+    // Everything above fixes when and where the one write happens. When the
+    // written value itself is not proven, a Page/Locator annotation on the
+    // let still documents its type, exactly as on a parameter: type-only
+    // kinds give candidates, never confirmed findings.
+    const declared = annotation(declaration.type);
+    const typed = declared ? result(declared) : null;
+    if (destructured) return typed;
     function originOf(expression) {
       let origin = unwrap(expression);
       while (true) {
@@ -979,15 +1016,15 @@ export function createReceivers(bytes, filename, { scope } = {}) {
     if (!fixture && fresh && ts.isIdentifier(origin)) {
       const local = checker.getSymbolAtLocation(origin), localDeclaration = local?.declarations?.length === 1 && local.declarations[0];
       if (!localDeclaration || !ts.isVariableDeclaration(localDeclaration) || !localDeclaration.initializer ||
-          !(localDeclaration.parent.flags & ts.NodeFlags.Const) || !statements.slice(0, index).includes(localDeclaration.parent.parent)) return null;
+          !(localDeclaration.parent.flags & ts.NodeFlags.Const) || !statements.slice(0, index).includes(localDeclaration.parent.parent)) return typed;
       let reads = 0;
       walk(hook.fn.body, item => {
         if (ts.isIdentifier(item) && item !== localDeclaration.name && checker.getSymbolAtLocation(item) === local) reads++;
       });
-      if (reads !== 1) return null;
+      if (reads !== 1) return typed;
       fixture = fixtureOf(originOf(localDeclaration.initializer));
     }
-    if (!fixture) return null;
+    if (!fixture) return typed;
     if (!fresh) {
       // The source fixture is another alias of the assigned object. Do not
       // prove the suite binding while that fixture can escape or be used to
@@ -1006,10 +1043,10 @@ export function createReceivers(bytes, filename, { scope } = {}) {
           checker.getShorthandAssignmentValueSymbol(item.parent) : checker.getSymbolAtLocation(item);
         if (binding && fixtureSymbols.has(binding)) escaped = true;
       });
-      if (escaped) return null;
+      if (escaped) return typed;
     }
     const value = expression(assignment.right);
-    return value.complete && ['page', 'locator'].includes(value.kind) ? value : null;
+    return value.complete && ['page', 'locator'].includes(value.kind) ? value : typed;
   }
   function provenance(node) {
     if (diagnostics.length || !scope) return result('unknown', ['valid source and pinned scope are required']);

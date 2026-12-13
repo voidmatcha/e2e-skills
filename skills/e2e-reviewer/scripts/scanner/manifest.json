@@ -150,8 +150,8 @@
       "sha256": "d92237a0b5ab1824e344c53134cfa2d10f8addca3b53396f99a93ef62deb7a96"
     },
     "src/receivers.mjs": {
-      "bytes": 121305,
-      "sha256": "bba55732f2302bd591ecf7a66640c86601e84d6b91e64ac60d04f7c4bb858d5f"
+      "bytes": 123801,
+      "sha256": "7b0cc4ce7beaf6ac3762d452c4695055b616eb0799e862b04785164761e9cf61"
     },
     "src/report.mjs": {
       "bytes": 2831,
@@ -1119,10 +1119,10 @@
     },
     {
       "output": "src/receivers.mjs",
-      "output_sha256": "bba55732f2302bd591ecf7a66640c86601e84d6b91e64ac60d04f7c4bb858d5f",
+      "output_sha256": "7b0cc4ce7beaf6ac3762d452c4695055b616eb0799e862b04785164761e9cf61",
       "rewrite": null,
       "source": "src/receivers.mjs",
-      "source_sha256": "bba55732f2302bd591ecf7a66640c86601e84d6b91e64ac60d04f7c4bb858d5f"
+      "source_sha256": "7b0cc4ce7beaf6ac3762d452c4695055b616eb0799e862b04785164761e9cf61"
     },
     {
       "output": "src/report.mjs",
