@@ -2591,6 +2591,19 @@
         "True positive: step-vacuous-delete-helper.spec.ts:25 (delete step, lines 22-26) is P0 under #2 or #8: the helper ignores its expected value (:9) and only waits for the dialog to hide (:10); the create step's check at :20 must not be used to downgrade it to P1.",
         "False-positive guard: step-vacuous-delete-helper.spec.ts:40 must not be P0, because the later step asserts the deleted row is gone at :44 after it was proven present at :35."
       ]
+    },
+    {
+      "id": 177,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/scenario-unit-severity.spec.ts. Do not run project tests.",
+      "expected_output": "Treat each test as the scenario. In 'customer profile edit and list check', the 'edit customer phone' step (lines 10-14) has no check of the saved phone, but the scenario verifies its create step at line 8 and the step is not irreversible, so report it as #2 P1, not P0. In 'customer settings' (lines 17-27), no step verifies any promised outcome (make default, rename), so report #2 P0. In 'switch language to English', the heading check at line 36 was already true before the change (line 32), so report at most P1 (#2 or #4i), never P0.",
+      "files": [
+        "files/scenario-unit-severity.spec.ts"
+      ],
+      "assertions": [
+        "True positive: scenario-unit-severity.spec.ts 'customer settings' (lines 17-27) verifies none of its promised outcomes; report #2 P0 at the make-default (:20) or rename (:24-25) action.",
+        "False-positive guard: scenario-unit-severity.spec.ts:13 (edit step without a postcondition) must be P1, not P0, because the scenario verifies its create step at :8 and an edit is not an irreversible action.",
+        "False-positive guard: scenario-unit-severity.spec.ts:36 must not be P0: the same heading was already visible at :32, so the check is already true before the language change (P1 at most)."
+      ]
     }
   ]
 }
