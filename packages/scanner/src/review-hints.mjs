@@ -3,6 +3,8 @@
 // defect their pattern describes. The finding stays listed with its pattern
 // ID and candidate disposition, at P2 and outside the P0 counts and gates,
 // with the reason. Confirmed findings are never demoted.
+// `unused-expected-parameter` lists a P0 shape the scanner cannot prove at
+// the helper itself (the defect is at each call site) the same way.
 const REASONS = {
   'position-not-invariant': 'a position or a difference can be negative, so `>= 0` can fail; not an always-true #4a assertion. ' +
     'Review only if the subject is really a count or a length.',
@@ -22,6 +24,8 @@ const REASONS = {
     'Review whether that later assertion is the scenario\'s outcome.',
   'outside-e2e-scope': 'the file is outside every Playwright testDir in the project, uses neither Playwright nor Cypress, and no E2E file imports it: a unit test or script, not an E2E spec. ' +
     'Review only if another runner configuration not in the scan runs it as an E2E test.',
+  'unused-expected-parameter': 'a verify/assert helper never reads this parameter (or only voids or logs it), so it checks nothing about the value its callers pass. ' +
+    'Review each call site: it is a #8 missing assertion, P0 when the helper call is the step\'s only check.',
 };
 
 export const REVIEW_HINT_RULES = Object.freeze(Object.keys(REASONS));

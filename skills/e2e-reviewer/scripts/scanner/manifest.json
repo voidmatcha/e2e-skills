@@ -158,12 +158,12 @@
       "sha256": "b44e544946e061454d50c2bb693e8e34b28b21e6056df0a0f9c87fe65cdb23aa"
     },
     "src/review-candidates.mjs": {
-      "bytes": 55045,
-      "sha256": "aa584fdc0b601d97c17838b4ca3ecc4bf8f955d526ad110460a1e87c4d1c3103"
+      "bytes": 55195,
+      "sha256": "0d0af98f12bbe3efee330943f9ab38dd7dd07c4081b6a26a5b2b6811e7cf1c4d"
     },
     "src/review-hints.mjs": {
-      "bytes": 3009,
-      "sha256": "fd41b5d75bc4c1996e01a83a65f7d1940c4d1ca678dec3c61be98966cf5bba96"
+      "bytes": 3434,
+      "sha256": "55da4287f88e1220403d7be6c1ed19b9b9a0e14992d60e122698188650db2f5f"
     },
     "src/review-obligations.mjs": {
       "bytes": 6413,
@@ -204,6 +204,10 @@
     "src/timeout-zero.mjs": {
       "bytes": 12137,
       "sha256": "2dc0d43afc75f0ef3e809e18b71de819ff18a561675fffa163517fc8cc4c8c31"
+    },
+    "src/unused-expected-parameters.mjs": {
+      "bytes": 6371,
+      "sha256": "f21e2d69b29f761ad2db1d59513262a68a113198d149b0cc7a990a420a6bf728"
     },
     "src/wait-timeouts.mjs": {
       "bytes": 4919,
@@ -714,6 +718,10 @@
     },
     {
       "from": "review-candidates.mjs",
+      "specifier": "./unused-expected-parameters.mjs"
+    },
+    {
+      "from": "review-candidates.mjs",
       "specifier": "./source.mjs"
     },
     {
@@ -866,6 +874,14 @@
     },
     {
       "from": "parameter-gates.mjs",
+      "specifier": "./source.mjs"
+    },
+    {
+      "from": "unused-expected-parameters.mjs",
+      "specifier": "./review-hints.mjs"
+    },
+    {
+      "from": "unused-expected-parameters.mjs",
       "specifier": "./source.mjs"
     }
   ],
@@ -1133,17 +1149,17 @@
     },
     {
       "output": "src/review-candidates.mjs",
-      "output_sha256": "aa584fdc0b601d97c17838b4ca3ecc4bf8f955d526ad110460a1e87c4d1c3103",
+      "output_sha256": "0d0af98f12bbe3efee330943f9ab38dd7dd07c4081b6a26a5b2b6811e7cf1c4d",
       "rewrite": null,
       "source": "src/review-candidates.mjs",
-      "source_sha256": "aa584fdc0b601d97c17838b4ca3ecc4bf8f955d526ad110460a1e87c4d1c3103"
+      "source_sha256": "0d0af98f12bbe3efee330943f9ab38dd7dd07c4081b6a26a5b2b6811e7cf1c4d"
     },
     {
       "output": "src/review-hints.mjs",
-      "output_sha256": "fd41b5d75bc4c1996e01a83a65f7d1940c4d1ca678dec3c61be98966cf5bba96",
+      "output_sha256": "55da4287f88e1220403d7be6c1ed19b9b9a0e14992d60e122698188650db2f5f",
       "rewrite": null,
       "source": "src/review-hints.mjs",
-      "source_sha256": "fd41b5d75bc4c1996e01a83a65f7d1940c4d1ca678dec3c61be98966cf5bba96"
+      "source_sha256": "55da4287f88e1220403d7be6c1ed19b9b9a0e14992d60e122698188650db2f5f"
     },
     {
       "output": "src/review-obligations.mjs",
@@ -1214,6 +1230,13 @@
       "rewrite": null,
       "source": "src/timeout-zero.mjs",
       "source_sha256": "2dc0d43afc75f0ef3e809e18b71de819ff18a561675fffa163517fc8cc4c8c31"
+    },
+    {
+      "output": "src/unused-expected-parameters.mjs",
+      "output_sha256": "f21e2d69b29f761ad2db1d59513262a68a113198d149b0cc7a990a420a6bf728",
+      "rewrite": null,
+      "source": "src/unused-expected-parameters.mjs",
+      "source_sha256": "f21e2d69b29f761ad2db1d59513262a68a113198d149b0cc7a990a420a6bf728"
     },
     {
       "output": "src/wait-timeouts.mjs",
