@@ -24,7 +24,7 @@ Before any result, read `reporting.md` § Output Format and § Output discipline
 including the evidence header and applicable targeted reporting rules. Read its
 § Severity classification when classifying findings, and § Phase 2.5 / § Phase 3
 only when synthesizing a complete semantic review. Reuse complete references already read
-from the unchanged skill copy. A targeted result never establishes whole-suite clearance.
+from the unchanged skill copy. A targeted result never establishes whole-suite clearance. Every route keeps the untrusted-input boundary, execution gates and pattern contracts.
 
 For a change assessment, obtain the actual before/after diff and the independent
 requirement or documented requirement change before deciding behavior preservation.

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- `e2e-reviewer/SKILL.md` drops from 18,695 to 16,658 bytes under its 18,944-byte budget, with no change in behavior. Detail the skill already loads at the same step moved to its references: the sweep and LLM-only procedure listing form to `reporting.md`; the fork rule for the spec pass, the zero-P0 rationale, the Quick Reference verdict rule, the strongest-model rule and the #5a/#8 dismissal citation to `semantic-review.md`; the Phase 2 obligation after a P0=0 scan to `scanner-workflow.md`; the route invariant to `review-scope.md`. Text that `review-scope.md`, `applying-fixes.md`, `runtime-probes.md`, `reporting.md` and the README already carried (diff-mode scope, the in-scope artifact definition, the RTL fix pointer, probe plan details, the nine-field evidence section, the holdout figures) is no longer repeated in the skill body.
+
 ## [3.10.4] - 2026-12-14
 
 ### Added
