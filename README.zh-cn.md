@@ -21,11 +21,11 @@
 <p align="center">
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <a href="README.ja.md">日本語</a> | <strong>简体中文</strong>
 </p>
-<!-- README-CANONICAL-REVISION: sha256=8c1c7cf609a14a001b394fb46b9171adb4d83231563426e925673b7e921ac173; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=b759d6dbf260a674526fa8dd73895e4ecc157e568de4cf87a25a2b189a8bbf42; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **false green 测试**指的是，即使它所命名的行为已经损坏，测试仍然通过的端到端测试（也称为 always-passing test 或 vacuous assertion）。`e2e-skills` 提供三个面向 Playwright 和 Cypress 端到端（E2E）测试的开源 skill，可配合 Claude Code、Codex 以及 50 多种其他 AI 编程 agent 使用，另附一个免费的命令行 scanner。它们帮你找出测试集中的 false green 测试，并协助编写和修复不会这样通过的测试。每条发现都写给 agent 直接处理：包含行号、证据和修复方法。
 
-- **它们很常见。** 在主要由人维护的热门项目（1k+ star）中，约每 20 个就有 1 个存在检验登录、支付或数据删除等关键流程的 false green 测试；其中 7 个项目里，我们弄坏了功能，测试依然是绿的（[方法与局限](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)）。
+- **它们很常见。** 在对 998 个公开仓库的调查中，主要由人维护的热门项目（1k+ star）约每 20 个就有 1 个存在检验登录、支付或数据删除等关键流程的 false green 测试；其中 7 个项目里，我们弄坏了功能，测试依然是绿的（[方法与局限](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)）。
 - **大多数都能检出。** 在测试前留出的两组真实缺陷上，整条流水线检出了维护者后来修复的 179 个 false green 中的 145 个（[方法与局限](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)）。
 - **维护者合并了这些修复。** 这些发现促成了 16 个已合并的 pull request，涉及 Storybook、code-server、Strapi、Ghost 和 SvelteKit 等项目（[全部 16 个](#merged-upstream-fixes)）。
 
@@ -51,7 +51,7 @@
 <p align="center"><a href="https://github.com/user-attachments/assets/4457b99a-f6f4-4023-94d3-cbf3a48387d6"><img src="docs/assets/demo-short.gif" alt="一次重构去掉了 POST /api/like 调用。只看界面的测试通过；检查请求的测试因为没有发出 POST 而失败。" width="80%" /></a></p>
 
 <p align="center">
-  <sub>一次重构删掉了 POST /api/like 调用。由于界面显示 Liked，仅检查 UI 的测试仍然通过；检查请求的测试则会失败。观看<a href="https://github.com/user-attachments/assets/4457b99a-f6f4-4023-94d3-cbf3a48387d6">完整视频</a>，或<a href="examples/optimistic-like-demo/README.md">亲自运行</a>。</sub>
+  <sub>一次重构删掉了 POST /api/like 调用。由于界面显示 Liked，仅检查 UI 的测试仍然通过；检查请求的测试则会失败。第二个故障删掉了保存被拒绝时的回滚：成功路径的测试仍然通过，只有拒绝路径的测试失败。观看<a href="https://github.com/user-attachments/assets/4457b99a-f6f4-4023-94d3-cbf3a48387d6">完整视频</a>，或<a href="examples/optimistic-like-demo/README.md">亲自运行</a>。</sub>
 </p>
 
 ## 30 秒扫描 Playwright 和 Cypress 测试

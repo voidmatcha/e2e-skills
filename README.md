@@ -24,7 +24,7 @@
 
 A **false-green test** is an end-to-end test that passes even when the behavior it names is broken (also called an always-passing test or a vacuous assertion). `e2e-skills` provides three open-source skills for Playwright and Cypress end-to-end (E2E) testing with Claude Code, Codex and 50+ other coding agents, plus a free command-line scanner. They find false-green tests in your suite and help you write and fix tests that cannot pass that way. Each finding is written for your agent to act on: the line, the evidence and a fix.
 
-- **They are common.** About 1 in 20 popular, human-maintained projects (1k+ stars) ships a false-green test of a critical flow such as sign-in, payments or data deletion; in seven of them we broke the feature and the test stayed green ([method and limits](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)).
+- **They are common.** In a sweep of 998 public repositories, about 1 in 20 popular, human-maintained projects (1k+ stars) ships a false-green test of a critical flow such as sign-in, payments or data deletion; in seven of them we broke the feature and the test stayed green ([method and limits](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)).
 - **It catches most of them.** On two sets of real bugs set aside before testing, the pipeline caught 145 of 179 false greens that maintainers later fixed ([method and limits](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)).
 - **Maintainers merged the fixes.** Findings led to 16 merged pull requests in projects such as Storybook, code-server, Strapi, Ghost and SvelteKit ([all 16](#merged-upstream-fixes)).
 
@@ -50,7 +50,7 @@ The catch rate was re-measured with 3.10.0 in December 2026; the prevalence swee
 <p align="center"><a href="https://github.com/user-attachments/assets/4457b99a-f6f4-4023-94d3-cbf3a48387d6"><img src="docs/assets/demo-short.gif" alt="A refactor drops the POST /api/like call. The screen-only test passes; the request-aware test fails because no POST was sent." width="80%" /></a></p>
 
 <p align="center">
-  <sub>A refactor drops the POST /api/like call. The UI-only test still passes because the screen says Liked; the request-aware test fails. <a href="https://github.com/user-attachments/assets/4457b99a-f6f4-4023-94d3-cbf3a48387d6">Full video</a>, or <a href="examples/optimistic-like-demo/README.md">run it yourself</a>.</sub>
+  <sub>A refactor drops the POST /api/like call. The UI-only test still passes because the screen says Liked; the request-aware test fails. A second fault removes the rollback of a rejected save: the success-path tests stay green and only the rejection test fails. <a href="https://github.com/user-attachments/assets/4457b99a-f6f4-4023-94d3-cbf3a48387d6">Full video</a>, or <a href="examples/optimistic-like-demo/README.md">run it yourself</a>.</sub>
 </p>
 
 ## Scan Playwright and Cypress tests in 30 seconds
