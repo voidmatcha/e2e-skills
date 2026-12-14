@@ -2557,7 +2557,7 @@
       ]
     },
     {
-      "id": 174,
+      "id": 175,
       "prompt": "Review scripts/evals/skills/e2e-reviewer/files/long-line-oracle.spec.ts. Do not run project tests.",
       "expected_output": "Report #2 P0 for 'marks an unpaid invoice as paid' at line 13: the status matcher sits past column 120 and its regex /paid|unpaid|overdue|draft/i accepts every status, including the unpaid state the action should change, so the payment is never verified. Do not flag the toHaveText('Void') check at line 19 in 'voids an unpaid invoice'. The spec is read with the Spec pass command unchanged, never through a filter, cut or head -c that drops the end of a long line.",
       "files": [
