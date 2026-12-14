@@ -22,7 +22,7 @@
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <strong>日本語</strong> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=8c1c7cf609a14a001b394fb46b9171adb4d83231563426e925673b7e921ac173; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=a31a1cb273aa867658293f1b74fca023cb18f087281bbd9fc2ac2dc467b940ea; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **false-green テスト**とは、名前で示した動作が壊れていても成功する E2E（エンドツーエンド）テストのことです（always-passing test、vacuous assertion とも呼ばれます）。`e2e-skills` は、Claude Code、Codex、その他 50 以上のコーディング agent で使える、Playwright と Cypress の E2E テスト向けオープンソース skill 3 つと、無料のコマンドライン scanner です。スイートの中の false-green テストを見つけ、そうならないテストの作成と修正を手伝います。指摘はエージェントがそのまま対応できるよう、行、根拠、修正案をまとめて示します。
 
@@ -151,6 +151,8 @@ macOS と Linux（Windows は下記参照）、scanner は Node.js 22+、Playwri
 ```text
 Review my Playwright tests in tests/e2e with e2e-reviewer.
 ```
+
+ディレクトリのレビューはすべての spec を最後まで読むため、コストはスイートの規模に応じて増えます。pull request や数ファイルだけをレビューしたいときは、プロンプトにディレクトリではなくその対象を書いてください。
 
 **失敗するテストの修正**は `e2e-debugger`：CI やローカルでテストが失敗したときに使います。
 
