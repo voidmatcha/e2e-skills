@@ -25,7 +25,7 @@
 A **false-green test** is an end-to-end test that passes even when the behavior it names is broken (also called an always-passing test or a vacuous assertion). `e2e-skills` provides three open-source skills for Playwright and Cypress end-to-end (E2E) testing with Claude Code, Codex and 50+ other coding agents, plus a free command-line scanner. They find false-green tests in your suite and help you write and fix tests that cannot pass that way. Each finding is written for your agent to act on: the line, the evidence and a fix.
 
 - **They are common.** About 1 in 20 popular, human-maintained projects (1k+ stars) ships a false-green test of a critical flow such as sign-in, payments or data deletion; in seven of them we broke the feature and the test stayed green ([method and limits](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)).
-- **It catches most of them.** On two sets of real bugs set aside before testing, the pipeline caught 145 of 179 false greens that maintainers later fixed ([method and limits](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)).
+- **It catches most of them.** On two sets of real bugs set aside before testing, the scanner with the front-door ESLint setup and Claude Opus verifying each candidate caught 145 of 179 false greens that maintainers later fixed, and also flagged 57 of 314 correct lines ([method and limits](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)).
 - **Maintainers merged the fixes.** Findings led to 16 merged pull requests in projects such as Storybook, code-server, Strapi, Ghost and SvelteKit ([all 16](#merged-upstream-fixes)).
 
 The catch rate was re-measured with 3.10.0 in December 2026; the prevalence sweep ran in November 2026.
@@ -186,7 +186,7 @@ Each confirmed problem comes with its severity, `file:line`, evidence and a fix;
 | You want to | Skill | You get | It may |
 | --- | --- | --- | --- |
 | Review Playwright or Cypress tests, or a PR | [`e2e-reviewer`](skills/e2e-reviewer/SKILL.md) | Problems ranked P0/P1/P2, each with evidence and a fix; for a PR, whether each is new, worsened or pre-existing | Read only by default; applies fixes only when asked |
-| Fix a failing or flaky test | [`e2e-debugger`](skills/e2e-debugger/SKILL.md) | The cause (FLAKY, APP-REGRESSION, TEST-DEFECT-FIXED, ENV or UNCLEAR) and a safe test-only fix | Ask once, then rerun the test 3 times; never edits product code or weakens assertions |
+| Fix a failing or flaky test | [`e2e-debugger`](skills/e2e-debugger/SKILL.md) | The cause (FLAKY, APP-REGRESSION, TEST-DEFECT-FIXED, ENV or UNCLEAR); a safe test-only fix for a proven test defect, or a proposed fix it does not apply for FLAKY | Ask once, then rerun the test 3 times; never edits product code or weakens assertions |
 | Generate Playwright tests | [`playwright-test-generator`](skills/playwright-test-generator/SKILL.md) | New specs based on the observed page, scanned and run | Open a browser on approved local origins; write test files |
 | Scan without an agent | `e2e-skills scan` | Possible code problems, without installing the target project's packages | Read only |
 
@@ -436,6 +436,7 @@ On 73 public projects, the scanner's confirmed P0 findings were all real always-
 - [Scanner and GitHub Action](docs/scanner-cli.md): flags, exit codes, INCOMPLETE, CI
 - [False-green casebook](docs/false-green-casebook.md): ten shapes from merged upstream fixes, each with the published diff and why it always passed
 - [24 E2E test smells](docs/e2e-test-smells.md): the catalog, with a guide to [reviewing AI-generated tests](docs/review-ai-generated-e2e-tests.md)
+- How-to guides: [check whether your tests catch bugs](docs/do-my-e2e-tests-catch-bugs.md), [mutation testing for Playwright E2E tests](docs/mutation-testing-playwright-e2e.md), [debug a flaky test with an AI agent](docs/debug-flaky-e2e-tests-with-ai-agent.md), [a linter for tests that always pass](docs/eslint-front-door.md#is-there-a-linter-for-playwright-or-cypress-tests-that-always-pass)
 - [Evidence and limits](docs/benchmarks/false-green-evidence-20261127.md): prevalence, holdouts, detection, false alarms, cost; [benchmark status and negative results](benchmarks/STATUS.md)
 - Talks: [Can You Trust E2E Tests That Pass?](https://voidmatcha.art/talks/awskrug-e2e-2026-en) (AWSKRUG Frontend Meetup) and [Green Isn’t Proof](https://voidmatcha.art/talks/react-day-berlin-2026-en) (React Day Berlin 2026)
 

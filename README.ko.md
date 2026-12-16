@@ -22,12 +22,12 @@
 <a href="README.md">English</a> | <strong>한국어</strong> | <a href="README.ja.md">日本語</a> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=a31a1cb273aa867658293f1b74fca023cb18f087281bbd9fc2ac2dc467b940ea; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=1b3efdf46a69a07632bb8903ad1fa9f465aff843e09ce04e52529714c183e3c2; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **false-green 테스트**는 이름에 적힌 동작이 제대로 동작하지 않는데도 통과하는 E2E 테스트입니다(always-passing test, vacuous assertion이라고도 합니다). `e2e-skills`는 Claude Code, Codex를 비롯한 50개 이상의 coding agent에서 쓰는 Playwright와 Cypress E2E 테스트용 오픈소스 skill 3개와 무료 command line scanner로 구성됩니다. 테스트에서 false-green 테스트를 찾고, 그렇게 통과할 수 없는 테스트를 작성하고 고치도록 돕습니다. 결과는 agent가 바로 처리할 수 있도록 문제마다 줄, 근거, 수정안을 담습니다.
 
 - **흔합니다.** star 1k 이상이고 사람이 관리하는 인기 프로젝트 약 20곳 중 1곳에, 로그인, 결제, 데이터 삭제 같은 핵심 흐름을 검사하는 false-green 테스트가 있습니다. 그중 7곳에서는 일부러 기능이 동작하지 않게 바꿔 봤는데도 테스트가 계속 통과했습니다([방법과 한계](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)).
-- **대부분 잡아냅니다.** 테스트 전에 따로 떼어 둔 실제 버그 두 묶음에서, 나중에 maintainer가 고친 false green 179개 중 145개를 잡았습니다([방법과 한계](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)).
+- **대부분 잡아냅니다.** 테스트 전에 따로 떼어 둔 실제 버그 두 묶음에서, scanner와 front-door ESLint 설정으로 찾은 후보를 Claude Opus가 하나씩 검증해 나중에 maintainer가 고친 false green 179개 중 145개를 잡았고, 정상 줄 314개 중 57개도 문제로 표시했습니다([방법과 한계](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)).
 - **maintainer가 수정을 받아들였습니다.** 리뷰 결과로 Storybook, code-server, Strapi, Ghost, SvelteKit 등에서 PR 16개가 merge됐습니다 ([16개 전체](#merged-upstream-fixes)).
 
 검출률은 2026년 12월에 3.10.0으로 다시 측정했고, 실태 조사는 2026년 11월에 했습니다.
@@ -188,7 +188,7 @@ Generate Playwright E2E coverage for apps/web/e2e.
 | 하고 싶은 일 | skill | 결과 | 하는 일 |
 | --- | --- | --- | --- |
 | Playwright, Cypress 테스트나 PR 리뷰 | [`e2e-reviewer`](skills/e2e-reviewer/SKILL.md) | 문제 등급(P0/P1/P2)별 문제와 근거, 수정안. PR이면 각 문제가 새로 생겼는지, 나빠졌는지, 원래 있었는지도 구분 | 기본은 읽기만 합니다. 요청할 때만 수정을 적용합니다 |
-| 실패하거나 flaky한 테스트 수정 | [`e2e-debugger`](skills/e2e-debugger/SKILL.md) | 원인(FLAKY, APP-REGRESSION, TEST-DEFECT-FIXED, ENV, UNCLEAR)과 테스트만 고치는 안전한 수정 | 한 번 물어본 뒤 테스트를 3번 다시 실행합니다. 제품 코드는 고치지 않고 assertion도 약하게 만들지 않습니다 |
+| 실패하거나 flaky한 테스트 수정 | [`e2e-debugger`](skills/e2e-debugger/SKILL.md) | 원인(FLAKY, APP-REGRESSION, TEST-DEFECT-FIXED, ENV, UNCLEAR). 테스트 결함이 확인되면 테스트만 고치는 안전한 수정, FLAKY면 적용하지 않은 수정 제안 | 한 번 물어본 뒤 테스트를 3번 다시 실행합니다. 제품 코드는 고치지 않고 assertion도 약하게 만들지 않습니다 |
 | Playwright 테스트 생성 | [`playwright-test-generator`](skills/playwright-test-generator/SKILL.md) | 실제 화면을 보고 만든 spec, scanner 검사와 실행 결과 포함 | 승인된 로컬 주소에서 브라우저를 열고 테스트 파일을 씁니다 |
 | agent 없이 검사 | `e2e-skills scan` | 대상 프로젝트의 패키지를 설치하지 않고 찾은 문제 후보 | 읽기만 합니다 |
 
@@ -438,6 +438,7 @@ jobs:
 - [scanner와 GitHub Action](docs/scanner-cli.md): 옵션, 종료 코드, INCOMPLETE, CI
 - [False-green 사례집](docs/false-green-casebook.md): merge된 upstream 수정에서 뽑은 10가지 모양과 공개된 diff, 항상 통과했던 이유
 - [E2E test smell 24개](docs/e2e-test-smells.md): 패턴 목록, 그리고 [AI가 쓴 테스트 리뷰 가이드](docs/review-ai-generated-e2e-tests.md)
+- 방법 안내(영어): [테스트가 실제로 버그를 잡는지 확인하기](docs/do-my-e2e-tests-catch-bugs.md), [Playwright E2E 테스트의 mutation testing](docs/mutation-testing-playwright-e2e.md), [AI agent로 flaky 테스트 디버깅하기](docs/debug-flaky-e2e-tests-with-ai-agent.md), [항상 통과하는 테스트를 잡는 linter](docs/eslint-front-door.md#is-there-a-linter-for-playwright-or-cypress-tests-that-always-pass)
 - [근거와 한계](docs/benchmarks/false-green-evidence-20261127.md): 빈도, holdout, 검출, 오탐, 비용. [벤치마크 현황과 실패 결과](benchmarks/STATUS.md)
 - 발표: [Can You Trust E2E Tests That Pass?](https://voidmatcha.art/talks/awskrug-e2e-2026-en)(AWSKRUG 프론트엔드 밋업), [Green Isn’t Proof](https://voidmatcha.art/talks/react-day-berlin-2026-en)(React Day Berlin 2026)
 
