@@ -48,11 +48,11 @@ The [optimistic Like demo](../examples/optimistic-like-demo/README.md) in this r
 | State | UI-only test | `like-sends-post` | Success-path response test | Rollback test |
 | --- | --- | --- | --- | --- |
 | Normal | Passes | Passes | Passes | Passes |
-| Fault 1: `./break-post.sh` removes the POST | **Survives** (passes) | Killed (`waitForRequest` timeout) | Killed (timeout) | Killed (timeout) |
+| Fault 1: `./break-post.sh` removes the POST | **Survives** (passes) | Killed: its bounded `waitForRequest` fails after 3 seconds | Test timeout: not a catch | Test timeout: not a catch |
 | Fault 2: `./break.sh` removes the rollback | Survives | Survives | Survives | Killed at `aria-pressed` |
 | Restored: `./restore.sh` | Source is back to normal; rerun to confirm | | | |
 
-Fault 2 surviving three tests is expected: they check the success path, and only the rollback test promises a rollback.
+A test timeout is not counted as a kill: the test failed because a wait without its own limit ran out the clock, not on an assertion tied to the promise. The two response tests wait for the response without a timeout; giving the wait one shorter than the test timeout, as `like-sends-post` does, turns that into a failure at the wait. Fault 2 surviving three tests is expected: they check the success path, and only the rollback test promises a rollback.
 
 ## What e2e-skills does for it
 
@@ -60,7 +60,7 @@ Fault 2 surviving three tests is expected: they check the success path, and only
 - On explicit request, its experimental runtime proof runs one targeted probe in a disposable copy ([runtime procedure](../skills/e2e-reviewer/references/runtime-probes.md)). It runs project code only after you trust the checkout and approve the exact commands.
   - **V2, assertion mutation:** inverts one load-bearing assertion. `ASSERTION_SENSITIVE` means the inverted assertion failed where expected; it says nothing about catching a product bug.
   - **V3, behavior fault:** changes one sourced app behavior and checks it with a separate observer in normal, fault and restored phases. `DETECTED` means the unchanged test failed on the assertion tied to the promise; `SURVIVED` means it passed while the observer saw the behavior broken.
-  - Missing setup, missing approval or unclear evidence ends in `CANNOT_VERIFY` (or `ERROR`) with the reason, never a guessed result.
+  - Without your approval of the exact commands, nothing runs and the probe stays recommended, not executed. Missing setup or evidence that does not decide the question, including a test timeout instead of a failed assertion, ends in `CANNOT_VERIFY` (or `ERROR`) with the reason, never a guessed result.
 - [Replay one real past bug](replay-past-bug.md) is the same idea with a bug your project already had.
 
 ```text

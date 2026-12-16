@@ -21,12 +21,12 @@
 <p align="center">
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <a href="README.ja.md">日本語</a> | <strong>简体中文</strong>
 </p>
-<!-- README-CANONICAL-REVISION: sha256=b6437409c00fce9b8453cfa43263db7441aa7b447f44f8bd61759fe28d4077d5; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=1821cb9158e75db5c1cdca76da4d58be1d9ff51abeb601d59e1d01ec41941bf9; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **false green 测试**指的是，即使它所命名的行为已经损坏，测试仍然通过的端到端测试（也称为 always-passing test 或 vacuous assertion）。`e2e-skills` 提供三个面向 Playwright 和 Cypress 端到端（E2E）测试的开源 skill，可配合 Claude Code、Codex 以及 50 多种其他 AI 编程 agent 使用，另附一个免费的命令行 scanner。它们帮你找出测试集中的 false green 测试，并协助编写和修复不会这样通过的测试。每条发现都写给 agent 直接处理：包含行号、证据和修复方法。
 
 - **它们很常见。** 在主要由人维护的热门项目（1k+ star）中，约每 20 个就有 1 个存在检验登录、支付或数据删除等关键流程的 false green 测试；其中 7 个项目里，我们弄坏了功能，测试依然是绿的（[方法与局限](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)）。
-- **大多数都能检出。** 在测试前留出的两组真实缺陷上，整条流水线检出了维护者后来修复的 179 个 false green 中的 145 个（[方法与局限](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)）。
+- **大多数都能检出。** 在测试前留出的两组真实缺陷上，scanner 加 front-door ESLint 配置找出候选，再由 Claude Opus 逐个验证，检出了维护者后来修复的 179 个 false green 中的 145 个，同时也标记了 314 行正确代码中的 57 行（[方法与局限](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)）。
 - **维护者合并了这些修复。** 这些发现促成了 16 个已合并的 pull request，涉及 Storybook、code-server、Strapi、Ghost 和 SvelteKit 等项目（[全部 16 个](#merged-upstream-fixes)）。
 
 检出率于 2026 年 12 月用 3.10.0 重新测量；普遍性调查于 2026 年 11 月进行。

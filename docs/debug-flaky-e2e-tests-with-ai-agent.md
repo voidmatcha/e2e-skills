@@ -12,10 +12,10 @@ Rerunning a whole file or every browser project mixes in other tests' failures a
 
 ```bash
 npx playwright test tests/e2e/cart.spec.ts:27 --project=chromium --list
-npx playwright test tests/e2e/cart.spec.ts:27 --project=chromium --repeat-each=10 --retries=0
+npx playwright test tests/e2e/cart.spec.ts:27 --project=chromium --repeat-each=10 --retries=0 --workers=1
 ```
 
-`--list` must show exactly one test. A line inside a `describe` or a parameterized test can select several.
+`--list` must show exactly one test. A line number that points at a `describe` selects every test in it, and a loop or parameterized test declared on that line selects each test it generates. `--workers=1` runs the repeats one after another: by default they can run in parallel workers and collide on shared data such as the same user or database row, which looks like flakiness but is a different problem. `--retries=0` overrides the config, but not `test.describe.configure({ retries: N })` inside the spec, which takes precedence in Playwright 1.62; check the spec for it, and read each attempt's result rather than the final status.
 
 **Cypress.** `--spec` selects a whole file, not a test. If the spec has only one test, or the project already has a title filter (such as `@cypress/grep`) that you have checked selects exactly the full test title, use that. Otherwise run the file and judge only the named test's result in each run, not the spec's exit code. Do not add `.only` to the spec to get isolation. Cypress has no repeat flag, so loop it:
 
@@ -43,7 +43,7 @@ Typical causes: an assertion on a one-shot value instead of a web-first assertio
 - await page.waitForTimeout(1000);
 - expect(await page.locator('.cart-count').textContent()).toBe('1');
 + await page.getByRole('button', { name: 'Add to cart' }).click();
-+ await expect(page.getByTestId('cart-count')).toHaveText('1');
++ await expect(page.locator('.cart-count')).toHaveText('1');
 ```
 
 The original read the count once after a fixed delay, so it failed whenever the update took longer than a second. The web-first assertion retries until the text matches or the timeout ends.

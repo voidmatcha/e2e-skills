@@ -27,7 +27,10 @@ await expect(page.getByText('Welcome back')).toBeVisible();
 
 await expect(banner).toHaveText('Saved');
 
-const likeResponse = page.waitForResponse(r => r.url().endsWith('/api/like') && r.request().method() === 'POST');
+const likeResponse = page.waitForResponse(
+  r => r.url().endsWith('/api/like') && r.request().method() === 'POST',
+  { timeout: 3000 }, // shorter than the test timeout, so a missing request fails here
+);
 await page.getByRole('button', { name: 'Like' }).click();
 expect((await likeResponse).ok()).toBe(true);
 await expect(page.getByRole('button', { name: 'Liked' })).toBeVisible();
@@ -92,7 +95,7 @@ This is a manual, targeted form of mutation testing. For how it relates to tools
   | State | UI-only test | `like-sends-post` (waits for the POST) | Rollback test |
   | --- | --- | --- | --- |
   | Normal | Passes | Passes | Passes |
-  | Fault 1: `./break-post.sh` removes the POST | **Passes** (false green) | Fails: `waitForRequest` timeout | Times out |
+  | Fault 1: `./break-post.sh` removes the POST | **Passes** (false green) | Fails: its `waitForRequest` gives up after 3 seconds | Fails by test timeout, which is not a catch |
   | Fault 2: `./break.sh` removes the rollback | Passes | Passes | Fails at `aria-pressed` |
   | Restored: `./restore.sh` | Source is back to normal; rerun to confirm | | |
 
