@@ -48,7 +48,7 @@ The [false-green casebook](false-green-casebook.md) has ten more shapes taken fr
 A read-only scan takes seconds and needs no install (Node.js 22+):
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.4 e2e-skills scan tests/e2e --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.5 e2e-skills scan tests/e2e --format text
 ```
 
 It reports confirmed always-pass shapes (P0) first, then candidates that need a human or agent to judge. Point it at your E2E folder, not the repository root ([scanner guide](scanner-cli.md)).
@@ -104,8 +104,8 @@ For measured prevalence and catch rates, with their samples and limits, see [Evi
 ## Install the skills
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.4 --skill '*' -g -a claude-code   # Claude Code
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.4 --skill '*' -g -a codex         # Codex
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.5 --skill '*' -g -a claude-code   # Claude Code
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.5 --skill '*' -g -a codex         # Codex
 ```
 
 Other agents, the plugin route and troubleshooting are in the [installation guide](installation.md).

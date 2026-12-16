@@ -77,8 +77,8 @@ To find flaky patterns across a suite before they fail in CI, ask [`e2e-reviewer
 ## Install
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.4 --skill '*' -g -a claude-code   # Claude Code
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.4 --skill '*' -g -a codex         # Codex
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.5 --skill '*' -g -a claude-code   # Claude Code
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.5 --skill '*' -g -a codex         # Codex
 ```
 
 Start a new session after installing. Other agents and the plugin route are in the [installation guide](installation.md). The optional [test-authoring memo](test-authoring-memo.md#failure-handling) puts the same failure-handling rules in your project's `AGENTS.md` or `CLAUDE.md` for every agent session.

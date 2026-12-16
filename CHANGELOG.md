@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [3.10.5] - 2026-12-16
+
 ### Changed
 
 - Reviewer severity in multi-step scenarios (BDD steps, `test.step`): the scenario is the test. A non-irreversible step (add, edit, make default, invite) whose outcome nothing in the scenario verifies is P1, unless the scenario verifies none of its promised outcomes or the source shows the effect cannot occur. A later step that repeats an action and asserts its result proves it. A precision audit of a real 80-file directory review found deletes and edits with the same missing check ranked differently.
