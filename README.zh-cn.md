@@ -21,7 +21,7 @@
 <p align="center">
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <a href="README.ja.md">日本語</a> | <strong>简体中文</strong>
 </p>
-<!-- README-CANONICAL-REVISION: sha256=12da00ef1d6f584c44a1bf90099c593482fa763b006188053de2ca91964be086; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=b6437409c00fce9b8453cfa43263db7441aa7b447f44f8bd61759fe28d4077d5; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **false green 测试**指的是，即使它所命名的行为已经损坏，测试仍然通过的端到端测试（也称为 always-passing test 或 vacuous assertion）。`e2e-skills` 提供三个面向 Playwright 和 Cypress 端到端（E2E）测试的开源 skill，可配合 Claude Code、Codex 以及 50 多种其他 AI 编程 agent 使用，另附一个免费的命令行 scanner。它们帮你找出测试集中的 false green 测试，并协助编写和修复不会这样通过的测试。每条发现都写给 agent 直接处理：包含行号、证据和修复方法。
 
@@ -190,7 +190,7 @@ Generate Playwright E2E coverage for apps/web/e2e.
 | 你想要 | Skill | 你得到 | 可执行的操作 |
 | --- | --- | --- | --- |
 | 审查 Playwright 或 Cypress 测试，或一个 PR | [`e2e-reviewer`](skills/e2e-reviewer/SKILL.md) | 按 P0/P1/P2 排列的问题，每条附证据和修复建议；对 PR 区分新增、恶化和已有问题 | 默认只读，仅在被要求时应用修复 |
-| 修复失败或不稳定的测试 | [`e2e-debugger`](skills/e2e-debugger/SKILL.md) | 原因（FLAKY、APP-REGRESSION、TEST-DEFECT-FIXED、ENV 或 UNCLEAR）以及只改测试的安全修复 | 经一次确认后将测试重跑 3 次；从不修改产品代码，也不削弱断言 |
+| 修复失败或不稳定的测试 | [`e2e-debugger`](skills/e2e-debugger/SKILL.md) | 原因（FLAKY、APP-REGRESSION、TEST-DEFECT-FIXED、ENV 或 UNCLEAR）；确认是测试缺陷时给出只改测试的安全修复，FLAKY 时给出不会自动应用的修复建议 | 经一次确认后将测试重跑 3 次；从不修改产品代码，也不削弱断言 |
 | 生成 Playwright 测试 | [`playwright-test-generator`](skills/playwright-test-generator/SKILL.md) | 根据实际页面编写的新 spec，并经过扫描和运行 | 在获批的本地 origin 上打开浏览器；写入测试文件 |
 | 不通过 agent 直接扫描 | `e2e-skills scan` | 无需安装目标项目 package 即可发现的可能问题 | 只读 |
 

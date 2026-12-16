@@ -27,11 +27,16 @@ await expect(page.getByText('Welcome back')).toBeVisible();
 
 await expect(banner).toHaveText('Saved');
 
-const likeRequest = page.waitForRequest(r => r.url().endsWith('/api/like') && r.method() === 'POST');
+const likeResponse = page.waitForResponse(r => r.url().endsWith('/api/like') && r.request().method() === 'POST');
 await page.getByRole('button', { name: 'Like' }).click();
-await likeRequest;
+expect((await likeResponse).ok()).toBe(true);
+await expect(page.getByRole('button', { name: 'Liked' })).toBeVisible();
+// The server accepted the write; a reload shows whether it was kept.
+await page.reload();
 await expect(page.getByRole('button', { name: 'Liked' })).toBeVisible();
 ```
+
+Waiting only for the request proves the app sent it, not that the server saved it; the response status and the state after a reload do.
 
 The [false-green casebook](false-green-casebook.md) has ten more shapes taken from merged upstream fixes, and the [24-pattern catalog](e2e-test-smells.md) lists them all.
 
@@ -61,13 +66,14 @@ Static review says a test *can* pass while the feature is broken. Breaking the f
 4. **Run only that test**, with retries off:
 
    ```bash
-   npx playwright test tests/e2e/profile.spec.ts:12 --retries=0
+   npx playwright test tests/e2e/profile.spec.ts:12 --project=chromium --retries=0
    ```
 
+   Add `--list` first to check that exactly one test is selected. For Cypress, see [rerun exactly one test](debug-flaky-e2e-tests-with-ai-agent.md#step-1-rerun-exactly-one-test).
 5. **Read the result.** Red on the assertion tied to the behavior: the test catches this bug. Green: it is a false green for this bug; strengthen the assertion, not the product code. Red for an unrelated reason (build error, missing data) is not a catch.
 6. **Restore the product code.** Never commit the break.
 
-Two variants need no invented bug:
+Two other ways to run the same check:
 
 - **Replay a real past bug.** Restore the production code from before a merged fix and keep the current test ([how to replay one past bug](replay-past-bug.md)).
 - **Ask the reviewer to do it.** `e2e-reviewer` has an experimental, opt-in runtime proof that breaks one sourced behavior in a disposable copy and checks whether the unchanged test fails. It runs only when you ask, after you approve the exact commands ([runtime procedure](../skills/e2e-reviewer/references/runtime-probes.md)):
@@ -78,11 +84,19 @@ Two variants need no invented bug:
 
 This is a manual, targeted form of mutation testing. For how it relates to tools such as StrykerJS, see [mutation testing for Playwright E2E tests](mutation-testing-playwright-e2e.md).
 
-## How often does this happen?
+## Examples from public projects
 
-In a December 2026 check of public projects, we broke one guarded behavior in each and confirmed with server or database evidence that the existing E2E test stayed green in 45 cases across 40 open-source projects; 25 of them involved sign-in, permissions, money or security. Two independent reviews accepted the evidence for each case. The projects were found by searching for likely candidates, so this is not a prevalence rate.
+- **Merged fixes.** The [false-green casebook](false-green-casebook.md) quotes ten always-pass shapes from merged upstream pull requests in projects such as Storybook, Strapi, Ghost and Carbon, each with the published diff.
+- **A runnable demo.** The [optimistic Like demo](../examples/optimistic-like-demo/README.md) ships a UI-only test, request- and response-aware tests, and scripts that break and restore the app. Its README states these results:
 
-For the sampled prevalence figure and the catch rates on held-out cases, see [Evidence and limits](benchmarks/false-green-evidence-20261127.md).
+  | State | UI-only test | `like-sends-post` (waits for the POST) | Rollback test |
+  | --- | --- | --- | --- |
+  | Normal | Passes | Passes | Passes |
+  | Fault 1: `./break-post.sh` removes the POST | **Passes** (false green) | Fails: `waitForRequest` timeout | Times out |
+  | Fault 2: `./break.sh` removes the rollback | Passes | Passes | Fails at `aria-pressed` |
+  | Restored: `./restore.sh` | Source is back to normal; rerun to confirm | | |
+
+For measured prevalence and catch rates, with their samples and limits, see [Evidence and limits](benchmarks/false-green-evidence-20261127.md).
 
 ## Install the skills
 

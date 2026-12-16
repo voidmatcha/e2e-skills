@@ -15,7 +15,7 @@ Detection is the cheap part. A hand-written ESLint config that copies the scanne
 
 ## Is there a linter for Playwright or Cypress tests that always pass?
 
-Yes: start with `eslint-plugin-playwright` or `eslint-plugin-cypress`, then add the `e2e-skills` scanner for the always-pass shapes no published rule covers. For Playwright, the recommended preset already reports a missing `await` on web-first assertions (`missing-playwright-await`), assertions on a Locator that can never fail (`no-unnecessary-assertions`), `expect` behind an `if` (`no-conditional-expect`), tests with no assertion (`expect-expect`) and `test.only` (`no-focused-test`). An unawaited action such as `page.click()` needs the type-aware `@typescript-eslint/no-floating-promises`. `eslint-plugin-cypress` has far fewer of these rules, so on Cypress the scanner does more of the work.
+Yes: start with `eslint-plugin-playwright` or `eslint-plugin-cypress`, then add the `e2e-skills` scanner for always-pass shapes that none of the plugin rules we tested reported (`eslint-plugin-playwright` 2.12.2, `eslint-plugin-cypress` 7.2.0, `eslint-plugin-jest` 29.17.1; see [Measured numbers](#measured-numbers)). For Playwright, the recommended preset already reports a missing `await` on web-first assertions (`missing-playwright-await`), assertions on a Locator that can never fail (`no-unnecessary-assertions`), `expect` behind an `if` (`no-conditional-expect`), tests with no assertion (`expect-expect`) and `test.only` (`no-focused-test`). An unawaited action such as `page.click()` or `locator.click()` is reported when you turn on the rule's `includePageLocatorMethods: true` option ([rule docs for 2.12.2](https://github.com/mskelton/eslint-plugin-playwright/blob/v2.12.2/docs/rules/missing-playwright-await.md)); the type-aware `@typescript-eslint/no-floating-promises` also catches it and any other unawaited promise. `eslint-plugin-cypress` has far fewer of these rules, so on Cypress the scanner does more of the work.
 
 ```diff
 - expect(page.getByText('Saved')).toBeVisible();      // missing-playwright-await
@@ -29,7 +29,7 @@ The scanner adds swallowed Cypress `fail` and `uncaught:exception` handlers, val
 npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.4 e2e-skills scan tests/e2e --format text
 ```
 
-Neither tool can tell whether a test checks the outcome its title promises; that takes [`e2e-reviewer`](../skills/e2e-reviewer/SKILL.md) or a [deliberate break](do-my-e2e-tests-catch-bugs.md).
+Neither tool can tell whether a test checks the outcome its title promises; that takes a code review, by a person or with [`e2e-reviewer`](../skills/e2e-reviewer/SKILL.md), or a [deliberate break](do-my-e2e-tests-catch-bugs.md).
 
 ## Recommended Playwright config
 

@@ -1,34 +1,56 @@
 # How do I debug a flaky Playwright or Cypress test with an AI coding agent?
 
-First make the agent prove the test is flaky: rerun only that test several times with retries off, and treat mixed results as a flake, not as a bug to patch. Then have it name the cause (the app, the test, the environment or a race) before it changes anything, and forbid the usual shortcuts: longer timeouts, added retries, `force: true`, skipped tests and loosened assertions. Those make the test green without fixing it, and some make it a test that can never fail. The [`e2e-debugger`](../skills/e2e-debugger/SKILL.md) skill packages these rules for Claude Code, Codex and other agents.
+First make the agent observe the flake: rerun exactly one test several times with retries off, and treat mixed results as a flake, not as a bug to patch. Then have it name the cause (the app, the test, the environment or a race) before it changes anything, and forbid the usual shortcuts: longer timeouts, added retries, `force: true`, skipped tests and loosened assertions. Those make the test green without fixing it, and some make it a test that can never fail. The [`e2e-debugger`](../skills/e2e-debugger/SKILL.md) skill packages these rules for Claude Code, Codex and other agents.
 
 ## The method
 
-1. **Reproduce in isolation, with retries off.**
+### Step 1: rerun exactly one test
 
-   ```bash
-   # Playwright: one test, several attempts, no retries
-   npx playwright test tests/e2e/cart.spec.ts:27 --repeat-each=10 --retries=0
+Rerunning a whole file or every browser project mixes in other tests' failures and browser differences, which look like flakiness but are not.
 
-   # Cypress: no repeat flag; run the spec in a loop with retries off
-   for i in 1 2 3 4 5; do npx cypress run --spec cypress/e2e/cart.cy.ts --config retries=0; done
-   ```
+**Playwright.** Select the test by `file:line` (or `-g` with its full title) and one project, check the selection with `--list`, then repeat it:
 
-   All failures: it is not flaky, it is broken; find out whether the app or the test is wrong. All passes: the flake did not reproduce; do not "fix" it blind. Mixed: it is flaky.
-2. **Collect evidence from a failing attempt.** Playwright: run with `--trace on` and open the trace with `npx playwright show-trace`. Cypress: screenshots and video from `cypress run`. Note the failing assertion, what the page showed, and which network requests were still in flight.
-3. **Name the race.** Typical causes: an assertion on a one-shot value instead of a web-first assertion, a missing `await`, a click before the element is ready, test data shared between parallel workers, an unscoped locator that matches a second element, or a fixed sleep that is sometimes too short.
-4. **Fix the cause, not the symptom.**
+```bash
+npx playwright test tests/e2e/cart.spec.ts:27 --project=chromium --list
+npx playwright test tests/e2e/cart.spec.ts:27 --project=chromium --repeat-each=10 --retries=0
+```
 
-   ```diff
-   - await page.getByRole('button', { name: 'Add to cart' }).click();
-   - await page.waitForTimeout(1000);
-   - expect(await page.locator('.cart-count').textContent()).toBe('1');
-   + await page.getByRole('button', { name: 'Add to cart' }).click();
-   + await expect(page.getByTestId('cart-count')).toHaveText('1');
-   ```
+`--list` must show exactly one test. A line inside a `describe` or a parameterized test can select several.
 
-   The original read the count once after a fixed delay, so it failed whenever the update took longer than a second. The web-first assertion retries until the text matches or the timeout ends.
-5. **Prove the fix** with the same repeated command: every attempt must pass, and the assertion must still fail when the behavior is broken.
+**Cypress.** `--spec` selects a whole file, not a test. If the spec has only one test, or the project already has a title filter (such as `@cypress/grep`) that you have checked selects exactly the full test title, use that. Otherwise run the file and judge only the named test's result in each run, not the spec's exit code. Do not add `.only` to the spec to get isolation. Cypress has no repeat flag, so loop it:
+
+```bash
+for i in 1 2 3 4 5; do npx cypress run --spec cypress/e2e/cart.cy.ts --config retries=0; done
+```
+
+**Read the runs as observations.** Mixed results show the test is flaky. All failures mean it fails reliably under these conditions, so find out whether the app or the test is wrong; a rare flake can still hide behind that. All passes mean the flake did not show up, not that there is none: if a test fails 10% of the time, it passes three runs in a row about 73% of the time (0.9 cubed), and ten runs in a row about 35% of the time.
+
+### Step 2: collect evidence from a failing attempt
+
+- **Playwright:** run with `--trace on` and open the trace with `npx playwright show-trace`.
+- **Cypress:** `cypress run` takes a screenshot when a test fails (`screenshotOnRunFailure`, on by default). Video is off by default since Cypress 13; set `video: true` to record. Each `cypress run` clears the screenshots and videos folders first (`trashAssetsBeforeRuns`, on by default), so copy a failing run's artifacts before the next loop iteration.
+
+Note the failing assertion, what the page showed, and which network requests were still in flight.
+
+### Step 3: name the race
+
+Typical causes: an assertion on a one-shot value instead of a web-first assertion, a missing `await`, a click before the element is ready, test data that parallel workers share through the same backend, an unscoped locator that matches a second element, or a fixed sleep that is sometimes too short.
+
+### Step 4: fix the cause, not the symptom
+
+```diff
+- await page.getByRole('button', { name: 'Add to cart' }).click();
+- await page.waitForTimeout(1000);
+- expect(await page.locator('.cart-count').textContent()).toBe('1');
++ await page.getByRole('button', { name: 'Add to cart' }).click();
++ await expect(page.getByTestId('cart-count')).toHaveText('1');
+```
+
+The original read the count once after a fixed delay, so it failed whenever the update took longer than a second. The web-first assertion retries until the text matches or the timeout ends.
+
+### Step 5: check the fix
+
+Rerun the same narrowed command, more times than you needed to see the flake: every attempt must pass. That is evidence, not proof; a passing streak only makes a remaining flake less likely. Also check that the assertion still fails when the behavior is broken ([how](do-my-e2e-tests-catch-bugs.md)).
 
 ## What not to let the agent do
 
@@ -43,12 +65,14 @@ These are the same shortcuts that turn a flaky test into a [false green](false-g
 
 Ask in plain language, for example `This test is flaky, find out why.` or `This test is failing, fix it.` The skill:
 
-- shows the exact narrowed test command and asks once before the first run, unless your request already approved it;
-- reruns the one test three times with retries off (Playwright `--repeat-each=3 --retries=0`, Cypress three runs with `--config retries=0`);
+- narrows the command to the one named test (Playwright `file:line`, checked with `--list`; for Cypress, a verified title filter or a sole test in the spec, otherwise it stops and asks before a wider run);
+- shows the exact narrowed command and asks once before the first run, unless your request already approved it;
+- reruns the test three times with retries off (Playwright `--repeat-each=3 --retries=0`, Cypress three runs with `--config retries=0`);
 - on mixed results, reports **FLAKY** with the suspected race and a proposed fix for you to approve, and changes nothing;
+- on three passes, reports UNCLEAR (not reproduced) and stops;
 - on three failures, classifies the cause as APP-REGRESSION (reported, product code untouched), ENV, UNCLEAR, or a test defect it repairs in test files only, without weakening any assertion; a repaired spec must not gain new P0 scanner findings and must pass three more reruns.
 
-To find flaky patterns across a suite before they fail in CI, ask [`e2e-reviewer`](../skills/e2e-reviewer/SKILL.md) to review the folder. It flags hard-coded sleeps (`#9`), flaky locators and order-dependent tests (`#10`), missing `await` on assertions and actions (`#15`, `#16`) and module-level state shared across workers (`#19`) ([catalog](e2e-test-smells.md)).
+To find flaky patterns across a suite before they fail in CI, ask [`e2e-reviewer`](../skills/e2e-reviewer/SKILL.md) to review the folder. It flags hard-coded sleeps (`#9`), flaky locators and order-dependent tests (`#10`), missing `await` on assertions and actions (`#15`, `#16`) and module-level mutable state (`#19`), which persists across tests in one Playwright worker while each parallel worker keeps its own copy ([catalog](e2e-test-smells.md)).
 
 ## Install
 
@@ -61,7 +85,7 @@ Start a new session after installing. Other agents and the plugin route are in t
 
 ## Limits
 
-- Three reruns catch a frequent flake, not a rare one. If `e2e-debugger` reports UNCLEAR because all three passed, rerun with a larger `--repeat-each` yourself.
+- Three reruns are an observation, not proof: they catch a frequent flake, not a rare one. If `e2e-debugger` reports UNCLEAR because all three passed, rerun with a larger `--repeat-each` yourself.
 - `e2e-debugger` does not apply a fix for a flaky test; it proposes one and stops, because a timing fix needs your judgment.
 - It runs only against loopback targets (`localhost`), installs nothing, and refuses remote, shared or production environments.
 - Playwright and Cypress only.

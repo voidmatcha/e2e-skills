@@ -184,7 +184,7 @@ Each confirmed problem comes with its severity, `file:line`, evidence and a fix;
 | You want to | Skill | You get | It may |
 | --- | --- | --- | --- |
 | Review Playwright or Cypress tests, or a PR | [`e2e-reviewer`](skills/e2e-reviewer/SKILL.md) | Problems ranked P0/P1/P2, each with evidence and a fix; for a PR, whether each is new, worsened or pre-existing | Read only by default; applies fixes only when asked |
-| Fix a failing or flaky test | [`e2e-debugger`](skills/e2e-debugger/SKILL.md) | The cause (FLAKY, APP-REGRESSION, TEST-DEFECT-FIXED, ENV or UNCLEAR) and a safe test-only fix | Ask once, then rerun the test 3 times; never edits product code or weakens assertions |
+| Fix a failing or flaky test | [`e2e-debugger`](skills/e2e-debugger/SKILL.md) | The cause (FLAKY, APP-REGRESSION, TEST-DEFECT-FIXED, ENV or UNCLEAR); a safe test-only fix for a proven test defect, or a proposed fix it does not apply for FLAKY | Ask once, then rerun the test 3 times; never edits product code or weakens assertions |
 | Generate Playwright tests | [`playwright-test-generator`](skills/playwright-test-generator/SKILL.md) | New specs based on the observed page, scanned and run | Open a browser on approved local origins; write test files |
 | Scan without an agent | `e2e-skills scan` | Possible code problems, without installing the target project's packages | Read only |
 

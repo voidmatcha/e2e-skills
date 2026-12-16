@@ -4,7 +4,7 @@ More answers about `e2e-skills`, moved here from the [README](../README.md#frequ
 
 ## How is this different from eslint-plugin-playwright and eslint-plugin-cypress?
 
-Use both. The ESLint plugins catch common test-code mistakes on every commit; this project contributed the `no-unnecessary-assertions` rule to both. On the two holdouts, the plugins alone flagged 70 of 128 false greens that pass silently; adding the scanner raised that to 113, and 100 survived verification. A linter cannot tell whether a test named "shows a duplicate-name error" ever checks the error; the reviewer can ([ESLint as the front door](eslint-front-door.md)).
+Use both. The ESLint plugins catch common test-code mistakes on every commit; this project contributed the `no-unnecessary-assertions` rule to both. On the two holdouts, ESLint with the Playwright, Cypress and Jest plugins flagged 70 of 128 false greens that pass silently; adding the scanner raised that to 113, and 100 survived verification. A linter cannot tell whether a test named "shows a duplicate-name error" ever checks the error; the reviewer can ([ESLint as the front door](eslint-front-door.md)).
 
 ### The contributed rules and how the two detectors split the work
 
@@ -34,7 +34,7 @@ We found no evidence of it: AI-marked commits introduced 30% of the false greens
 
 ## How accurate is it, and what does a review cost?
 
-145 of 179 held-out false greens were caught, and 57 of 314 lines labelled correct were also flagged ([holdout figures](benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)). Those figures use the scanner plus the front-door ESLint configuration, with Claude Opus judging each candidate. With 3.10.0, a Claude Sonnet run on a 26-spec suite took 4 to 5 minutes and about $1.3 to $1.6, but on that suite and a 100-spec suite the reviewer read only part of the specs in full and reported it as `sampled`. 3.10.1 reads every in-scope spec whole: in one Sonnet run each, it read 100 of 100 specs ($2.77, 6.4 minutes) and 24 of 26 ($1.06), and that small-suite report claimed 26 of 26 ([end-to-end check](benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)).
+145 of 179 held-out false greens were caught, and 57 of 314 lines labelled correct were also flagged ([holdout figures](benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)). Those figures use the scanner plus the front-door ESLint configuration, with Claude Opus judging each candidate. With 3.10.0, a Claude Sonnet run on a 26-spec suite took 4 to 5 minutes and about $1.3 to $1.6, but on that suite and a 100-spec suite the reviewer read only part of the specs in full and reported it as `sampled`. 3.10.1 adds a pass meant to read every in-scope spec whole: in one Sonnet run each, it read 100 of 100 specs ($2.77, 6.4 minutes) and 24 of 26 ($1.06), and that small-suite report overstated its coverage as 26 of 26 ([end-to-end check](benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)).
 
 ### Evidence and limits
 
@@ -62,7 +62,7 @@ The [3.0.0 validation record](https://huggingface.co/datasets/voidmatcha/e2e-ski
 
 ## Does it work on large test suites?
 
-Yes. From 3.10.1 the reviewer reads every spec whole, so cost grows with the suite: in one Sonnet run on a 100-spec suite it read all 100 for $2.77, about 3 times the $0.85 of a 3.10.0 run that read only part of it. Review one directory at a time to keep cost down. If a run stops early, the report says `sampled k/N`.
+Yes. From 3.10.1 the reviewer is meant to read every spec whole (one measured run read 24 of 26), so cost grows with the suite: in one Sonnet run on a 100-spec suite it read all 100 for $2.77, about 3 times the $0.85 of a 3.10.0 run that read only part of it. Review one directory at a time to keep cost down. If a run stops early, the report says `sampled k/N`.
 
 ## Does it run my tests or change my code?
 
@@ -82,7 +82,7 @@ Break the behavior a test promises in a disposable copy, run only that test, and
 
 ## How do I do mutation testing for Playwright or Cypress E2E tests?
 
-Use a few deliberate, targeted breaks instead of a full mutation run: full StrykerJS-style runs repeat the test command for every mutant, which slow browser suites cannot afford. `e2e-reviewer` can run one targeted break on request as an experimental runtime proof ([targeted mutation for E2E](mutation-testing-playwright-e2e.md)).
+Use a few deliberate, targeted breaks instead of a full mutation run: StrykerJS has no Playwright or Cypress runner plugin, and its generic `command` runner runs the whole test command for every mutant, which is slow for browser suites. `e2e-reviewer` can run one targeted break on request as an experimental runtime proof ([targeted mutation for E2E](mutation-testing-playwright-e2e.md)).
 
 ## How do I debug a flaky test with an AI coding agent?
 
