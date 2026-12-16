@@ -13,6 +13,24 @@ The prove step is not part of a routine review. `e2e-reviewer` stays static and 
 
 Detection is the cheap part. A hand-written ESLint config that copies the scanner's syntactic triggers reached 33 of 34 confirmed false greens in our baseline, but it also fired on 82 of 124 look-alike candidates that were correct. Deciding which hits are real is the work the review does, and no lint configuration replaces it.
 
+## Is there a linter for Playwright or Cypress tests that always pass?
+
+Yes: start with `eslint-plugin-playwright` or `eslint-plugin-cypress`, then add the `e2e-skills` scanner for the always-pass shapes no published rule covers. For Playwright, the recommended preset already reports a missing `await` on web-first assertions (`missing-playwright-await`), assertions on a Locator that can never fail (`no-unnecessary-assertions`), `expect` behind an `if` (`no-conditional-expect`), tests with no assertion (`expect-expect`) and `test.only` (`no-focused-test`). An unawaited action such as `page.click()` needs the type-aware `@typescript-eslint/no-floating-promises`. `eslint-plugin-cypress` has far fewer of these rules, so on Cypress the scanner does more of the work.
+
+```diff
+- expect(page.getByText('Saved')).toBeVisible();      // missing-playwright-await
+- expect(page.getByText('Saved')).toBeTruthy();       // no-unnecessary-assertions
++ await expect(page.getByText('Saved')).toBeVisible();
+```
+
+The scanner adds swallowed Cypress `fail` and `uncaught:exception` handlers, value-returning fallbacks such as `.isVisible().catch(() => false)`, and assertions hidden in page objects and helpers, which the test-body rules do not inspect ([full split below](#what-eslint-misses-and-the-scanner-covers)). It runs without installing your project's packages:
+
+```bash
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.4 e2e-skills scan tests/e2e --format text
+```
+
+Neither tool can tell whether a test checks the outcome its title promises; that takes [`e2e-reviewer`](../skills/e2e-reviewer/SKILL.md) or a [deliberate break](do-my-e2e-tests-catch-bugs.md).
+
 ## Recommended Playwright config
 
 This flat config adds the silent-pass rules and two core rules on top of `eslint-plugin-playwright`'s recommended preset. The `files` glob is an example; point it at your E2E directory.

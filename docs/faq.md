@@ -76,6 +76,22 @@ The reviewer is read-only by default. The debugger shows the exact test command 
 
 **Not a test runner.** This bundle reviews test quality, generates Playwright coverage and fixes a failing test with your approved test command; it does not replace Playwright or Cypress test execution.
 
+## How do I check whether my Playwright tests actually catch bugs?
+
+Break the behavior a test promises in a disposable copy, run only that test, and see whether it turns red; if it stays green, it is a false green. Scan first for tests that can never fail, then ask `e2e-reviewer` to review intent, and prove the important tests by breaking one behavior at a time ([method](do-my-e2e-tests-catch-bugs.md), [replay a real past bug](replay-past-bug.md)).
+
+## How do I do mutation testing for Playwright or Cypress E2E tests?
+
+Use a few deliberate, targeted breaks instead of a full mutation run: full StrykerJS-style runs repeat the test command for every mutant, which slow browser suites cannot afford. `e2e-reviewer` can run one targeted break on request as an experimental runtime proof ([targeted mutation for E2E](mutation-testing-playwright-e2e.md)).
+
+## How do I debug a flaky test with an AI coding agent?
+
+Rerun only that test several times with retries off, name the cause before changing anything, and forbid longer timeouts, retries, skips and loosened assertions. `e2e-debugger` does this and reports FLAKY with a proposed fix instead of hiding the flake ([method and limits](debug-flaky-e2e-tests-with-ai-agent.md)).
+
+## Is there a linter for tests that always pass?
+
+Yes: `eslint-plugin-playwright` (`missing-playwright-await`, `no-unnecessary-assertions`, `no-conditional-expect`, `expect-expect`) and, with fewer rules, `eslint-plugin-cypress`; the `e2e-skills` scanner adds the shapes they miss ([what each one catches](eslint-front-door.md#is-there-a-linter-for-playwright-or-cypress-tests-that-always-pass)).
+
 ## Which agents and platforms are supported?
 
 Claude Code and Codex are tested; the skills CLI installs into 50+ agents. macOS and Linux (Windows through WSL). Playwright and Cypress only ([installation](installation.md), [framework scope](framework-scope.md)).

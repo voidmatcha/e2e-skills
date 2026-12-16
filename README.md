@@ -434,6 +434,7 @@ On 73 public projects, the scanner's confirmed P0 findings were all real always-
 - [Scanner and GitHub Action](docs/scanner-cli.md): flags, exit codes, INCOMPLETE, CI
 - [False-green casebook](docs/false-green-casebook.md): ten shapes from merged upstream fixes, each with the published diff and why it always passed
 - [24 E2E test smells](docs/e2e-test-smells.md): the catalog, with a guide to [reviewing AI-generated tests](docs/review-ai-generated-e2e-tests.md)
+- How-to guides: [check whether your tests catch bugs](docs/do-my-e2e-tests-catch-bugs.md), [mutation testing for Playwright E2E tests](docs/mutation-testing-playwright-e2e.md), [debug a flaky test with an AI agent](docs/debug-flaky-e2e-tests-with-ai-agent.md), [a linter for tests that always pass](docs/eslint-front-door.md#is-there-a-linter-for-playwright-or-cypress-tests-that-always-pass)
 - [Evidence and limits](docs/benchmarks/false-green-evidence-20261127.md): prevalence, holdouts, detection, false alarms, cost; [benchmark status and negative results](benchmarks/STATUS.md)
 - Talks: [Can You Trust E2E Tests That Pass?](https://voidmatcha.art/talks/awskrug-e2e-2026-en) (AWSKRUG Frontend Meetup) and [Green Isn’t Proof](https://voidmatcha.art/talks/react-day-berlin-2026-en) (React Day Berlin 2026)
 
