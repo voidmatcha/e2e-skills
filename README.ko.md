@@ -22,7 +22,7 @@
 <a href="README.md">English</a> | <strong>한국어</strong> | <a href="README.ja.md">日本語</a> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=8c1c7cf609a14a001b394fb46b9171adb4d83231563426e925673b7e921ac173; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=a31a1cb273aa867658293f1b74fca023cb18f087281bbd9fc2ac2dc467b940ea; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **false-green 테스트**는 이름에 적힌 동작이 제대로 동작하지 않는데도 통과하는 E2E 테스트입니다(always-passing test, vacuous assertion이라고도 합니다). `e2e-skills`는 Claude Code, Codex를 비롯한 50개 이상의 coding agent에서 쓰는 Playwright와 Cypress E2E 테스트용 오픈소스 skill 3개와 무료 command line scanner로 구성됩니다. 테스트에서 false-green 테스트를 찾고, 그렇게 통과할 수 없는 테스트를 작성하고 고치도록 돕습니다. 결과는 agent가 바로 처리할 수 있도록 문제마다 줄, 근거, 수정안을 담습니다.
 
@@ -151,6 +151,8 @@ macOS와 Linux(Windows는 아래 참고), scanner는 Node.js 22+, Playwright와 
 ```text
 Review my Playwright tests in tests/e2e with e2e-reviewer.
 ```
+
+디렉터리 리뷰는 모든 spec을 처음부터 끝까지 읽으므로 스위트가 클수록 비용도 커집니다. pull request나 파일 몇 개만 리뷰하려면 프롬프트에 디렉터리 대신 그 대상을 적으세요.
 
 **실패하는 테스트 고치기**는 `e2e-debugger`: CI나 로컬에서 테스트가 실패할 때 씁니다.
 

@@ -2,6 +2,7 @@
 // Preserve source shapes requiring semantic review without inventing provenance.
 // Callers retain strict-detector diagnostics and adjudicate these candidates.
 import { createReceivers } from './receivers.mjs';
+import { unusedExpectedParameters } from './unused-expected-parameters.mjs';
 import { unwrap, walk, isWritten, literalString, ts, PLAYWRIGHT_TEST_MODULES } from './source.mjs';
 
 const LOCATORS = new Set(['locator', 'getByRole', 'getByText', 'getByLabel', 'getByTestId',
@@ -846,5 +847,6 @@ export function reviewCandidates(bytes, filename, { scope } = {}) {
     if (expectKind === 'unresolved' && ASYNC_MATCHERS.has(access.name) &&
         ts.isExpressionStatement(node.parent) && node.parent.expression === node) record('#15', 'P1', base, 'unresolved-fixture');
   });
+  findings.push(...unusedExpectedParameters(source, checker, filename));
   return { findings, diagnostics };
 }

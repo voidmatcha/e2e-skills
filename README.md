@@ -150,6 +150,8 @@ Start a new agent session and ask in plain language.
 Review my Playwright tests in tests/e2e with e2e-reviewer.
 ```
 
+A directory review reads every spec in full, so its cost grows with the size of the suite. To review a pull request or a few files, name them in the prompt instead of the directory.
+
 **Fix a failing test** with `e2e-debugger`: a test is red in CI or on your machine.
 
 ```text
