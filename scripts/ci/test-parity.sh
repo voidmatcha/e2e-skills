@@ -1214,7 +1214,19 @@ file="skills/e2e-debugger/SKILL.md"
 backup "$file"
 mutate "$file" "--repeat-each=3 --retries=0" "--repeat-each=1"
 assert_fails "e2e-debugger — flake check rerun count removed" \
-  "missing contract phrase '--repeat-each=3 --retries=0'"
+  "missing contract phrase '--repeat-each=3 --retries=0 --workers=1'"
+restore "$file"
+
+backup "$file"
+mutate "$file" "--retries=0 --workers=1" "--retries=0"
+assert_fails "e2e-debugger — serial flake rerun removed" \
+  "missing contract phrase '--repeat-each=3 --retries=0 --workers=1'"
+restore "$file"
+
+backup "$file"
+mutate "$file" "overrides \`--retries=0\`" "is ignored"
+assert_fails "e2e-debugger — in-spec retries caveat removed" \
+  "missing contract phrase 'describe.configure({ retries })"
 restore "$file"
 
 backup "$file"

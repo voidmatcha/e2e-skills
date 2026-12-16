@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The `e2e-debugger` Playwright flake check now reruns with `--repeat-each=3 --retries=0 --workers=1`. Playwright puts each `--repeat-each` copy in its own test group, so without `--workers=1` the three copies could run at the same time in different workers, collide on shared backend data and be labelled FLAKY for a race the rerun itself created. The skill also notes that an in-spec `test.describe.configure({ retries })` takes precedence over the command-line `--retries=0`; when one is present, each copy is judged by its first attempt. Cypress runs were already sequential and are unchanged. Evals 19 (serial rerun command, no config edit) and 20 (in-spec retries hide first-attempt failures) cover both, with a new `todo-app/tests/edit-todo.spec.ts` fixture; `review.sh` pins both phrases with two new `test-parity.sh` mutations, and the SKILL.md budget grows by 183 bytes to 6049.
+
 ## [3.10.4] - 2026-12-14
 
 ### Added

@@ -29,7 +29,7 @@ Classify inline. Never change product code; never weaken a test. First read this
 
 Before rerunning, follow `rerun-scope.md` to isolate the named test; if blocked, propose a command and stop.
 
-- Playwright: `--repeat-each=3 --retries=0`.
+- Playwright: `--repeat-each=3 --retries=0 --workers=1` (one worker, so copies cannot collide on shared data). In-spec `describe.configure({ retries })` overrides `--retries=0`; if present, judge each copy by its first attempt.
 - Cypress: 3 runs with `--config retries=0`.
 - Mixed results: FLAKY, even if a fix looks obvious. Stop; change nothing. Never "fix" timing: no longer timeouts, retries, `test.slow()` or sleeps unless the user asks.
 - All 3 pass: not reproduced; report UNCLEAR and stop.
