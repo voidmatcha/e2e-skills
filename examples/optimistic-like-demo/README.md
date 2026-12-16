@@ -38,6 +38,15 @@ Each script edits only `src/LikeButton.jsx`, is idempotent, and refuses to run i
 | Fault 1 (POST removed) | The UI-only test passes. `like-sends-post` fails waiting for the POST (`page.waitForRequest` timeout). The two response-waiting tests also time out. |
 | Fault 2 (recovery removed) | The success-path tests pass. The rollback test fails at `aria-pressed` (expected `false`, received `true`). |
 
+## The rollback case, step by step
+
+A success-path test of an optimistic update can stay green when the rollback is deleted, because it never makes the server reject the request. Check it in four steps:
+
+1. **State the behavior.** When `POST /api/like` fails, the heart, the count and `aria-pressed` roll back and an error appears.
+2. **Verify a healthy baseline.** `npm run test:e2e`: all 4 tests pass. Repeat with `npx playwright test --repeat-each=3`; a test that is not stable here cannot count as a detector.
+3. **Inject one targeted fault.** `./break.sh`, then `npm run test:e2e`. `like-response.spec.mjs` (success path only) stays green. `like-rejected.spec.mjs` fails at its `rolls back rejected like` assertion: expected `aria-pressed` `false`, received `true`. Only a failure at that assertion counts; a setup error, timeout or flaky run does not.
+4. **Fix the missing scenario and repeat.** The fix is the rejection test itself: it arms `POST /api/fail-next`, waits for the 500 response and checks the rollback. Run `./restore.sh` and confirm that everything is green again.
+
 ## Restore
 
 ```bash

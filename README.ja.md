@@ -22,11 +22,11 @@
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <strong>日本語</strong> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=1b3efdf46a69a07632bb8903ad1fa9f465aff843e09ce04e52529714c183e3c2; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=771661614da24759906955d40fd18c70eb508026575a26e51834bb07fe8387e8; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **false-green テスト**とは、名前で示した動作が壊れていても成功する E2E（エンドツーエンド）テストのことです（always-passing test、vacuous assertion とも呼ばれます）。`e2e-skills` は、Claude Code、Codex、その他 50 以上のコーディング agent で使える、Playwright と Cypress の E2E テスト向けオープンソース skill 3 つと、無料のコマンドライン scanner です。スイートの中の false-green テストを見つけ、そうならないテストの作成と修正を手伝います。指摘はエージェントがそのまま対応できるよう、行、根拠、修正案をまとめて示します。
 
-- **よくあります。** 主に人が保守する人気プロジェクト（スター 1,000 以上）の約 20 件に 1 件が、ログイン、決済、データ削除といった重要なフローの false-green テストを抱えています。そのうち 7 件では、実際に機能を壊してもテストは成功したままでした（[方法と限界](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)）。
+- **よくあります。** 公開リポジトリ 998 件の調査では、主に人が保守する人気プロジェクト（スター 1,000 以上）の約 20 件に 1 件が、ログイン、決済、データ削除といった重要なフローの false-green テストを抱えています。そのうち 7 件では、実際に機能を壊してもテストは成功したままでした（[方法と限界](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)）。
 - **ほとんどを検出できます。** 検査前に分けておいた 2 組の実際のバグでは、scanner と front-door ESLint 設定で見つけた候補を Claude Opus が 1 件ずつ検証し、maintainer が後で修正した false green 179 件のうち 145 件を検出しました。正しい行 314 行のうち 57 行も指摘しています（[方法と限界](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)）。
 - **maintainer が修正をマージしました。** 検出結果は、Storybook、code-server、Strapi、Ghost、SvelteKit などのプロジェクトで 16 件の pull request のマージにつながりました（[16 件すべて](#merged-upstream-fixes)）。
 
@@ -52,7 +52,7 @@
 <p align="center"><a href="https://github.com/user-attachments/assets/4457b99a-f6f4-4023-94d3-cbf3a48387d6"><img src="docs/assets/demo-short.gif" alt="リファクタリングで POST /api/like の呼び出しが消えます。画面だけを見るテストは成功し、POST が送られないためリクエストを確認するテストは失敗します。" width="80%" /></a></p>
 
 <p align="center">
-  <sub>リファクタリングで POST /api/like の呼び出しが消えます。画面には Liked と表示されるため UI だけを確認するテストは成功したままですが、リクエストを確認するテストは失敗します。<a href="https://github.com/user-attachments/assets/4457b99a-f6f4-4023-94d3-cbf3a48387d6">動画全体</a>を見るか、<a href="examples/optimistic-like-demo/README.md">自分で実行してみてください</a>。</sub>
+  <sub>リファクタリングで POST /api/like の呼び出しが消えます。画面には Liked と表示されるため UI だけを確認するテストは成功したままですが、リクエストを確認するテストは失敗します。2 つ目の不具合は、保存が拒否されたときの rollback を消します。成功パスのテストは成功したままで、拒否パスのテストだけが失敗します。<a href="https://github.com/user-attachments/assets/4457b99a-f6f4-4023-94d3-cbf3a48387d6">動画全体</a>を見るか、<a href="examples/optimistic-like-demo/README.md">自分で実行してみてください</a>。</sub>
 </p>
 
 ## Playwright と Cypress のテストを 30 秒でスキャンする
