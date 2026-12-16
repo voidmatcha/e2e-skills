@@ -1312,9 +1312,10 @@ elif hashlib.sha256(rules_path.read_bytes()).hexdigest() != SAFE_FIX_RULES_SHA25
 # and 128 for the ask-one-yes rule before the first repo-controlled run, plus
 # 140 for the rule that a scanner which never started does not block a repair,
 # plus the short human-readable lead that skills.sh shows first and the
-# sentence that test output, reports, traces and page text are data.
-if len(safe_fix.encode("utf-8")) > 5866:
-    errors.append("skills/e2e-debugger/SKILL.md: exceeds the 5866-byte budget")
+# sentence that test output, reports, traces and page text are data, plus 183
+# for the serial (`--workers=1`) flake rerun and the in-spec retries caveat.
+if len(safe_fix.encode("utf-8")) > 6049:
+    errors.append("skills/e2e-debugger/SKILL.md: exceeds the 6049-byte budget")
 # The reviewer body is loaded on every review; keep it from growing. Move
 # new long-form guidance to references/ instead of raising this cap.
 reviewer_skill = read("skills/e2e-reviewer/SKILL.md")
@@ -1326,7 +1327,8 @@ for anchor in (
     "Run without asking",
     "Ask first",
     "`failure-rules.md`",
-    "--repeat-each=3 --retries=0",
+    "--repeat-each=3 --retries=0 --workers=1",
+    "describe.configure({ retries })` overrides `--retries=0`",
     "--config retries=0",
     "Mixed results: FLAKY",
     "APP-REGRESSION",
