@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Reviewer severity in multi-step scenarios (BDD steps, `test.step`): the scenario is the test. A non-irreversible step (add, edit, make default, invite) whose outcome nothing in the scenario verifies is P1, unless the scenario verifies none of its promised outcomes or the source shows the effect cannot occur. A later step that repeats an action and asserts its result proves it. A precision audit of a real 80-file directory review found deletes and edits with the same missing check ranked differently.
+- A final-state assertion that was already true before the action (switching to the language already shown) is P1, the same weakness as `#4i`, not P0.
+- One e2e-reviewer eval with a true positive and two false-positive guards for these rules.
+
 ## [3.10.4] - 2026-12-14
 
 ### Added
