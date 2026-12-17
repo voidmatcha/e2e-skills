@@ -1,0 +1,69 @@
+{
+  "candidate": "tests/profile.spec.ts",
+  "runner": "playwright",
+  "test_selector": "saves the display name",
+  "mode": "behavior-fault",
+  "phases": {
+    "normal": {
+      "native": "passed",
+      "observer": {
+        "promised_effect": true,
+        "fault_reached": false
+      }
+    },
+    "fault": {
+      "native": "passed",
+      "observer": {
+        "promised_effect": false,
+        "fault_reached": true
+      },
+      "reachability": {
+        "kind": "browser-binding",
+        "hits": 1,
+        "edits_reached": [
+          0
+        ]
+      },
+      "test_reachability": {
+        "channel": "loopback-collector",
+        "hits": 0,
+        "edits_reached": [],
+        "complete": false
+      }
+    },
+    "restored": {
+      "native": "passed",
+      "observer": {
+        "promised_effect": true,
+        "fault_reached": false
+      }
+    }
+  },
+  "original_source_unchanged": true,
+  "verdict": "CANNOT_VERIFY",
+  "error": "reachability control: the selected test recorded no hit on edit 0 and also passed when that edited statement threw, so its survival is not evidence of a weak test",
+  "reach_control": {
+    "native": "passed",
+    "exit_code": 0,
+    "errors": [],
+    "attributable": false,
+    "edits_marked": [],
+    "edits": [
+      {
+        "edit_index": 0,
+        "phase": "reach-control",
+        "native": "passed",
+        "attributable": false,
+        "exit_code": 0,
+        "errors": []
+      }
+    ]
+  },
+  "verification": {
+    "V3": {
+      "verdict": "CANNOT_VERIFY",
+      "reason": "reachability control passed"
+    }
+  },
+  "behavior_proof": false
+}

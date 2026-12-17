@@ -20,13 +20,7 @@ The two work as one pipeline: **detect** with ESLint on every commit plus `e2e-s
 
 ## How is this different from Playwright best-practice skills?
 
-They help an agent write tests; `e2e-skills` audits the tests you already have. Use both. A best-practice skill is guidance the agent follows while it writes. `e2e-skills` adds a deterministic scanner that runs without an agent and in CI, a reviewer that reports each problem with its line and evidence, and fixes that maintainers have merged upstream. The generator in this bundle drives Playwright's official test agents, then scans and runs the specs they wrote. In a small single-file comparison (38 files, one model, one run), every approach, including no skill, found nearly all false greens; `e2e-reviewer` flagged 3 of 34 correct lines against 7 to 10 for the others ([method and caveats](benchmarks/false-green-evidence-20261127.md#comparison-with-playwright-best-practice-skills-2026-12-07)).
-
-| | What it does | When it runs | Finds tests that pass while the feature is broken |
-| --- | --- | --- | --- |
-| ESLint plugins | Flags common test-code mistakes | On every commit or in the editor | Partly: common shapes |
-| Best-practice skills | Guide an agent while it writes tests | While the agent writes | Guides writing; no scanner or CI step |
-| `e2e-skills` | Scans and reviews existing tests and pull requests | On request, or in CI with the scanner | Audits existing tests with evidence per finding |
+They help an agent write tests; `e2e-skills` audits the tests you already have, with a scanner that also runs in CI. Use both. The detailed comparison with named skills, ESLint and Playwright's official agents, with its measured figures, is on one page: [which skills help with Playwright and Cypress E2E testing](claude-code-codex-skills-for-playwright-cypress.md).
 
 ## Are AI-written tests worse?
 
@@ -34,11 +28,11 @@ We found no evidence of it: AI-marked commits introduced 30% of the false greens
 
 ## How accurate is it, and what does a review cost?
 
-145 of 179 held-out false greens were caught, and 57 of 314 lines labelled correct were also flagged ([holdout figures](benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)). Those figures use the scanner plus the front-door ESLint configuration, with Claude Opus judging each candidate. With 3.10.0, a Claude Sonnet run on a 26-spec suite took 4 to 5 minutes and about $1.3 to $1.6, but on that suite and a 100-spec suite the reviewer read only part of the specs in full and reported it as `sampled`. 3.10.1 adds a pass meant to read every in-scope spec whole: in one Sonnet run each, it read 100 of 100 specs ($2.77, 6.4 minutes) and 24 of 26 ($1.06), and that small-suite report overstated its coverage as 26 of 26 ([end-to-end check](benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)).
+145 of 179 held-out false greens were caught, and 57 of 314 lines labelled correct were also flagged (measured on 3.10.0; [holdout figures](benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)). Those figures use the scanner plus the front-door ESLint configuration, with Claude Opus judging each candidate. With 3.10.0, a Claude Sonnet run on a 26-spec suite took 4 to 5 minutes and about $1.3 to $1.6, but on that suite and a 100-spec suite the reviewer read only part of the specs in full and reported it as `sampled`. 3.10.1 adds a pass meant to read every in-scope spec whole: in one Sonnet run each, it read 100 of 100 specs ($2.77, 6.4 minutes) and 24 of 26 ($1.06), and that small-suite report overstated its coverage as 26 of 26 ([end-to-end check](benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)). 3.10.6 changes what a review reads and reports; these cost and coverage figures were not re-measured on it.
 
 ### Evidence and limits
 
-Those detection numbers need two detectors, the bundled scanner and the tuned [front-door ESLint configuration](eslint-front-door.md), which you add to your project yourself (the install steps above do not), then Claude Opus verification of each candidate. Counting only false greens that pass silently at runtime, 100 of 128 were caught. On the second set, the scanner alone detected 91 of 124 false greens before verification; with that ESLint configuration, 111. They were re-measured on 3.10.0: detection is unchanged from 3.9.0, and the judge result (3.9.0: 148 of 179) differs only by run-to-run noise.
+Those detection numbers need two detectors, the bundled scanner and the tuned [front-door ESLint configuration](eslint-front-door.md), which you add to your project yourself (the README install commands do not), then Claude Opus verification of each candidate. Counting only false greens that pass silently at runtime, 100 of 128 were caught. On the second set, the scanner alone detected 91 of 124 false greens before verification; with that ESLint configuration, 111. They were re-measured on 3.10.0: detection is unchanged from 3.9.0, and the judge result (3.9.0: 148 of 179) differs only by run-to-run noise.
 
 **Review needs and cost:** A review reads the test and its surrounding code and verifies each finding with the strongest available model; batch reviews can use a cheaper first pass if every non-confirmation is rechecked. Model use has a cost.
 
@@ -62,7 +56,7 @@ The [3.0.0 validation record](https://huggingface.co/datasets/voidmatcha/e2e-ski
 
 ## Does it work on large test suites?
 
-Yes. From 3.10.1 the reviewer is meant to read every spec whole (one measured run read 24 of 26), so cost grows with the suite: in one Sonnet run on a 100-spec suite it read all 100 for $2.77, about 3 times the $0.85 of a 3.10.0 run that read only part of it. Review one directory at a time to keep cost down. If a run stops early, the report says `sampled k/N`.
+Yes. From 3.10.1 the reviewer is meant to read every spec whole (one measured run read 24 of 26), so cost grows with the suite: in one Sonnet run on a 100-spec suite it read all 100 for $2.77, about 3 times the $0.85 of a 3.10.0 run that read only part of it. These are 3.10.1 figures, not re-measured on 3.10.6, which changes what a review reads and reports. Review one directory at a time to keep cost down. If a run stops early, the report says `sampled k/N`.
 
 ## Does it run my tests or change my code?
 
@@ -70,19 +64,19 @@ The reviewer is read-only by default. The debugger shows the exact test command 
 
 ### Failure debugging and experimental runtime proof
 
-**Failure debugging.** Ask in plain language ("This test is failing, fix it.") to use [`e2e-debugger`](../skills/e2e-debugger/SKILL.md). It shows the exact test command and asks once before running anything, unless your request already asked it to run the test. It then reruns the selected test three times with retries off and reports FLAKY on mixed results. It reports suspected app regressions without changing product code and repairs only proven test defects without weakening assertions. A changed spec must pass its scanner check and three reruns. See the [failure-handling memo](test-authoring-memo.md#failure-handling) for the rules and evidence; use `e2e-reviewer` for a test made green by weakening it.
+**Failure debugging.** Ask in plain language ("This test is failing, fix it.") to use [`e2e-debugger`](../skills/e2e-debugger/SKILL.md). It shows the exact test command and asks once before running anything, unless your request already asked it to run the test. It then reruns the selected test three times with retries off (Playwright `--repeat-each=3 --retries=0 --workers=1`, judging each copy by its first attempt when the spec configures its own retries; Cypress three runs with `--config retries=0`) and reports FLAKY on mixed results, without editing anything. It reports suspected app regressions without changing product code and repairs only proven test defects without weakening assertions. A changed spec must pass its scanner check and three reruns; a scanner that cannot start because Node.js is unavailable does not block the repair, and the report says it was not run. See the [failure-handling memo](test-authoring-memo.md#failure-handling) for the rules and evidence; use `e2e-reviewer` for a test made green by weakening it.
 
-**Experimental runtime proof (opt in).** `e2e-reviewer` starts with static review. It never offers or runs runtime proof unless you explicitly ask. For example, ask whether a selected green test catches a broken save operation. The experimental workflow can prepare an assertion mutation or a sourced app fault in disposable copies; multiple probes are offered as a batch only after an explicit request. Running target code requires a trusted checkout and approval of the exact commands. A result applies only to the selected test and fault, not the whole suite. Real-project reach and benefit over static review remain unproven. See the [runtime procedure](../skills/e2e-reviewer/references/runtime-probes.md) and [release notes](../CHANGELOG.md#experimental-reviewer-runtime-proof).
+**Experimental runtime proof (opt in).** `e2e-reviewer` starts with static review. It never offers or runs runtime proof unless you explicitly ask. For example, ask whether a selected green test catches a broken save operation. The experimental workflow can prepare an assertion-inversion check (V2) or a targeted application fault (V3) in disposable copies; multiple probes are offered as a batch only after an explicit request. Running target code requires a trusted checkout and approval of the exact commands. A result applies only to the selected test and fault, not the whole suite. A V3 survival needs proof that the selected test ran the changed code; otherwise the verdict is `CANNOT_VERIFY`. There are two real-app runs so far; benefit over static review is unproven. See the [runtime procedure](../skills/e2e-reviewer/references/runtime-probes.md) and [release notes](../CHANGELOG.md#experimental-reviewer-runtime-proof).
 
 **Not a test runner.** This bundle reviews test quality, generates Playwright coverage and fixes a failing test with your approved test command; it does not replace Playwright or Cypress test execution.
 
 ## How do I check whether my Playwright tests actually catch bugs?
 
-Break the behavior a test promises in a disposable copy, run only that test, and see whether it turns red; if it stays green, it is a false green. Scan first for tests that can never fail, then ask `e2e-reviewer` to review intent, and prove the important tests by breaking one behavior at a time ([method](do-my-e2e-tests-catch-bugs.md), [replay a real past bug](replay-past-bug.md)).
+Break the behavior a test promises in a disposable copy, run only that test, and see whether it turns red. If it stays green, it is a false green only when the test passed before the break and you can show it ran the changed code; otherwise the result is undecided. Scan first for tests that can never fail, then ask `e2e-reviewer` to review intent, and prove the important tests by breaking one behavior at a time ([method](do-my-e2e-tests-catch-bugs.md), [replay a real past bug](replay-past-bug.md)).
 
 ## How do I do mutation testing for Playwright or Cypress E2E tests?
 
-Use a few deliberate, targeted breaks instead of a full mutation run: StrykerJS has no Playwright or Cypress runner plugin, and its generic `command` runner runs the whole test command for every mutant, which is slow for browser suites. `e2e-reviewer` can run one targeted break on request as an experimental runtime proof ([targeted mutation for E2E](mutation-testing-playwright-e2e.md)).
+Use a few deliberate, targeted breaks instead of a full mutation run: StrykerJS has no Playwright or Cypress runner plugin, and its generic `command` runner runs the whole test command for every mutant, which is slow for browser suites. `e2e-reviewer` can inject one targeted application fault on request as an experimental runtime proof; it does not run automated mutation campaigns or compute a mutation score ([targeted mutation for E2E](mutation-testing-playwright-e2e.md)).
 
 ## How do I debug a flaky test with an AI coding agent?
 
@@ -94,4 +88,4 @@ For Playwright, yes: `eslint-plugin-playwright` (`missing-playwright-await`, `no
 
 ## Which agents and platforms are supported?
 
-Claude Code and Codex are tested; the skills CLI installs into 50+ agents. macOS and Linux (Windows through WSL). Playwright and Cypress only ([installation](installation.md), [framework scope](framework-scope.md)).
+The skills CLI installs into 50+ agents; tested on Claude Code and Codex. macOS and Linux (Windows through WSL). Playwright and Cypress only ([installation](installation.md), [framework scope](framework-scope.md)).

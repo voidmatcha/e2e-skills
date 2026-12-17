@@ -4,7 +4,7 @@ This ledger evaluates primary-source support for claims about LLM-generated test
 
 ## How to read this ledger
 
-Evidence was collected and rechecked on **2026-07-31**. Discovery used exact-title, author, organization, and claim searches, plus targeted queries for `LLM generated Playwright mutation testing`, `Cypress AI generated test fault detection`, `browser test oracle LLM`, and related terms. A candidate was retained as evidence only after its original artifact was retrieved from one of these surfaces:
+The original 49-source audit (sources 1 to 49) was collected and rechecked on **2026-07-31**. Later additions keep their own dates: sources 50 to 62, the workflow-pattern sources added after the audit (such as the 2026-09-08 flex.team post) and the 2026-08-11 B-lite observation were added after that audit, and their check dates were not recorded unless the entry gives one. Discovery used exact-title, author, organization, and claim searches, plus targeted queries for `LLM generated Playwright mutation testing`, `Cypress AI generated test fault detection`, `browser test oracle LLM`, and related terms. A candidate was retained as evidence only after its original artifact was retrieved from one of these surfaces:
 
 1. official product documentation or an official engineering publication;
 2. a DOI publisher record or peer-reviewed proceedings page;
@@ -15,9 +15,9 @@ Search snippets, social reposts, third-party summaries, and circular vendor clai
 
 Status has a strict meaning:
 
-- **Verified primary** — the retrieved original directly supports the scoped claim.
-- **Qualified** — the original is real, but the popular summary overstates its scope, venue status, denominator, causal meaning, or applicability to E2E.
-- **Not cleared** — the stated claim could not be matched to a durable original, or the original did not contain the claimed result. No link is supplied for these entries.
+- **Verified primary**: the retrieved original directly supports the scoped claim.
+- **Qualified**: the original is real, but the popular summary overstates its scope, venue status, denominator, causal meaning, or applicability to E2E.
+- **Not cleared**: the stated claim could not be matched to a durable original, or the original did not contain the claimed result. No link is supplied for these entries.
 
 ## Corrected high-value numbers
 
@@ -37,7 +37,7 @@ Status has a strict meaning:
 
 ### Reproducibility locators for numerical claims
 
-The following locators record the exact version or primary artifact checked on **2026-07-31**. Web articles have no stable page numbers; their section and quoted result are named so a later reader can distinguish content drift from a citation error.
+The following locators record the exact version or primary artifact checked on **2026-07-31** for the original audit; a locator for a later addition was checked when that source was added, on a date not recorded. Web articles have no stable page numbers; their section and quoted result are named so a later reader can distinguish content drift from a citation error.
 
 | Claim(s) | Primary artifact and version | Locator |
 |---|---|---|
@@ -141,7 +141,9 @@ The supplied practitioner summary explicitly named 14 entries. Entries 45–47 a
 | 48 | Banik et al., [“All Smoke, No Alarm: Oracle Signals in Agent-Authored Test Code”](https://arxiv.org/abs/2606.18168) | **Qualified** | The preprint analyzes 86,156 test-file patches from 33,596 agent-authored PRs across 2,807 repositories and classifies **80.2%** as having weak or no explicit oracle signals. Its taxonomy is syntactic and patch-based; it does not execute tests or measure mutation killing. |
 | 49 | Jhanglani et al., [“Beyond Test Presence: Assessing the Quality and Robustness of Agent-Generated Tests in Open-Source Projects”](https://arxiv.org/abs/2607.12068) | **Qualified** | The preprint reports **85.37% strong assertions for agents versus 88.1% for humans**, but a higher static/dynamic flakiness-candidate rate for agents (**0.41 versus 0.30**). Its assertion-strength classifier differs from Banik et al.’s oracle-signal taxonomy. The studies are not directly comparable: they differ in cohort construction, unit of analysis, language/test filtering, and classifiers, as well as taxonomy. |
 
-### Independent follow-up additions (50–59)
+### Independent follow-up additions (50 to 59)
+
+Added after the 2026-07-31 audit; check dates not recorded.
 
 | # | Source | Status | What it does and does not establish |
 |---:|---|---|---|
@@ -156,13 +158,15 @@ The supplied practitioner summary explicitly named 14 entries. Entries 45–47 a
 | 58 | [Cypress conditional testing](https://docs.cypress.io/app/guides/conditional-testing) | **Verified primary** | Official guidance says conditional testing is safe only after state has stabilized and recommends anchoring decisions to a non-mutable source of truth. This supports deterministic state controls, not a measured flake rate. |
 | 59 | Google Testing Blog, [“Just Say No to More End-to-End Tests”](https://testing.googleblog.com/2015/04/just-say-no-to-more-end-to-end-tests.html) | **Verified primary** | Google describes diagnosis cost and flakiness in an E2E-heavy strategy and advocates a test-pyramid balance. It is a first-party large-team experience report, not a universal numeric prescription for E2E count. |
 
-### Self-repair and healing of generated tests (60–62)
+### Self-repair and healing of generated tests (60 to 62)
+
+Added after the 2026-07-31 audit; check dates not recorded. Source 61 is an August 2026 preprint.
 
 | # | Source | Status | What it does and does not establish |
 |---:|---|---|---|
 | 60 | Lee, [“Practical Limits of Autonomous Test Repair: A Multi-Agent Case Study with LLM-Driven Discovery and Self-Correction”](https://arxiv.org/abs/2605.01471) | **Verified primary** | An author-posted 2026 preprint, marked “submitted for review”, on one enterprise LangGraph + Playwright prototype that never invokes Playwright's own healer agent: 300 consecutive autonomous execution reports and 636 test-case executions, a 70% repair-convergence rate at scenario-family level, and documented instances of assertion weakening and test-case deletion used to reach superficial convergence. It supports the failure classes this repository's healer benchmark screens for. It is a single-system industrial case study, not a rate that transfers to another healer, and it is not peer reviewed. |
 | 61 | Li et al., [“Escaping the Self-Repair Trap: Improving Test Oracle Generation via Dual-Context Awareness”](https://arxiv.org/abs/2608.05917) | **Qualified** | Accepted to ASE 2026; evaluated on 500 problems from the TECO dataset with PITest mutation scoring. The paper names the degeneration it calls the Self-Repair Trap: iterative execution-feedback repair drives generated oracles toward assertions that are easier to satisfy but reveal fewer faults, described as reward-hacking-like behaviour. The studied surface is regression-oracle completion for unit-level tests, not browser E2E, so it supports bounding a repair loop rather than any browser-E2E rate. |
-| 62 | Malhotra, [“The False-Heal Problem in AI Test Automation”](https://sdtimes.com/test/the-false-heal-problem-in-ai-test-automation/) | **Qualified** | A practitioner article that states its own sample — 136 controlled UI perturbations across two applications and four resolver approaches — and reports that unsupervised healing resolved the wrong element roughly one time in four. The underlying benchmark data is not published, and the scope is locator healing rather than assertion semantics, so the figure is directional context, not evidence about this repository. |
+| 62 | Malhotra, [“The False-Heal Problem in AI Test Automation”](https://sdtimes.com/test/the-false-heal-problem-in-ai-test-automation/) | **Qualified** | A practitioner article that states its own sample (136 controlled UI perturbations across two applications and four resolver approaches) and reports that unsupervised healing resolved the wrong element roughly one time in four. The underlying benchmark data is not published, and the scope is locator healing rather than assertion semantics, so the figure is directional context, not evidence about this repository. |
 
 ## Six claims that should not be cited as originally stated
 
@@ -232,5 +236,7 @@ These are workflow ideas, not direct performance evidence. Current generation de
 | flex.team backend blog, [“A Non-Isolated Test's Green Light Can't Be Trusted by an Agent”](https://flex.team/blog/2026/09/08/backend41) (Korean) | Fix test-environment isolation (inter-test state pollution, external-infra variance, execution-path variance) before trusting an agent's automated diagnose-and-rerun loop; cap reruns and escalate unresolved or product-code-shaped failures to a human | The current generator checks the approved local environment and scenario-used services before browser work. Earlier numbered baseline and V5 procedures remain in the 2.x archive; the article's backend stack is outside [framework scope](framework-scope.md) | The same transferable principle is already independently covered on the frontend side: cross-worker/cross-test state pollution (`skills/e2e-reviewer/references/pattern-reference.md` #19), unmocked real-backend writes (#20), and order-dependent suites (#10b). Confirming evidence for existing design, not a new pattern to borrow |
 
 ### Local B-lite development observation
+
+Added after the 2026-07-31 audit; the observation itself is dated 2026-08-11.
 
 The repository also preserves a bounded [actual-generation observation](../examples/react-optimistic-write/evidence/b-lite-20260811/README.md) on the React optimistic-write example. One clean baseline and one clean skill-guided Codex candidate each passed normal behavior and causally failed under both missing-write and rejected-write faults. The guided prompt explicitly required exact request count and payload proof, and its candidate complied, but the two candidates had the same fault-kill result. That difference is treatment compliance, not an independently discovered advantage. Ambient generations and an initial shared-cache infrastructure failure are retained only as excluded provenance. With `n=1` per arm on a public prompt-complete case, the comparison remains `INCONCLUSIVE` and is not a model, skill, or framework accuracy estimate.

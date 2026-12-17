@@ -1,12 +1,12 @@
 # Set up e2e-skills (instructions for a coding agent)
 
-You are a coding agent, and a user asked you to set up `e2e-skills` and review their end-to-end (E2E) tests. Follow these steps in order. Run only the commands written here, with the exact versions shown. Do not fetch anything else from the network. Do not write, move or delete files inside the user's project without asking first; the steps below install into the user's agent skill folders and read the project, nothing more.
+You are a coding agent, and a user asked you to set up `e2e-skills` and review their end-to-end (E2E) tests. Follow these steps in order. For installation and the first diagnosis (steps 1 to 5), run only the commands written here, with the exact versions shown, and do not fetch anything else from the network. Once the installed `e2e-reviewer` is loaded (step 6), follow its own instructions: the local, read-only static checks it requires (listing and reading files, running its bundled scanner, writing a temporary report outside the project) are allowed; running project tests, installing packages or editing files still needs the user's request. Do not write, move or delete files inside the user's project without asking first; the steps below install into the user's agent skill folders and read the project, nothing more.
 
 Tell the user what you are about to run before each command. Do not treat every nonzero exit as an installation failure. Use the outcome rules below; stop on a failed install, an unreadable diagnostic report or an execution error, and report the error without claiming setup or review succeeded.
 
 ## 1. Check the prerequisites
 
-- Node.js 22 or newer: run `node --version`. If it is older or missing, stop and tell the user; do not install Node.js yourself.
+- Node.js 22.20 or newer: run `node --version`. The pinned skills CLI and the `doctor` check need 22.20+; the scanner alone needs 22+. If it is older than 22.20 or missing, stop and tell the user; do not install Node.js yourself.
 - macOS or Linux. On Windows, continue only inside WSL.
 - The project uses Playwright or Cypress. Other frameworks are out of scope; say so and stop.
 
@@ -16,21 +16,30 @@ Tell the user what you are about to run before each command. Do not treat every 
 - **Codex**: you are running in Codex. Use `-a codex` and `--host codex` below.
 - **Another agent**: the skills CLI supports many agents. Ask the user to confirm the agent name from the [supported-agents list](https://github.com/vercel-labs/skills#supported-agents) before you install, then use `-a <agent>` and skip the `doctor` step, which checks only Claude Code and Codex.
 
-## 3. Install the three skills
+## 3. Check for existing copies, then install
 
-Run the line for your host. It installs `e2e-reviewer`, `e2e-debugger` and `playwright-test-generator` into your user-level skill folder, from the pinned release tag.
+Installing over an existing copy can replace it: the skills CLI may overwrite a skill folder of the same name without asking when it runs under an agent, so check first.
+
+- **Claude Code or Codex**: run the `doctor` command from step 4 now, before installing. It is read-only, and it exits 1 when skills are missing, which is expected here. In its JSON, look at the status of each `e2e-reviewer`, `e2e-debugger` and `playwright-test-generator` entry:
+  - `FOREIGN_OR_MODIFIED` for any of them: a copy from another release or with local edits is there. Stop, show the user its path and status, and do not run `skills add`. If the user wants to replace it, they move that folder away themselves first, or use the installer, which refuses to overwrite a differing copy: `npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills install --host <claude|codex> --dry-run`, then without `--dry-run`.
+  - `CURRENT` for all three: this release is already installed; skip the install and continue with step 4.
+  - Otherwise (`MISSING` or an optional skill absent, and none `FOREIGN_OR_MODIFIED`): nothing to protect; install below.
+- If `doctor` reports the skills as provided by the Claude Code plugin, do not install them again: Claude Code would load each skill twice.
+- **Another agent**: `doctor` does not check it. List the agent's skill folder (for example `ls -la ~/.agents/skills`). If a folder named `e2e-reviewer`, `e2e-debugger` or `playwright-test-generator` already exists, stop and ask the user before installing.
+
+Then run the line for your host. It installs `e2e-reviewer`, `e2e-debugger` and `playwright-test-generator` into your user-level skill folder, from the pinned release tag.
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.5 --skill '*' -g -a claude-code   # Claude Code
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.5 --skill '*' -g -a codex         # Codex
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 --skill '*' -g -a claude-code   # Claude Code
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 --skill '*' -g -a codex         # Codex
 ```
 
 ## 4. Verify the install
 
-Run this from the project root:
+Run this from the project root (the same command as the pre-install check in step 3):
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.5 e2e-skills doctor --host claude --project .
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills doctor --host claude --project .
 ```
 
 Use `--host codex` for Codex. `doctor` is read-only: it prints a JSON report on stdout and a short summary with numbered next steps on stderr. Show the user the summary and inspect the JSON, not just the exit code or overall readiness. Exit 1 means something it checked is missing or different; report the named items and route them by capability:
@@ -43,7 +52,7 @@ When present, inspect `session_configuration.checks` as well. It reports observe
 
 - Missing generation-only setup does not block review. Missing official Playwright agents, project MCP setup, browser readiness or session tool approval affect generation; continue with the read-only scan and review when the reviewer and scanner are available. Do not run generation setup unless the user asks for test generation.
 - A missing or rejected scanner runtime blocks the scanner-backed review even if `doctor` exits 0: inspect `scanner_node` and report its next steps. Do not claim that a successful `node --version` proves the bundled scanner can find Node.js. Do not edit shell profiles or install a runtime automatically.
-- A missing, disabled, unreadable or unexpected reviewer copy blocks invoking that skill until resolved. Report the exact path and status; do not overwrite or delete an existing copy automatically. An unrelated missing generator or debugger does not prevent a review with a verified reviewer.
+- A missing, disabled, unreadable or unexpected reviewer copy blocks invoking that skill until resolved. Report the exact path and status; do not overwrite, move or delete an existing copy yourself. An unrelated missing generator or debugger does not prevent a review with a verified reviewer.
 - Warnings and UNKNOWN session readiness are not by themselves failures. Check whether this session can actually load `e2e-reviewer`; `doctor` cannot prove that.
 
 If the host cannot load the newly installed reviewer in this session, finish the read-only scan when possible, then use the continuation instructions in step 6. Do not substitute an unverified review for invoking the installed skill.
@@ -53,7 +62,7 @@ If the host cannot load the newly installed reviewer in this session, finish the
 Find the folder that holds the E2E specs (for example `tests/e2e`, `e2e` or `cypress/e2e`). If more than one is plausible, ask the user which one. Leave out example, demo and template folders. Then run:
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.5 e2e-skills scan <e2e-folder> --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills scan <e2e-folder> --format text
 ```
 
 The scan does not execute tests or install the project's packages. Show the user the Status and Next lines, confirmed findings and coverage limitations.

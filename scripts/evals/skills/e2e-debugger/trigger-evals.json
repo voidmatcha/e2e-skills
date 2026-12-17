@@ -60,6 +60,11 @@
     "should_trigger": true
   },
   {
+    "id": "passes-locally-fails-in-ci",
+    "query": "tests/e2e/login.spec.ts passes locally but the test fails in CI. What's wrong?",
+    "should_trigger": true
+  },
+  {
     "id": "write-new-checkout-tests",
     "query": "Write new Playwright tests for the checkout flow.",
     "should_trigger": false
@@ -102,6 +107,11 @@
   {
     "id": "speed-up-suite",
     "query": "Make our Playwright suite run faster with sharding.",
+    "should_trigger": false
+  },
+  {
+    "id": "passing-test-misses-broken-feature",
+    "query": "This Playwright test still passes when the checkout feature is broken; review why it never fails.",
     "should_trigger": false
   }
 ]

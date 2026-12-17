@@ -46,6 +46,13 @@ for (const policy of ['zero','multiple','wrong-line','wrong-project','drift']) t
   assert.equal(fs.readFileSync(path.join(f.project,'calls.jsonl'),'utf8').trim().split('\n').length,policy==='drift'?2:1);
   assert.equal(fs.existsSync(path.join(f.out,'native-selection.json')),false);
 });
+test('workspace Playwright CLI runs from its configured package folder',t=>{
+  const f=fixture(t);fs.mkdirSync(path.join(f.project,'tests/node_modules'),{recursive:true});
+  fs.renameSync(path.join(f.project,'node_modules/cli.mjs'),path.join(f.project,'tests/node_modules/cli.mjs'));fs.writeFileSync(path.join(f.project,'tests/selected.spec.ts'),'// synthetic\n');
+  const r=f.run({cli:'tests/node_modules/cli.mjs',cwd:'tests',file:'tests/selected.spec.ts'});assert.equal(r.status,0,r.stderr);
+  assert.equal(fs.readFileSync(path.join(f.project,'tests/calls.jsonl'),'utf8').trim().split('\n').length,2);
+  assert.match(f.run({cli:'tests/node_modules/cli.mjs',cwd:'missing',file:'tests/selected.spec.ts'}).stderr,/playwright\.cwd must name an existing folder/);
+});
 test('full title is escaped and anchored once including hierarchy and tags',t=>{
   const f=fixture(t),r=f.run({line:undefined,full_title:'chromium selected.spec.ts outer nested [literal] title @smoke'});
   assert.equal(r.status,0,r.stderr);

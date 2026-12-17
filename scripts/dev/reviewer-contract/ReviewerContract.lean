@@ -184,16 +184,23 @@ structure Judgment where
   /-- #15 only: a discarded `expect.poll()`/`toPass()` that can outlive its test, which
       Playwright then resolves as passed. -/
   retryOutlivesTest : Bool := false
+  /-- #2 only: the only proof fails when the action fails but never reads the promised state
+      back (a success acknowledgment, a guard status class the source does not show failing
+      without the guard), or another P1 case that pattern-reference.md #2 names. -/
+  weakProof : Bool := false
 
 /-- The P0 definition in reporting.md: both halves are required. -/
 def meetsP0Definition (j : Judgment) : Bool := j.passesWhenBroken && j.verified == 0
 
 /-- The documented instance rules: `#1` is P0 when no promised outcome is verified and P1 when
-    one is (pattern-reference.md #1 Severity); `#15` is P0 for a floating retry assertion that
+    one is (pattern-reference.md #1 Severity); `#2` is P1 when its only proof is weak but would
+    still fail with the action, and P0 otherwise (pattern-reference.md #2 Acknowledgment-only
+    proof); `#15` is P0 for a floating retry assertion that
     outlives its test and otherwise keeps the general rule (pattern-reference.md #15 Rule); `#23`
     is P0 for the guard-hidden variant and P2 otherwise (pattern-reference.md #23 Severity). -/
 def instanceSeverity : Pattern → Judgment → Option Severity
   | .p1 => fun j => some (if j.verified = 0 then .P0 else .P1)
+  | .p2 => fun j => some (if j.weakProof then .P1 else .P0)
   | .p15 => fun j => if j.retryOutlivesTest && j.verified == 0 then some .P0 else none
   | .p23 => fun j => some (if j.guardHidesSeed then .P0 else .P2)
   | _ => fun _ => none
@@ -228,6 +235,11 @@ theorem no_undocumented_downgrade (p : Pattern) (j : Judgment) (h : instanceSeve
 /-- `#1` with nothing verified is P0; with something verified it is P1, never P0. -/
 theorem name_assertion (j : Judgment) :
     severity .p1 j = (if j.verified = 0 then .P0 else .P1) := by
+  simp [severity, instanceSeverity]
+
+/-- `#2` is P1 only for the documented weak-proof cases; every other instance is P0. -/
+theorem missing_then (j : Judgment) :
+    severity .p2 j = (if j.weakProof then .P1 else .P0) := by
   simp [severity, instanceSeverity]
 
 /-- A floating retry assertion that outlives its test, with nothing else verifying the outcome, is

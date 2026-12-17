@@ -1,0 +1,67 @@
+{
+  "candidate": "tests/profile.spec.ts",
+  "runner": "playwright",
+  "test_selector": "saves the display name",
+  "mode": "behavior-fault",
+  "phases": {
+    "normal": {
+      "native": "passed",
+      "observer": {
+        "promised_effect": true,
+        "fault_reached": false
+      }
+    },
+    "fault": {
+      "native": "passed",
+      "observer": {
+        "promised_effect": false,
+        "fault_reached": true
+      },
+      "reachability": {
+        "kind": "browser-binding",
+        "hits": 1,
+        "edits_reached": [
+          0
+        ]
+      }
+    },
+    "restored": {
+      "native": "passed",
+      "observer": {
+        "promised_effect": true,
+        "fault_reached": false
+      }
+    }
+  },
+  "original_source_unchanged": true,
+  "verdict": "SURVIVED",
+  "error": null,
+  "reach_control": {
+    "native": "failed",
+    "exit_code": 1,
+    "errors": [
+      "Error: e2e-probe reachability control: the selected test ran the faulted code [3f9a1c2e7b4d6a80:0]"
+    ],
+    "attributable": true,
+    "edits_marked": [],
+    "edits": [
+      {
+        "edit_index": 0,
+        "phase": "reach-control",
+        "native": "failed",
+        "attributable": true,
+        "exit_code": 1,
+        "errors": [
+          "Error: e2e-probe reachability control: the selected test ran the faulted code [3f9a1c2e7b4d6a80:0]"
+        ]
+      }
+    ]
+  },
+  "verification": {
+    "V3": {
+      "verdict": "FAIL",
+      "reason": "Promised fault reached with wrong state; selected test survived"
+    }
+  },
+  "behavior_proof": true
+}

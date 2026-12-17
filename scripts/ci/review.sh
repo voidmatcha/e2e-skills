@@ -1297,11 +1297,11 @@ for verdict in ("CONFIRMED", "FALSE-POSITIVE", "NEEDS-CONTEXT"):
         )
 
 # IV4 — e2e-debugger classifies inline, ships the memo's failure-handling lines
-# unchanged in failure-rules.md, keeps the deterministic flake check, and keeps
+# unchanged in references/failure-rules.md, keeps the deterministic flake check, and keeps
 # the inline repair path when it hands a repair to the official healer.
 import hashlib
 safe_fix = read("skills/e2e-debugger/SKILL.md")
-rules_path = pathlib.Path("skills/e2e-debugger/failure-rules.md")
+rules_path = pathlib.Path("skills/e2e-debugger/references/failure-rules.md")
 # sha256 of the `When a test fails:` lines of test-authoring memo v5.
 SAFE_FIX_RULES_SHA256 = "8bbaa9b4cba7c52f3feee8f5fdda99a43486688b1fed4b04caf35680e48b9721"
 if not rules_path.is_file():
@@ -1326,7 +1326,7 @@ for anchor in (
     "ENV:",
     "Run without asking",
     "Ask first",
-    "`failure-rules.md`",
+    "`references/failure-rules.md`",
     "--repeat-each=3 --retries=0 --workers=1",
     "describe.configure({ retries })` overrides `--retries=0`",
     "--config retries=0",
@@ -1550,8 +1550,16 @@ def installation_guide(path, text, errors):
 
 def check_manual_clone_contract(path, text, errors):
     text = installation_guide(path, text, errors)
+    # The manual clone is pinned to the release tag like the skills CLI ref,
+    # so the linked copies match the pinned scanner.
+    try:
+        import json
+        release = json.loads(pathlib.Path(".claude-plugin/plugin.json").read_text(encoding="utf-8"))["version"]
+    except (OSError, ValueError, KeyError):
+        release = "unknown"
     required = (
-        'git clone https://github.com/voidmatcha/e2e-skills.git '
+        f'git clone --branch v{release} --depth 1 '
+        'https://github.com/voidmatcha/e2e-skills.git '
         '"$HOME/.claude/e2e-skills"',
         'mkdir -p "$HOME/.claude/skills"',
         "for skill in playwright-test-generator e2e-reviewer e2e-debugger; do",
@@ -1566,7 +1574,7 @@ def check_manual_clone_contract(path, text, errors):
         errors.append(
             f"README i18n parity: {path} manual Claude Code clone must expose "
             "three direct per-skill roots, refuse to link over an existing same-named "
-            "skill, and document /skills verification"
+            "skill, document /skills verification, and clone the release tag"
         )
     if "~/.claude/skills/e2e-skills" in text:
         errors.append(
@@ -1582,8 +1590,8 @@ def check_codex_install_and_delegation_contract(path, text, errors):
     # Codex commands; `--all` creates a dot-directory per supported agent, so it
     # is only mentioned with a warning.
     shared_cli = (
-        "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.5 --skill '*' -g -a claude-code   # Claude Code\n"
-        "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.5 --skill '*' -g -a codex         # Codex"
+        "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 --skill '*' -g -a claude-code   # Claude Code\n"
+        "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 --skill '*' -g -a codex         # Codex"
     )
     if text.count(shared_cli) != 1:
         errors.append(

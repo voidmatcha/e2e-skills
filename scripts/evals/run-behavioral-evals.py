@@ -246,9 +246,7 @@ def render_prompt(case: dict, variant: str, repo: Path = ROOT) -> str:
         reference_payload = ""
         if case["skill"] == "playwright-test-generator":
             reference_sections = []
-            for reference_path in sorted(skill_path.parent.glob("*.md")):
-                if reference_path == skill_path:
-                    continue
+            for reference_path in sorted((skill_path.parent / "references").glob("*.md")):
                 relative = reference_path.relative_to(skill_path.parent).as_posix()
                 reference_sections.append(
                     f"BEGIN_TRUSTED_SKILL_SNAPSHOT {case['skill']}/{relative}\n"

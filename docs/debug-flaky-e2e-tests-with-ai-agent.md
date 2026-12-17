@@ -67,21 +67,21 @@ Ask in plain language, for example `This test is flaky, find out why.` or `This 
 
 - narrows the command to the one named test (Playwright `file:line`, checked with `--list`; for Cypress, a verified title filter or a sole test in the spec, otherwise it stops and asks before a wider run);
 - shows the exact narrowed command and asks once before the first run, unless your request already approved it;
-- reruns the test three times with retries off (Playwright `--repeat-each=3 --retries=0`, Cypress three runs with `--config retries=0`);
+- reruns the test three times with retries off: Playwright `--repeat-each=3 --retries=0 --workers=1` (one worker, so the copies cannot collide on shared data; when the spec sets `describe.configure({ retries })`, which overrides `--retries=0`, it judges each copy by its first attempt), Cypress three runs with `--config retries=0`;
 - on mixed results, reports **FLAKY** with the suspected race and a proposed fix for you to approve, and changes nothing;
 - on three passes, reports UNCLEAR (not reproduced) and stops;
-- on three failures, classifies the cause as APP-REGRESSION (reported, product code untouched), ENV, UNCLEAR, or a test defect it repairs in test files only, without weakening any assertion; a repaired spec must not gain new P0 scanner findings and must pass three more reruns.
+- on three failures, classifies the cause as APP-REGRESSION (reported, product code untouched), ENV, UNCLEAR, or a test defect it repairs in test files only, without weakening any assertion; a repaired spec must not gain new P0 scanner findings and must pass three more reruns. If the scanner cannot start because Node.js is unavailable, that scan does not block the repair and the report says it was not run.
 
 To find flaky patterns across a suite before they fail in CI, ask [`e2e-reviewer`](../skills/e2e-reviewer/SKILL.md) to review the folder. It flags hard-coded sleeps (`#9`), flaky locators and order-dependent tests (`#10`), missing `await` on assertions and actions (`#15`, `#16`) and module-level mutable state (`#19`), which persists across tests in one Playwright worker while each parallel worker keeps its own copy ([catalog](e2e-test-smells.md)).
 
 ## Install
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.5 --skill '*' -g -a claude-code   # Claude Code
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.5 --skill '*' -g -a codex         # Codex
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 --skill '*' -g -a claude-code   # Claude Code
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 --skill '*' -g -a codex         # Codex
 ```
 
-Start a new session after installing. Other agents and the plugin route are in the [installation guide](installation.md). The optional [test-authoring memo](test-authoring-memo.md#failure-handling) puts the same failure-handling rules in your project's `AGENTS.md` or `CLAUDE.md` for every agent session.
+Start a new session after installing. Other agents and the plugin route are in the [installation guide](installation.md). The optional [test-authoring memo](test-authoring-memo.md#failure-handling) puts the same failure-handling rules in your project's `AGENTS.md` or `CLAUDE.md` for every agent session. For how `e2e-debugger` compares with Playwright's healer agent and other debugging skills, see [which skills help with Playwright and Cypress E2E testing](claude-code-codex-skills-for-playwright-cypress.md).
 
 ## Limits
 

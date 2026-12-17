@@ -7,4 +7,4 @@ Before declaring official agents missing, check host metadata and the project an
 
 `browser_get_config` reports browser MCP settings, not the Playwright Test project's effective configuration. Do not call it for this readiness check or use it as project/origin evidence. Use reviewed project configuration, effective non-secret environment and verified launch evidence; unresolved configuration or scope remains BLOCKED. A listed tool may be unavailable in a test-server session, and a child's setup does not initialize its parent. Do not repeat an unchanged setup/unavailable error or initialize a browser/test merely to obtain configuration evidence. Carry this distinction into the delegated context.
 
-Missing prerequisites: show the relevant path in `../setup-guide.md` and stop; do not run setup commands or change host configuration.
+Missing prerequisites: show the relevant path in `references/setup-guide.md` and stop; do not run setup commands or change host configuration.

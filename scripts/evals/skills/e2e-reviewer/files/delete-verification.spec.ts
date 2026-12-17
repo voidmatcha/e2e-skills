@@ -34,6 +34,8 @@ test('should delete a profile', async ({ page }) => {
 // FALSE POSITIVE — non-entity "remove" (editor text), not a deletion of a record.
 test('should remove selected text from the editor', async ({ page }) => {
   await page.goto('/editor');
+  await page.getByRole('textbox').fill('draft paragraph');
+  await expect(page.getByRole('textbox')).toHaveValue('draft paragraph');
   await page.getByRole('textbox').selectText();
   await page.keyboard.press('Delete');
   await expect(page.getByRole('textbox')).toBeEmpty();

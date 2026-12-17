@@ -2,21 +2,21 @@
 
 Static Playwright and Cypress test review with configuration context. The scanner reports mechanically confirmed findings and unconfirmed candidates; an LLM checks intent and context before its final semantic verdict. Runtime proof is EXPERIMENTAL, requires an explicit user request and approval, and is never offered during an ordinary review. Scanning never starts a probe.
 
-The commands below pin `3.10.5` and work after that version is published.
+The commands below pin `3.10.6` and work after that version is published.
 
 Requires Node.js 22+. The scan, check and unified CLIs do not require Python. Probe execution additionally requires a trusted, prepared project.
 
 ## Run with npx
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.5 e2e-skills-scan --scan /absolute/project/tests --format text
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.5 e2e-skills-check discover --explain assertion /absolute/project tests/example.spec.ts
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills-scan --scan /absolute/project/tests --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills-check discover --explain assertion /absolute/project tests/example.spec.ts
 ```
 
 Or install locally:
 
 ```bash
-npm install --save-dev @voidmatcha/e2e-skills-scanner@3.10.5
+npm install --save-dev @voidmatcha/e2e-skills-scanner@3.10.6
 npx e2e-skills-scan --scan ./tests --format json
 npx e2e-skills-check --help
 ```
@@ -32,12 +32,12 @@ The reviewer skill includes its own scanner, so reviewing an existing project do
 The unified CLI provides `e2e-skills install`, `doctor`, `guidance`, `scan` and `check`:
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.5 e2e-skills install --host codex --project /absolute/playwright-project --dry-run
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.5 e2e-skills install --host codex --project /absolute/playwright-project
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.5 e2e-skills doctor --host codex --project /absolute/playwright-project
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.5 e2e-skills guidance --host codex --project /absolute/playwright-project --memo --policy --dry-run
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.5 e2e-skills scan /absolute/playwright-project/tests --format json
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.5 e2e-skills check --help
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills install --host codex --project /absolute/playwright-project --dry-run
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills install --host codex --project /absolute/playwright-project
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills doctor --host codex --project /absolute/playwright-project
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills guidance --host codex --project /absolute/playwright-project --memo --policy --dry-run
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills scan /absolute/playwright-project/tests --format json
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills check --help
 ```
 
 Command and option parsing for `install`, `doctor` and `guidance` uses the pinned MIT-licensed [Commander.js](https://github.com/tj/commander.js) package. Scanner and check arguments are passed through to their existing CLIs.
@@ -192,7 +192,7 @@ node src/check-cli.mjs probe \
   --execute --trust-checkout --approve-sha256 REVIEWED_PREVIEW_DIGEST
 ```
 
-Probe execution requires a trusted, prepared project. The bundled Node runner is byte-identical to the skill's `run-probe.mjs`; a parity test guards that copy. It freezes commands and source hashes, then runs normal, changed and restored copies. Commands retain host and network access. No dependencies, browser, project, observer or test command are installed or inferred. Output directories must be fresh and outside the source project. `SURVIVED` is an observed result, not a passing quality gate; inspect the verdict, not just exit status.
+Probe execution requires a trusted, prepared project. The bundled Node runner is byte-identical to the skill's `run-probe.mjs`; a parity test guards that copy. It freezes commands and source hashes, then runs normal, changed and restored copies; extra runs may follow those three. Commands retain host and network access. No dependencies, browser, project, observer or test command are installed or inferred. Output directories must be fresh and outside the source project. `SURVIVED` also needs proof that the selected test ran the changed code; without it the verdict is `CANNOT_VERIFY`. `SURVIVED` is an observed result, not a passing quality gate; inspect the verdict, not just exit status.
 
 ## Glossary
 
@@ -202,7 +202,7 @@ Terms used in the text report, one line each:
 
 - **P0 candidate** (`[P0?]`): an unconfirmed candidate that would be P0 if confirmed; it fails the run only with `--fail-on p0-candidate`.
 - **LLM-TRIAGE**: a candidate the scanner could not confirm mechanically; confirm or reject it with the `e2e-reviewer` skill or by hand.
-- **REVIEW-HINT** (`[P2?][REVIEW-HINT]`): a candidate shape that source review showed is rarely the defect its pattern names, such as `>= 0` on a coordinate or difference, a discarded `undefined` catch fallback on a supported action, an assertion gate based only on run configuration, a catch or self-checking cleanup gate in an after-hook, mock dispatch or plumbing inside a `page.route`/`cy.intercept` handler, a catch inside a `toPass`/`expect.poll` retry whose own check still has to pass, a recovery or optional-prompt gate followed by an unconditional assertion, or a file outside every Playwright `testDir` that neither framework uses and no E2E file imports. A verify/assert helper parameter the helper never reads (`unused-expected-parameter`, #8) is listed the same way, because the defect it points to sits at each call site, which the scanner does not judge. It stays listed under its pattern ID with the reason, but at P2, outside the P0 candidate count and all `--fail-on` gates, including `any`, which counts only confirmed findings. JSON marks it with `reviewHint: { rule, reason }`.
+- **REVIEW-HINT** (`[P2?][REVIEW-HINT]`): a candidate shape that source review showed is rarely the defect its pattern names, such as `>= 0` on a coordinate or difference, a discarded `undefined` catch fallback on a supported action, an assertion gate based only on run configuration, a catch or self-checking cleanup gate in an after-hook, mock dispatch or plumbing inside a `page.route`/`cy.intercept` handler, a catch inside a `toPass`/`expect.poll` retry whose own check still has to pass, a recovery or optional-prompt gate followed by an unconditional assertion, or a file outside every Playwright `testDir` that neither framework uses and no E2E file imports. A verify/assert helper parameter the helper never reads (`unused-expected-parameter`, #8) is listed the same way, because the defect it points to sits at each call site, which the scanner does not judge. A presence check narrowed only by `filter({ hasNotText })` or `filter({ hasNot })` (`negative-filter-oracle`, #2) is listed the same way, because whether it is the test's only proof of the outcome needs review. It stays listed under its pattern ID with the reason, but at P2, outside the P0 candidate count and all `--fail-on` gates, including `any`, which counts only confirmed findings. JSON marks it with `reviewHint: { rule, reason }`.
 - **Coverage: BOUNDED**: the scan runs a fixed set of rule checks, not the full 24-pattern taxonomy; `discovery` says whether those checks finished on all requested code.
 - **INCOMPLETE**: some locations were not analysed, so they were not checked; exit 0 with `--allow-incomplete` is not a clean result for them.
 - **analysis-unknown**: the analyser met a source shape it does not support, so that location was not analysed.
@@ -222,17 +222,17 @@ Package and installed-skill checks cover separate distribution paths. Linux used
 
 ### Independent project execution
 
-On 2026-10-21, the packed, locally installed CLI ran React Router's existing `Supports React Server Functions side-effect redirects` test at upstream commit `7aea711dd1ae2bc5a076d13ff17291829690fa74`. The original test passed, changing its literal `toHaveText` expectation failed at the selected assertion on line 2150, and a fresh restored copy passed. Each native report contained one Chromium test with one worker, no retries and no skips. The runner returned `ASSERTION_SENSITIVE` and verified unchanged source hashes. The plan, native reports and independent report audit are retained under `$HOME/.cache/e2e-skills-bench/independent-react-router-probe-20261021-v1/`.
+On 2026-10-21, the packed, locally installed CLI ran React Router's existing `Supports React Server Functions side-effect redirects` test at upstream commit `7aea711dd1ae2bc5a076d13ff17291829690fa74`. The original test passed, changing its literal `toHaveText` expectation failed at the selected assertion on line 2150, and a fresh restored copy passed. Each native report contained one Chromium test with one worker, no retries and no skips. The runner returned `ASSERTION_SENSITIVE` and verified unchanged source hashes. This is an unpublished local measurement (2026-10-21): the plan, native reports and report audit were kept on the maintainer's machine and are not published.
 
-Two additional existing OSS tests also returned `ASSERTION_SENSITIVE`: TanStack Router (`ed5577593a749b8c7193cc7b5d945fd084bfac2f`, `match-params.spec.ts:42`) and SvelteKit (`c7476484fa0bb7be0447f9b8c985e17db24f7072`, embed `test.js:13`). Each ran normal PASS, mutation FAIL at the selected assertion, and restored PASS, with one test, no retries or skips and unchanged original app/test bytes. Their existing fixtures used pinned published dependencies rather than full upstream workspace builds. Six native reports and their hashes were independently reread; initial setup failures remain retained under `$HOME/.cache/e2e-skills-bench/independent-native-v2-20261021-v1/`.
+Two additional existing OSS tests also returned `ASSERTION_SENSITIVE`: TanStack Router (`ed5577593a749b8c7193cc7b5d945fd084bfac2f`, `match-params.spec.ts:42`) and SvelteKit (`c7476484fa0bb7be0447f9b8c985e17db24f7072`, embed `test.js:13`). Each ran normal PASS, mutation FAIL at the selected assertion, and restored PASS, with one test, no retries or skips and unchanged original app/test bytes. Their existing fixtures used pinned published dependencies rather than full upstream workspace builds. Six native reports and their hashes were independently reread; initial setup failures were kept. Unpublished local measurement (2026-10-21).
 
 These are three selected existing OSS tests and V2 evidence only. Project preparation required a locked dependency install, two upstream core builds, a wrapper and explicit dependency mounts. Those external dependencies are neither frozen by the approval digest nor forced read-only. These V2 results do not establish automatic setup or generic mutation coverage; the earlier V3 detection/survival pair uses authored controls.
 
-A separate packed v13 run exercised the existing MSW Remix test `receives mocked responses on browser runtime` at commit `6da9367a877ba550b95b74343d1349c487d744d8`. Omitting its direct POST and full `.then()` chain produced normal PASS, a linked `locator.waitFor` failure at the original test's line 18, and restored PASS (`DETECTED`). An external observer recorded the real button click, POST, service-worker response and DOM; the changed copy retained the click but lost the request and effect. Original app/test bytes remained unchanged. The first attempt exhausted the whole test timeout and remains `CANNOT_VERIFY`; a separate attempt set a 5-second action timeout in external configuration so the existing wait failed before the test deadline. Native reports and observer hashes were independently reread under `$HOME/.cache/e2e-skills-bench/independent-msw-remix-probe-20261021-1792584912/`. This is one mocked-backend workflow, not real-server persistence proof. The injected fault removes response/UI callbacks too, and the click demonstrates trigger reach, not line coverage.
+A separate packed v13 run exercised the existing MSW Remix test `receives mocked responses on browser runtime` at commit `6da9367a877ba550b95b74343d1349c487d744d8`. Omitting its direct POST and full `.then()` chain produced normal PASS, a linked `locator.waitFor` failure at the original test's line 18, and restored PASS (`DETECTED`). An external observer recorded the real button click, POST, service-worker response and DOM; the changed copy retained the click but lost the request and effect. Original app/test bytes remained unchanged. The first attempt exhausted the whole test timeout and remains `CANNOT_VERIFY`; a separate attempt set a 5-second action timeout in external configuration so the existing wait failed before the test deadline. Native reports and observer hashes were independently reread (unpublished local measurement, 2026-10-21). This is one mocked-backend workflow, not real-server persistence proof. The injected fault removes response/UI callbacks too, and the click demonstrates trigger reach, not line coverage.
 
-On 2026-10-22, SvelteKit's existing `non-GET requests evict cached responses with hashed keys` test at commit `c7476484fa0bb7be0447f9b8c985e17db24f7072` returned `DETECTED`: normal PASS, POST omission FAIL at `client.test.js:350`, restored PASS. The upstream route, server handler and test bytes were preserved in extracted scaffolding with pinned published dependencies. A separate browser observer confirmed `update` execution through CDP coverage, one POST and server cookie count 1 in normal/restored phases, and no POST/count 0 in the changed phase. Independent audit checked all three native reports and upstream Git blobs. A separately authored visibility-only control returned `SURVIVED`; it is a control on the same case, not an additional upstream defect. Evidence: `$HOME/.cache/e2e-skills-bench/real-server-post-20261022-v1/`. This covers one real HTTP/cookie-state case. The observer uses a separate context; full-app execution, durable database writes and automatic setup remain unverified.
+On 2026-10-22, SvelteKit's existing `non-GET requests evict cached responses with hashed keys` test at commit `c7476484fa0bb7be0447f9b8c985e17db24f7072` returned `DETECTED`: normal PASS, POST omission FAIL at `client.test.js:350`, restored PASS. The upstream route, server handler and test bytes were preserved in extracted scaffolding with pinned published dependencies. A separate browser observer confirmed `update` execution through CDP coverage, one POST and server cookie count 1 in normal/restored phases, and no POST/count 0 in the changed phase. Independent audit checked all three native reports and upstream Git blobs. A separately authored visibility-only control returned `SURVIVED`; it is a control on the same case, not an additional upstream defect. Evidence: unpublished local measurement (2026-10-22). This covers one real HTTP/cookie-state case. The observer uses a separate context; full-app execution, durable database writes and automatic setup remain unverified.
 
-A separate targeted inspection of eight app-source files in two local OSS checkouts found one supported POST omission candidate and seven unsupported files. The candidate, Cal.com's Basecamp project selector at commit `e91bb0c38251b0ee6f87eec70ce4940822fb0cf3`, has no matching existing E2E test in the inspected Playwright directory; its API also needs authentication, integration credentials and an external Basecamp request. It was not executed. Discovery evidence is retained under `$HOME/.cache/e2e-skills-bench/post-app-candidate-survey-20261021-1792579907/`. These selected files are a feasibility inspection, not a representative coverage or detection-rate benchmark.
+A separate targeted inspection of eight app-source files in two local OSS checkouts found one supported POST omission candidate and seven unsupported files. The candidate, Cal.com's Basecamp project selector at commit `e91bb0c38251b0ee6f87eec70ce4940822fb0cf3`, has no matching existing E2E test in the inspected Playwright directory; its API also needs authentication, integration credentials and an external Basecamp request. It was not executed. Discovery evidence: unpublished local measurement (2026-10-21). These selected files are a feasibility inspection, not a representative coverage or detection-rate benchmark.
 
 <details>
 <summary>Developer detail: implemented detector slices and known limits</summary>

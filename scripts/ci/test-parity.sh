@@ -315,7 +315,7 @@ file="docs/e2e-test-smells.md"
 backup "$file"
 mutate \
   "$file" \
-  "| #19 | Module-level mutable state in test code | Top-level (column-0) mutable state in a test utility or POM — an initialised \`let\`, a \`var\`, or a mutated \`const\` container — persists across tests within a long-lived worker. Independent worker copies can generate the same supposedly unique value during parallel execution. | Move mutable state behind per-test setup (\`beforeEach\`, fixtures, or factories), or use runtime-unique values such as \`Date.now()\` plus random data or \`testInfo\`-scoped identifiers. |" \
+  "| #19 | Module-level mutable state in test code | Top-level (column-0) mutable state in a test utility or POM (an initialised \`let\`, a \`var\`, or a mutated \`const\` container) persists across tests within a long-lived worker. Independent worker copies can generate the same supposedly unique value during parallel execution. | Move mutable state behind per-test setup (\`beforeEach\`, fixtures, or factories), or use runtime-unique values such as \`Date.now()\` plus random data or \`testInfo\`-scoped identifiers. |" \
   "| #19 | Module-level mutable state in test code | Top-level (column-0) mutable state persists across tests within a worker. |"
 assert_fails \
   "Check 1c — docs taxonomy row must keep four columns" \
@@ -1169,8 +1169,8 @@ for file in README.ko.md README.ja.md README.zh-cn.md; do
   backup "$file"
   mutate \
     "$file" \
-    "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.5 --skill '*' -g -a codex " \
-    "npx --yes skills@1.5.21 add voidmatcha/e2e-skillz#v3.10.5 --skill '*' -g -a codex "
+    "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 --skill '*' -g -a codex " \
+    "npx --yes skills@1.5.21 add voidmatcha/e2e-skillz#v3.10.6 --skill '*' -g -a codex "
   assert_fails \
     "README i18n parity — $file install command drift" \
     "$file canonical install commands differ from README.md"
@@ -1194,16 +1194,28 @@ file="docs/installation.md"
 backup "$file"
 mutate \
   "$file" \
-  'git clone https://github.com/voidmatcha/e2e-skills.git "$HOME/.claude/e2e-skills"' \
-  'git clone https://github.com/voidmatcha/e2e-skills.git ~/.claude/skills/e2e-skills'
+  'https://github.com/voidmatcha/e2e-skills.git "$HOME/.claude/e2e-skills"' \
+  'https://github.com/voidmatcha/e2e-skills.git ~/.claude/skills/e2e-skills'
 assert_fails \
   "README manual clone — nested bundle path rejected" \
   "README.md manual Claude Code clone must expose three direct per-skill roots"
 restore "$file"
 
+# The manual clone is pinned to the release tag; a clone of the moving default
+# branch would not match the pinned scanner.
+backup "$file"
+mutate_all \
+  "$file" \
+  'git clone --branch v' \
+  'git clone --branch x'
+assert_fails \
+  "README manual clone: unpinned clone rejected" \
+  "README.md manual Claude Code clone must expose three direct per-skill roots"
+restore "$file"
+
 # e2e-debugger ships the memo's failure-handling lines unchanged and keeps its
 # flake check and inline repair fallback.
-file="skills/e2e-debugger/failure-rules.md"
+file="skills/e2e-debugger/references/failure-rules.md"
 backup "$file"
 mutate "$file" "Never change product code to make a test pass unless the user asked for that change." "Avoid changing product code."
 assert_fails "e2e-debugger — edited failure rules rejected" \
@@ -1239,8 +1251,8 @@ restore "$file"
 file="README.md"
 backup "$file"
 mutate "$file" \
-  $'```bash\nnpx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.5 e2e-skills scan tests/ --format text\n```' \
-  $'```bash\nnpx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.5 e2e-skills scan tests/ --format text --fail-on p0\n```'
+  $'```bash\nnpx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills scan tests/ --format text\n```' \
+  $'```bash\nnpx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills scan tests/ --format text --fail-on p0\n```'
 assert_fails "README quick start — read-only scan is required first" \
   "README.md quick start must follow scan, install order"
 restore "$file"
@@ -1257,8 +1269,8 @@ file="README.md"
 backup "$file"
 mutate \
   "$file" \
-  "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.5 --skill '*' -g -a claude-code " \
-  "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.5 -g --all "
+  "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 --skill '*' -g -a claude-code " \
+  "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 -g --all "
 assert_fails \
   "README install — the Claude Code and Codex commands are required" \
   "README.md install must lead with exactly one Claude Code and Codex skills CLI block"
@@ -1268,7 +1280,7 @@ restore "$file"
 # fresh install is the same release `doctor` bundles.
 file="README.md"
 backup "$file"
-mutate_all "$file" "add voidmatcha/e2e-skills#v3.10.5 " "add voidmatcha/e2e-skills "
+mutate_all "$file" "add voidmatcha/e2e-skills#v3.10.6 " "add voidmatcha/e2e-skills "
 assert_fails \
   "README install — skills must be pinned to the release tag" \
   "README.md skills install ref and scanner pins must all name release"
@@ -1276,7 +1288,7 @@ restore "$file"
 
 file="README.md"
 backup "$file"
-mutate_all "$file" "e2e-skills-scanner@3.10.5 e2e-skills scan tests/" "e2e-skills-scanner@3.9.0 e2e-skills scan tests/"
+mutate_all "$file" "e2e-skills-scanner@3.10.6 e2e-skills scan tests/" "e2e-skills-scanner@3.9.0 e2e-skills scan tests/"
 assert_fails \
   "README install — scanner pin must match the skills release" \
   "README.md skills install ref and scanner pins must all name release"

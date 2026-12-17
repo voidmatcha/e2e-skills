@@ -1,0 +1,60 @@
+{
+  "candidate": "tests/logout.spec.ts",
+  "runner": "playwright",
+  "test_selector": "logs the user out",
+  "mode": "behavior-fault",
+  "phases": {
+    "normal": {
+      "native": "passed",
+      "observer": {
+        "promised_effect": true,
+        "fault_reached": false
+      }
+    },
+    "fault": {
+      "native": "passed",
+      "observer": {
+        "promised_effect": false,
+        "fault_reached": false
+      },
+      "reachability": {
+        "kind": "browser-binding",
+        "hits": 0,
+        "edits_reached": []
+      },
+      "test_reachability": {
+        "channel": "loopback-collector",
+        "hits": 0,
+        "bounded": true,
+        "window": {
+          "start": 1797504309348,
+          "end": 1797504312403
+        },
+        "hits_in_window": 0,
+        "edits_reached": [],
+        "edits_reached_server": [],
+        "edits_seen_unbounded": [],
+        "complete": false,
+        "seen_complete": false
+      }
+    },
+    "restored": {
+      "native": "passed",
+      "observer": {
+        "promised_effect": true,
+        "fault_reached": false
+      }
+    }
+  },
+  "original_source_unchanged": true,
+  "verdict": "CANNOT_VERIFY",
+  "error": "fault was not reached: neither the observer binding nor the selected test run recorded a hit on every edited statement (observer edits reached: [], test-run edits seen: []); the browser binding sees only browser code the observer runs, server code reports through the test-run collector, so exercise the edited statement in the test and check that the loopback hit is not blocked; source comments and booleans are not proof",
+  "verification": {
+    "V3": {
+      "verdict": "CANNOT_VERIFY",
+      "reason": "fault not reached"
+    }
+  },
+  "behavior_proof": false,
+  "fault_reach": []
+}

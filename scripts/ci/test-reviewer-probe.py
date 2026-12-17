@@ -39,10 +39,21 @@ class NodeRunner:
     def run_command(self, *args): return self.call('runCommand', args)
 
 sha = lambda data: hashlib.sha256(data).hexdigest()
-NATIVE = '''import json,os,pathlib
+NATIVE = '''import json,os,pathlib,urllib.request
 p=pathlib.Path.cwd();fault='BROKEN' in (p/'app.js').read_text();phase=os.environ['E2E_PROBE_PHASE'];policy=(p/'policy.txt').read_text()
-failed=(fault and policy in ('detected','other')) or (phase=='restored' and policy=='restoredfail')
-message='unrelated failure' if policy=='other' else 'AssertionError: expected transfer but received old at test.spec.ts:25:3'
+sources=[f.read_text(errors='ignore') for f in p.rglob('*') if f.is_file() and f.suffix in ('.js','.jsx','.ts','.tsx','.mjs','.cjs')]
+thrown=[json.loads(t.split('throw new Error(',1)[1].split(')',1)[0]) for t in sources if 'throw new Error(' in t]
+# 'partial': the test reaches only edit 0, so only edit 0's control throw fails it.
+control=policy not in ('unreached','caught','server','serverblocked') and any('reachability control' in text for text in sources) and not (policy=='partial' and not thrown[0].endswith(':0]'))
+if policy in ('caught','server'):
+    # The app swallows the throw, but the edited code posts its test-run hit.
+    for text in sources:
+        for chunk in text.split('fetch?.("')[1:]:
+            url=chunk.split('"',1)[0];token=chunk.split('token')[1].split(':',1)[1].split(',',1)[0].strip(chr(34)+chr(92))
+            index=int(chunk.split('edit_index')[1].split(':',1)[1].split(chr(92),1)[0].split('}',1)[0])
+            urllib.request.urlopen(urllib.request.Request(url,data=json.dumps({'token':token,'edit_index':index}).encode(),method='POST'),timeout=5).read()
+failed=control or (fault and policy in ('detected','other')) or (fault and policy=='flaky' and phase!='fault-confirm') or (phase=='restored' and policy=='restoredfail')
+message=('unrelated failure' if policy=='controlother' else 'Error: '+thrown[0]) if control else 'unrelated failure' if policy=='other' else 'AssertionError: expected transfer but received old at test.spec.ts:25:3'
 if policy=='sourcechanged':(p/'app.js').write_text('MUTATED')
 status='failed' if failed else 'passed'
 r={'config':{'workers':1},'suites':[{'specs':[{'title':'copies content','file':'test.spec.ts','tests':[{'expectedStatus':'passed','results':[{'status':status,'retry':0,'errors':[{'message':message}] if failed else []}]}]}]}]}
@@ -54,9 +65,11 @@ p=pathlib.Path.cwd();broken='BROKEN' in (p/'app.js').read_text()
 e=p/'observed.json';e.write_text(json.dumps({'actual_content':'old' if broken else 'transferred'}))
 # Synthetic runtime receipt: contract fixture, not browser execution evidence.
 cfg=json.loads(os.environ.get('E2E_PROBE_REACHABILITY','null'))
+# 'server'/'serverblocked': the edit is server code the observer's page binding cannot see.
+server=(p/'policy.txt').read_text() in ('server','serverblocked')
 if broken and cfg:
-    pathlib.Path(cfg['artifact']).write_text(''.join(json.dumps({**{k:cfg[k] for k in ('token','path','phase','project')},'edit_index':index,'url':'synthetic://fixture'})+'\\n' for index in range(cfg['edit_count'])))
-print(json.dumps({'project':str(p),'promised_effect':not broken,'fault_reached':broken,'evidence':[{'path':'observed.json','sha256':hashlib.sha256(e.read_bytes()).hexdigest()}]}))
+    server or pathlib.Path(cfg['artifact']).write_text(''.join(json.dumps({**{k:cfg[k] for k in ('token','path','phase','project')},'edit_index':index,'url':'synthetic://fixture'})+'\\n' for index in range(cfg['edit_count'])))
+print(json.dumps({'project':str(p),'promised_effect':not broken,'fault_reached':broken and not server,'evidence':[{'path':'observed.json','sha256':hashlib.sha256(e.read_bytes()).hexdigest()}]}))
 '''
 CYPRESS_NATIVE = '''import json,os,pathlib
 p=pathlib.Path.cwd();failed=os.environ['E2E_PROBE_PHASE']=='fault'
@@ -92,7 +105,109 @@ class Probe(unittest.TestCase):
     def run_probe(self):
         preview,_=self.invoke();self.assertEqual(preview['verdict'],'PREVIEW')
         return self.invoke(True,preview['approval_sha256'])[0]
-    def test_survived(self):self.assertEqual(self.run_probe()['verdict'],'SURVIVED')
+    def test_survived(self):
+        result=self.run_probe();self.assertEqual(result['verdict'],'SURVIVED')
+        self.assertEqual(result['reach_control']['native'],'failed')
+    def test_survival_needs_the_test_to_reach_the_fault(self):
+        # The observer reached the fault, but the selected test passes even when
+        # every edited statement throws: it never runs that code.
+        (self.source/'policy.txt').write_text('unreached');result=self.run_probe()
+        self.assertEqual(result['verdict'],'CANNOT_VERIFY')
+        self.assertEqual(result['reach_control']['native'],'passed')
+        self.assertIn('reachability control',result['error'])
+        self.assertEqual(result['verification']['V3']['verdict'],'CANNOT_VERIFY')
+    def test_unbounded_test_run_marker_is_supplementary(self):
+        # A custom runner gives no test-body window: the hit may come from
+        # setup or polling, so it cannot prove survival. The app swallows the
+        # control throw, so the control passes and the result is inconclusive.
+        (self.source/'policy.txt').write_text('caught');result=self.run_probe()
+        self.assertEqual(result['verdict'],'CANNOT_VERIFY');self.assertIn('reachability control',result['error'])
+        reach=result['phases']['fault']['test_reachability']
+        self.assertFalse(reach['bounded']);self.assertFalse(reach['complete']);self.assertEqual(reach['edits_seen_unbounded'],[0])
+        self.assertEqual(result['fault_reach'],['observer-binding','test-run-marker-unbounded'])
+    def test_server_side_hit_passes_the_reach_gate_but_not_survival(self):
+        # A server edit cannot call the observer's browser binding; its
+        # test-run hit lets the verdict path continue, but survival still
+        # needs an attributable control.
+        (self.source/'policy.txt').write_text('server');result=self.run_probe()
+        self.assertEqual(result['verdict'],'CANNOT_VERIFY');self.assertIn('reachability control',result['error'])
+        self.assertEqual(result['fault_reach'],['test-run-marker-unbounded'])
+        self.assertFalse(result['phases']['fault']['observer']['fault_reached']);self.assertEqual(result['reach_control']['native'],'passed')
+    def test_server_side_edit_without_any_hit_is_not_reached(self):
+        (self.source/'policy.txt').write_text('serverblocked');result=self.run_probe()
+        self.assertEqual(result['verdict'],'CANNOT_VERIFY')
+        self.assertIn('neither the observer binding nor the selected test run',result['error'])
+        self.assertNotIn('attachReachability(page) before navigation',result['error'])
+    def test_no_test_run_marker_falls_back_to_the_throwing_control(self):
+        result=self.run_probe();self.assertEqual(result['verdict'],'SURVIVED')
+        self.assertEqual(result['survival_reach'],'throw-control')
+        self.assertFalse(result['phases']['fault']['test_reachability']['complete'])
+    def test_confirm_detection_is_off_by_default(self):
+        (self.source/'policy.txt').write_text('flaky');result=self.run_probe()
+        self.assertEqual(result['verdict'],'DETECTED');self.assertNotIn('confirm_detection',result)
+    def test_confirm_detection_rejects_a_kill_that_does_not_repeat(self):
+        (self.source/'policy.txt').write_text('flaky');self.plan['confirm_detection']=True;result=self.run_probe()
+        self.assertEqual(result['verdict'],'CANNOT_VERIFY');self.assertIn('flaky',result['error'])
+        self.assertFalse(result['confirm_detection']['linked'])
+    def test_confirm_detection_keeps_a_repeated_kill(self):
+        (self.source/'policy.txt').write_text('detected');self.plan['confirm_detection']=True;result=self.run_probe()
+        self.assertEqual(result['verdict'],'DETECTED');self.assertTrue(result['confirm_detection']['linked'])
+    def test_confirm_detection_is_a_boolean_bound_into_the_approval(self):
+        base=self.invoke()[0]['approval_sha256'];self.plan['confirm_detection']=True
+        self.assertNotEqual(self.invoke()[0]['approval_sha256'],base)
+        self.plan['confirm_detection']='yes';self.assertEqual(self.invoke()[0]['verdict'],'ERROR')
+    def test_confirm_run_keeps_the_immutable_file_checks(self):
+        # A confirm-run wrapper that rewrites a copied test cannot reproduce a detection.
+        (self.source/'policy.txt').write_text('detected');self.plan['confirm_detection']=True
+        self.native(NATIVE.replace('raise SystemExit(1 if failed else 0)',"if phase=='fault-confirm': (p/'test.spec.ts').write_text('rewritten')\nraise SystemExit(1 if failed else 0)"))
+        result=self.run_probe()
+        self.assertEqual(result['verdict'],'CANNOT_VERIFY');self.assertIn('phase source/test changed: test.spec.ts',result['error'])
+    def test_unwritable_fault_target_closes_the_collector(self):
+        # A failed fault write after the collector starts must not leave the CLI running.
+        (self.source/'app.js').chmod(0o444);self.plan['edits'][0]['sha256']=sha((self.source/'app.js').read_bytes())
+        result=self.run_probe()
+        self.assertEqual(result['verdict'],'CANNOT_VERIFY');self.assertIn('EACCES',result['error'])
+    def test_extra_run_changing_the_original_reports_changed_integrity(self):
+        # The final snapshot covers the confirm run: a changed original is never reported unchanged.
+        (self.source/'policy.txt').write_text('detected');self.plan['confirm_detection']=True
+        original=json.dumps(str(self.source/'README.md'))
+        self.native(NATIVE.replace('raise SystemExit(1 if failed else 0)',"if phase=='fault-confirm': pathlib.Path("+original+").write_text('changed')\nraise SystemExit(1 if failed else 0)"))
+        result=self.run_probe()
+        self.assertEqual(result['verdict'],'CANNOT_VERIFY');self.assertIn('original source changed',result['error'])
+        self.assertIs(result['original_source_unchanged'],False);self.assertFalse(result['behavior_proof'])
+    def test_control_failing_for_an_unrelated_reason_is_not_survival(self):
+        # Only a failure carrying this run's injected control error counts.
+        (self.source/'policy.txt').write_text('controlother');result=self.run_probe()
+        self.assertEqual(result['verdict'],'CANNOT_VERIFY');self.assertIn('not with the injected control error',result['error'])
+        self.assertFalse(result['reach_control']['attributable']);self.assertFalse(result['behavior_proof'])
+    def test_two_edits_need_reach_for_each_edit(self):
+        # The test reaches edit 0 only: its control fails, edit 1's control passes.
+        app='function action() { WORKS; }\nfunction other() { ALSO; }';(self.source/'app.js').write_text(app)
+        self.plan['edits']=[{'path':'app.js','before':'WORKS;','after':'BROKEN;','sha256':sha(app.encode()),'kind':'source'},{'path':'app.js','before':'ALSO;','after':'BROKEN;','sha256':sha(app.encode()),'kind':'source'}]
+        for policy,verdict in (('survived','SURVIVED'),('partial','CANNOT_VERIFY')):
+            with self.subTest(policy=policy):
+                (self.source/'policy.txt').write_text(policy);result=self.run_probe()
+                self.assertEqual(result['verdict'],verdict,result['error'])
+                runs=result['reach_control']['edits'];self.assertEqual(runs[0]['phase'],'reach-control-0');self.assertTrue(runs[0]['attributable'])
+                if policy=='partial':
+                    self.assertEqual([r['edit_index'] for r in runs],[0,1]);self.assertFalse(runs[1]['attributable'])
+                    self.assertIn('no hit on edit 1',result['error']);self.assertFalse(result['behavior_proof'])
+                else: self.assertEqual(result['survival_reach'],'throw-control');self.assertTrue(result['reach_control']['attributable'])
+    def test_test_run_marker_switch_off_injects_no_fetch(self):
+        # reachability.test_run_marker false: no loopback fetch in any run, and
+        # survival rests on the attributable throwing control alone.
+        self.plan['reachability']['test_run_marker']=True;on,_=self.invoke()
+        self.plan['reachability']['test_run_marker']=False;off,_=self.invoke()
+        self.assertNotEqual(on['approval_sha256'],off['approval_sha256'])
+        result=self.run_probe();out=self.root/f'out{self.number}'
+        self.assertEqual(result['verdict'],'SURVIVED',result['error']);self.assertEqual(result['survival_reach'],'throw-control')
+        self.assertNotIn('test_reachability',result['phases']['fault'])
+        for phase in ('fault','reach-control'): self.assertNotIn('fetch',(out/phase/'project/app.js').read_text())
+        self.plan['reachability']['test_run_marker']='no';bad,_=self.invoke()
+        self.assertIn('test_run_marker must be a boolean',bad['error'])
+    def test_detection_skips_the_reachability_control(self):
+        (self.source/'policy.txt').write_text('detected');result=self.run_probe()
+        self.assertEqual(result['verdict'],'DETECTED');self.assertNotIn('reach_control',result)
     def test_detected(self):
         (self.source/'policy.txt').write_text('detected');self.assertEqual(self.run_probe()['verdict'],'DETECTED')
     def cypress_placeholder(self, script=CYPRESS_NATIVE, focused=False):

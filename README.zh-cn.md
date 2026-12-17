@@ -4,7 +4,7 @@
 
 <h1 align="center">E2E Skills</h1>
 
-<p align="center"><strong>找出在应用已经出问题时仍然通过的 Playwright 和 Cypress 测试。</strong></p>
+<p align="center"><strong>用于 Claude Code 和 Codex 的技能，找出在应用已经出问题时仍然通过的 Playwright 和 Cypress 测试。</strong></p>
 
 <p align="center">
   <a href="https://github.com/voidmatcha/e2e-skills"><img alt="Agent Skills" src="https://img.shields.io/badge/Agent_Skills-3-1FC07C?style=flat-square&labelColor=black"></a>
@@ -12,7 +12,7 @@
   <a href="https://github.com/openai/codex"><img alt="Codex" src="https://img.shields.io/badge/Codex-compatible-412991?style=flat-square&labelColor=black&logo=openai&logoColor=white"></a>
   <a href="https://playwright.dev"><img alt="Playwright | Cypress" src="https://img.shields.io/badge/Playwright_%7C_Cypress-supported-2EAD33?style=flat-square&labelColor=black&logo=playwright&logoColor=white"></a>
   <a href="#merged-upstream-fixes"><img alt="Merged PRs" src="https://img.shields.io/badge/merged_PRs-16-1FC07C?style=flat-square&labelColor=black&logo=github"></a>
-  <a href="https://github.com/vercel-labs/skills#supported-agents"><img alt="Runs in 55+ agents" src="https://img.shields.io/badge/runs_in-55%2B_agents-37B0E6?style=flat-square&labelColor=black"></a>
+  <a href="https://github.com/vercel-labs/skills#supported-agents"><img alt="Installs into 50+ agents" src="https://img.shields.io/badge/installs_into-50%2B_agents-37B0E6?style=flat-square&labelColor=black"></a>
   <a href="https://www.skills.sh/voidmatcha/e2e-skills"><img alt="Installs on skills.sh" src="https://img.shields.io/badge/skills.sh_installs-1k%2B-1FC07C?style=flat-square&labelColor=black"></a>
   <a href="https://www.kimi.ai/resources/software-testing-skills"><img alt="Listed in Kimi testing skills" src="https://img.shields.io/badge/%F0%9F%8E%89_listed_in-Kimi_testing_skills-8B5CF6?style=flat-square&labelColor=black"></a>
   <a href="./LICENSE"><img alt="License" src="https://img.shields.io/github/license/voidmatcha/e2e-skills?style=flat-square&labelColor=black&color=37B0E6"></a>
@@ -21,9 +21,9 @@
 <p align="center">
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <a href="README.ja.md">日本語</a> | <strong>简体中文</strong>
 </p>
-<!-- README-CANONICAL-REVISION: sha256=fcdd5f11fd364a21ce6321dce4513908088f4a7582ec110965713b4ee8ca1f91; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=b80c0abf4e5490f6f2e8ee45c917e4b7654a37483f402d402d539e1aff17d74b; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
-**false green 测试**指的是，即使它所命名的行为已经损坏，测试仍然通过的端到端测试（也称为 always-passing test 或 vacuous assertion）。`e2e-skills` 提供三个面向 Playwright 和 Cypress 端到端（E2E）测试的开源 skill，可配合 Claude Code、Codex 以及 50 多种其他 AI 编程 agent 使用，另附一个免费的命令行 scanner。它们帮你找出测试集中的 false green 测试，并协助编写和修复不会这样通过的测试。每条发现都写给 agent 直接处理：包含行号、证据和修复方法。
+**false green 测试**指的是，即使它所命名的行为已经损坏，测试仍然通过的端到端测试（也称为 always-passing test 或 vacuous assertion）。`e2e-skills` 提供三个面向 Playwright 和 Cypress 端到端（E2E）测试的开源 skill，已在 Claude Code 和 Codex 上测试，也可以通过 skills CLI 安装到 50 多种其他 AI 编程 agent，另附一个免费的命令行 scanner。它们帮你找出测试集中的 false green 测试，并协助编写和修复不会这样通过的测试。每条发现都写给 agent 直接处理：包含行号、证据和修复方法。
 
 - **它们很常见。** 在对 998 个公开仓库的调查中，主要由人维护的热门项目（1k+ star）约每 20 个就有 1 个存在检验登录、支付或数据删除等关键流程的 false green 测试；其中 7 个项目里，我们弄坏了功能，测试依然是绿的（[方法与局限](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)）。
 - **大多数都能检出。** 在测试前留出的两组真实缺陷上，scanner 加 front-door ESLint 配置找出候选，再由 Claude Opus 逐个验证，检出了维护者后来修复的 179 个 false green 中的 145 个，同时也标记了 314 行正确代码中的 57 行（[方法与局限](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)）。
@@ -33,53 +33,31 @@
 
 **可以一起使用。** best-practice skill 和 Playwright 官方 test agent 帮你编写测试；`e2e-skills` 检查你已有的测试，包括这些 agent 生成的测试。它也可以与 `eslint-plugin-playwright` 和 `eslint-plugin-cypress` 一起使用。
 
-<!-- Talk slide cover; source: https://voidmatcha.art/decks/green-isnt-proof-v311/slide01.jpg -->
-<p align="center">
-  <a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">
-    <img src="docs/assets/react-day-berlin-2026.jpg" alt="React Day Berlin 2026 — Green Isn’t Proof: Verifying AI-Generated React E2E Tests — Yongjae Lee" width="640" />
-  </a>
-  <br />
-  <sub><a href="https://gitnation.com/contents/green-isnt-proof-verifying-ai-generated-react-e2e-tests">React Day Berlin 2026 演讲</a><br /><a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">Green Isn’t Proof: Verifying AI-Generated React E2E Tests</a></sub>
-</p>
-
-<p align="center"><a href="https://www.kimi.ai/resources/software-testing-skills"><img src="docs/assets/kimi-software-testing-skills.png" alt="Kimi 官方网站的《AI Software Testing Skills for Smarter QA Automation》中收录的 e2e-skills" width="70%" /></a></p>
-
-<p align="center">
-  <sub>已收录于 Kimi 官方网站的《AI Software Testing Skills for Smarter QA Automation》页面。</sub>
-</p>
-
-<p align="center"><a href="https://github.com/user-attachments/assets/4457b99a-f6f4-4023-94d3-cbf3a48387d6"><img src="docs/assets/demo-short.gif" alt="一次重构去掉了 POST /api/like 调用。只看界面的测试通过；检查请求的测试因为没有发出 POST 而失败。" width="80%" /></a></p>
-
-<p align="center">
-  <sub>一次重构删掉了 POST /api/like 调用。由于界面显示 Liked，仅检查 UI 的测试仍然通过；检查请求的测试则会失败。第二个故障删掉了保存被拒绝时的回滚：成功路径的测试仍然通过，只有拒绝路径的测试失败。观看<a href="https://github.com/user-attachments/assets/4457b99a-f6f4-4023-94d3-cbf3a48387d6">完整视频</a>，或<a href="examples/optimistic-like-demo/README.md">亲自运行</a>。</sub>
-</p>
-
 ## 30 秒扫描 Playwright 和 Cypress 测试
 
 无需安装，不改动项目，只读（Node.js 22+）：
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.5 e2e-skills scan tests/ --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills scan tests/ --format text
 ```
 
 它会先输出已确认的问题，再输出待审查的候选。退出码 1 表示发现了已确认的严重（P0）问题。`INCOMPLETE` 表示部分代码未被分析；请扫描 E2E 目录，而不是仓库根目录（[scanner 指南](docs/scanner-cli.md)）。
 
 ## 安装 skill
 
+```bash
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 --skill '*' -g -a claude-code   # Claude Code
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 --skill '*' -g -a codex         # Codex
+```
+
 或者，把下面这段提示交给你的编码 agent：
 
 ```text
-Read https://github.com/voidmatcha/e2e-skills/blob/main/SETUP.md, set up e2e-skills, then review my E2E tests.
+Read https://github.com/voidmatcha/e2e-skills/blob/v3.10.6/SETUP.md, set up e2e-skills, then review my E2E tests.
 ```
 
 
-```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.5 --skill '*' -g -a claude-code   # Claude Code
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.5 --skill '*' -g -a codex         # Codex
-```
-
-
-审查和修复失败测试可以直接使用。测试生成需要一次性的项目设置。其他 agent、插件方式以及用 `e2e-skills doctor` 排查问题，请参阅[安装指南](docs/installation.md)。可选：把[测试编写备忘](docs/test-authoring-memo.md#the-memo)添加到项目的 `AGENTS.md` 或 `CLAUDE.md`（[方法](docs/installation.md#optional-memo-and-failure-policy)）。
+安装需要 Node.js 22.20+。审查和修复失败测试可以直接使用。测试生成需要一次性的项目设置。其他 agent、[插件方式](docs/installation.md#plugin-install)以及用 `e2e-skills doctor` 排查问题，请参阅[安装指南](docs/installation.md)。可选：把[测试编写备忘](docs/test-authoring-memo.md#the-memo)添加到项目的 `AGENTS.md` 或 `CLAUDE.md`（[方法](docs/installation.md#optional-memo-and-failure-policy)）。
 
 <details>
 <summary>测试生成：一次性的项目设置</summary>
@@ -93,7 +71,7 @@ npx --no-install playwright init-agents --loop=codex    # Codex
 ```
 
 
-`--no-install` 使用项目中已安装的 Playwright。该命令可能写入 agent 定义、MCP 配置和 seed 文件；请先在[安装指南](docs/installation.md#manual-generator-setup)中查看其影响。然后重启 agent，并批准项目的 `playwright-test` MCP 服务器。Codex 还需要在受信任项目的 `.codex/config.toml` 中添加会话级条目（[设置步骤](docs/installation.md#codex)）。会话中出现 `generator_write_test` 工具后即可开始生成。
+`--no-install` 使用项目中已安装的 Playwright。该命令可能写入 agent 定义、MCP 配置和 seed 文件；请先在[安装指南](docs/installation.md#manual-generator-setup)中查看其影响。然后重启 agent，并批准项目的 `playwright-test` MCP 服务器。Codex 还需要在受信任项目的 `.codex/config.toml` 中添加会话级条目（[设置步骤](docs/installation.md#codex)）。只有三项都满足时才能开始生成：你已安装并批准官方 agent，宿主元数据或已加载的 agent 定义确认其已注册，且会话中出现 `playwright-test` MCP 服务器的 `generator_write_test` 工具。
 
 官方 Playwright agent 生成测试后，skill 会扫描这些测试，并仅用你批准的命令运行新 spec；跳过或未完成的检查都会报告。仅凭扫描不能证明行为覆盖：请让 `e2e-reviewer` 做语义审查，或明确选择对某项行为做运行时验证。参见[生成门禁和修复次数限制](skills/playwright-test-generator/references/execution-and-report.md)以及可选的[失败策略](docs/test-failure-policy.md)。
 
@@ -102,7 +80,7 @@ npx --no-install playwright init-agents --loop=codex    # Codex
 <details>
 <summary>其他 agent、插件安装和故障排查</summary>
 
-对于其他[支持的 agent](https://github.com/vercel-labs/skills#supported-agents)，请在同一命令中使用 `-a <agent>`。除非确实需要所有 agent，否则请避免 `--all`（`npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.5 -g --all`）：它会在主目录中为 50 多个受支持的 agent 各创建一个点目录，并对不支持全局安装的 agent 报告失败。CLI 和 skill 版本（`#v3.10.5`，与 scanner 为同一版本）均已固定。开启一个新的 agent 会话，然后确认 skill 列表（例如 Claude Code 中的 `/skills`）里出现了 `e2e-reviewer`、`e2e-debugger` 和 `playwright-test-generator`。
+对于其他[支持的 agent](https://github.com/vercel-labs/skills#supported-agents)，请在同一命令中使用 `-a <agent>`。除非确实需要所有 agent，否则请避免 `--all`（`npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 -g --all`）：它会在主目录中为 50 多个受支持的 agent 各创建一个点目录，并对不支持全局安装的 agent 报告失败。CLI 和 skill 版本（`#v3.10.6`，与 scanner 为同一版本）均已固定。开启一个新的 agent 会话，然后确认 skill 列表（例如 Claude Code 中的 `/skills`）里出现了 `e2e-reviewer`、`e2e-debugger` 和 `playwright-test-generator`。
 
 除了 skills CLI，也可以把同样的三个 skill 作为插件安装。两种方式只选一种：插件 skill 带有命名空间，同时安装会让每个 skill 加载两次。
 
@@ -122,7 +100,7 @@ codex plugin add e2e-skills@voidmatcha
 
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.5 e2e-skills doctor --host claude --project /path/to/playwright-project
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills doctor --host claude --project /path/to/playwright-project
 ```
 
 `doctor` 需要 Node.js 22.20+。Codex 请使用 `--host codex`。该命令先输出 JSON 报告，再输出一段带编号后续步骤的简短摘要。退出码 1 表示所检查的内容有缺失或不一致；被报告为与本软件包不同的 skill（其他版本或本地修改）仍会正常加载。前提条件、可同时完成项目设置的安装器以及手动设置，请参阅[安装指南](docs/installation.md)。
@@ -131,7 +109,7 @@ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.5 e2e-skills doctor --ho
 
 ### 支持环境
 
-支持 macOS 和 Linux（Windows 见下文），scanner 需要 Node.js 22+，支持 Playwright 和 Cypress。
+支持 macOS 和 Linux（Windows 见下文），scanner 需要 Node.js 22+，安装和 `doctor` 需要 Node.js 22.20+，支持 Playwright 和 Cypress。
 
 <details>
 <summary>执行条件和各平台说明</summary>
@@ -145,6 +123,27 @@ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.5 e2e-skills doctor --ho
 版本历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 </details>
+
+<!-- Talk slide cover; source: https://voidmatcha.art/decks/green-isnt-proof-v311/slide01.jpg -->
+<p align="center">
+  <a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">
+    <img src="docs/assets/react-day-berlin-2026.jpg" alt="React Day Berlin 2026: Green Isn’t Proof: Verifying AI-Generated React E2E Tests, by Yongjae Lee" width="640" />
+  </a>
+  <br />
+  <sub><a href="https://gitnation.com/contents/green-isnt-proof-verifying-ai-generated-react-e2e-tests">React Day Berlin 2026 演讲</a><br /><a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">Green Isn’t Proof: Verifying AI-Generated React E2E Tests</a></sub>
+</p>
+
+<p align="center"><a href="https://www.kimi.ai/resources/software-testing-skills"><img src="docs/assets/kimi-software-testing-skills.png" alt="Kimi 官方网站的《AI Software Testing Skills for Smarter QA Automation》中收录的 e2e-skills" width="70%" /></a></p>
+
+<p align="center">
+  <sub>已收录于 Kimi 官方网站的《AI Software Testing Skills for Smarter QA Automation》页面。</sub>
+</p>
+
+<p align="center"><a href="https://github.com/user-attachments/assets/4457b99a-f6f4-4023-94d3-cbf3a48387d6"><img src="docs/assets/demo-short.gif" alt="一次重构去掉了 POST /api/like 调用。只看界面的测试通过；检查请求的测试因为没有发出 POST 而失败。" width="80%" /></a></p>
+
+<p align="center">
+  <sub>一次重构删掉了 POST /api/like 调用。由于界面显示 Liked，仅检查 UI 的测试仍然通过；检查请求的测试则会失败。第二个故障删掉了保存被拒绝时的回滚：成功路径的测试仍然通过，只有拒绝路径的测试失败。观看<a href="https://github.com/user-attachments/assets/4457b99a-f6f4-4023-94d3-cbf3a48387d6">完整视频</a>，或<a href="examples/optimistic-like-demo/README.md">亲自运行</a>。</sub>
+</p>
 
 ## 审查、修复和生成 E2E 测试
 
@@ -238,7 +237,7 @@ test('shows the welcome message', async ({ page }) => {
 内置 scanner 无需项目配置即可捕获这些 false green 断言。下面是文本报告（不加 `--format text` 时，scanner 以 JSON 输出相同结果）：
 
 ```console
-$ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.5 e2e-skills scan tests/ --format text
+$ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills scan tests/ --format text
 Node source scan (canonical report view)
 Status: COMPLETE; confirmed P0: 2, P0 candidates: 0, unresolved locations: 0.
 Next:
@@ -287,7 +286,7 @@ Summary: 2 total hit(s), 2 P0, 0 P1/P2 heuristic, 0 LLM-triage, 0 P0 candidate; 
 | # | 模式 | 修改前 | 修改后 |
 |---|---------|--------|-------|
 | 1 | **名称与断言不匹配** | 名称说的是 "status"，但只检查 `toBeVisible()` | 添加 status 内容断言，或重命名为匹配实际检查 |
-| 2 | **Then 缺失** | 执行 cancel action，验证文本已恢复，但输入框仍然可见？ | 同时验证已恢复状态和已关闭状态 |
+| 2 | **Then 缺失**（唯一证据是成功提示时为 P1） | 执行 cancel action，验证文本已恢复，但输入框仍然可见？删除只用成功 toast 确认 | 同时验证已恢复状态和已关闭状态；从服务器重新读取已保存的状态 |
 | 3 | **吞掉错误** | spec 中的 `try/catch`，POM 中的 `.catch(() => {})` | 让错误导致失败；从 POM methods 中移除 silent catch |
 | 3b | **Cypress `uncaught:exception` 抑制** | `cy.on('uncaught:exception', () => false)` 会忽略所有应用错误；不重新抛出错误的 `fail` handler 也会让失败的测试通过 | 将 handler 限定到特定已知错误；重新抛出未知错误；`fail` handler 必须以 `throw error` 结束 |
 | 4 | **空洞或削弱重试的断言** (P0/P1) | P0：不变量谓词和 Locator 真值判断。P1：较弱的挂载证明；一次性读取的值/URL；zero-timeout 重试/截止时间风险；未证明的缺失状态；可能为空的集合上的断言循环；遗漏已承诺 accessible name 的 ARIA snapshots | 使用有意义的边界和 web-first 自动重试断言；通过同一 locator 的证据，或精确的 selector/fixture 映射及相关状态的正向断言验证缺失状态，保持原场景，在断言循环前证明集合非空，并让已承诺的 accessible names 保持 load-bearing |
@@ -313,7 +312,7 @@ Summary: 2 total hit(s), 2 P0, 0 P1/P2 heuristic, 0 LLM-triage, 0 P0 candidate; 
 | 18 | **过度使用 `expect.soft()`** | 关键 soft assertions 在 hard scenario gate 之前运行，因此前置条件损坏后 dependent work 仍会继续 | 先对主要状态做 hard-gate；仅对独立细节使用 `soft` |
 | 19 | **测试代码中的模块级可变状态** | 测试工具中第 0 列的 `let seq = 0;` 或被修改的 `const cache = new Map()`，它会在长生命周期 worker 中跨测试保留，并在并行 workers 间冲突 | 删除 counter；从 `Date.now()` + `Math.random().toString(36).slice(2, 8)` 派生唯一性，或把状态移入 `test.beforeEach` |
 | 20 | **未 mock 的真实后端写入** | Signup/checkout spec 触达共享或持久状态，却没有受控测试边界 | Stub 该写入，或证明存在 disposable container、rollback fixture、isolated tenant/database 或等价的受控 backend |
-| 22 | **乐观 UI 缺少调用证明** | Like-toggle test 断言 `aria-pressed` 翻转: UI 乐观更新，POST 被删除时仍会通过 | 将 UI assertion 与 `page.waitForRequest()`（点击前 armed）或 route-hit flag 配对 |
+| 22 | **乐观 UI 缺少调用证明** | Like-toggle test 断言 `aria-pressed` 翻转: UI 乐观更新，POST 被删除时仍会通过 | 将 UI assertion 与 `page.waitForRequest()`（点击前 armed）或 route-hit flag 配对；测试承诺持久化时，再加上从服务器重新读取的检查（API `GET`，或从服务器读取的 reload） |
 
 #### P2：可择机修复（维护性 / 鲁棒性）
 
@@ -397,7 +396,7 @@ star 最多的 5 个项目：
 
 ### 它的准确率如何，一次审查要花多少钱？
 
-在两组预先留出的数据上，它抓到了 179 个 false green 中的 145 个，同时也标记了 314 行标注为正确的代码中的 57 行（[holdout 数据](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)）。在一次 3.10.1 的 Claude Sonnet 运行中，审查读完了一个 100 个 spec 的测试集中的全部 100 个，用时 6.4 分钟，花费 2.77 美元（[证据与限制](docs/faq.md#how-accurate-is-it-and-what-does-a-review-cost)）。
+在两组预先留出的数据上（基于 3.10.0 测量），它抓到了 179 个 false green 中的 145 个，同时也标记了 314 行标注为正确的代码中的 57 行（[holdout 数据](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)）。在一次 3.10.1 的 Claude Sonnet 运行中，审查读完了一个 100 个 spec 的测试集中的全部 100 个，用时 6.4 分钟，花费 2.77 美元（[证据与限制](docs/faq.md#how-accurate-is-it-and-what-does-a-review-cost)）。3.10.6 改变了审查读取和报告的内容，但这些数字没有在 3.10.6 上重新测量。
 
 ### 它会运行我的测试或修改我的代码吗？
 
@@ -444,7 +443,7 @@ jobs:
 - [Scanner 和 GitHub Action](docs/scanner-cli.md)：flags、退出码、INCOMPLETE、CI
 - [False-green 案例集](docs/false-green-casebook.md)：从已合并的上游修复中整理的 10 种形态，附公开的 diff 和它为何总是通过
 - [24 个 E2E 测试异味](docs/e2e-test-smells.md)：完整目录，并附[审查 AI 生成测试](docs/review-ai-generated-e2e-tests.md)的指南
-- 操作指南（英文）：[检查测试是否真的能发现缺陷](docs/do-my-e2e-tests-catch-bugs.md)、[Playwright E2E 测试的变异测试](docs/mutation-testing-playwright-e2e.md)、[用 AI 编码代理调试不稳定的测试](docs/debug-flaky-e2e-tests-with-ai-agent.md)、[检出总是通过的测试的 linter](docs/eslint-front-door.md#is-there-a-linter-for-playwright-or-cypress-tests-that-always-pass)
+- 操作指南（英文）：[适用于 Playwright 和 Cypress 的 Claude Code 与 Codex 技能对比](docs/claude-code-codex-skills-for-playwright-cypress.md)、[检查测试是否真的能发现缺陷](docs/do-my-e2e-tests-catch-bugs.md)、[Playwright E2E 测试的变异测试](docs/mutation-testing-playwright-e2e.md)、[用 AI 编码代理调试不稳定的测试](docs/debug-flaky-e2e-tests-with-ai-agent.md)、[检出总是通过的测试的 linter](docs/eslint-front-door.md#is-there-a-linter-for-playwright-or-cypress-tests-that-always-pass)
 - [证据与限制](docs/benchmarks/false-green-evidence-20261127.md)：出现比例、holdout、检出、误报、成本；[基准状态与负面结果](benchmarks/STATUS.md)
 - 演讲：[通过的 E2E 测试值得信任吗？](https://voidmatcha.art/talks/awskrug-e2e-2026-en)（AWSKRUG Frontend Meetup，英文）和 [Green Isn’t Proof](https://voidmatcha.art/talks/react-day-berlin-2026-en)（React Day Berlin 2026，英文）
 
@@ -454,7 +453,7 @@ jobs:
 无需安装 skill，即可在本地或 CI 中运行 scanner（需要 Node.js 22+）：
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.5 e2e-skills scan path/to/tests --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills scan path/to/tests --format text
 ```
 
 reviewer 内置了相同的 scanner。它会区分报告机械确认的发现和未经确认的候选项，不执行测试，也无法判断测试是否证明了预期行为。TypeScript 解析器已随附；内置 scanner 默认不下载工具，也不加载项目配置。

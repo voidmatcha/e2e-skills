@@ -1,6 +1,6 @@
 ---
 name: e2e-reviewer
-description: 'Review Playwright or Cypress E2E specs, Page Objects, PRs or diffs for tests that pass while the feature is broken. Use to audit test quality; find weak, flaky or silently-passing tests, missing awaits, vacuous assertions, or tests made green by editing assertions; finding-linked coverage suggestions; optional assertion-mutation or app-fault probes. Not for debugging a currently failing test (use e2e-debugger).'
+description: 'Review Playwright or Cypress end-to-end (E2E) specs (*.spec.ts, *.cy.ts), Page Objects, PRs or diffs for tests that pass while the feature is broken. Use to audit test quality; find weak, flaky or silently-passing tests, missing awaits, vacuous assertions, or tests made green by editing assertions; finding-linked coverage suggestions; optional assertion-mutation or app-fault probes. Not for debugging a currently failing test (use e2e-debugger).'
 license: Apache-2.0
 metadata:
   author: voidmatcha
@@ -8,7 +8,7 @@ metadata:
   testing-types: e2e
   languages: typescript,javascript
   mode: read-only-by-default,edits-on-request
-  version: "3.10.5"
+  version: "3.10.6"
 ---
 
 # E2E Test Scenario Quality Review
@@ -49,13 +49,15 @@ A scanner `INCOMPLETE` result or exit 2 is never clean: apply the bounded recove
 
 ## Phase 2: LLM Review (Semantic And Context Checks Only)
 
-Before resolving any candidate, read `references/semantic-review.md` (in a tool call of its own when you fetch it) and apply every matching rule, sweep row and anchor.
+Before resolving any candidate, read `references/semantic-review.md` (fetched as **Fetching references with tools** says) and apply every matching rule, sweep row and anchor.
 
 **Zero-P0 floor (MANDATORY):** 0 P0 from Phase 1 does NOT end the review. #1, #2, #3 try/catch shapes, #12 and the #20–#23 write-path procedures run on EVERY review regardless of scanner hits.
 
-**Bounded opening-token sweep is MANDATORY.** Run exactly every row in `references/semantic-review.md` § Bounded opening-token sweep on every review, no more and no less. Repository size never licenses skipping or sampling a sweep row, a scanner candidate group, or the #1, #2, #12, #13 and #20–#23 procedures. List each in `Static evidence` as `references/reporting.md` says. Sampling is never an accepted result: if a procedure still stopped short, write `<id>: sampled k/N files` and report the review as incomplete for it, never as clean.
+**Bounded opening-token sweep is MANDATORY.** Run exactly every row in `references/semantic-review.md` § Bounded opening-token sweep for the frameworks Phase 0 found, on every review, no more and no less; skip the other framework's rows. List each in `Static evidence` as `references/reporting.md` says.
 
-**Spec pass (MANDATORY, before the report):** #1, #2, #13 and #20–#23 have no grep signal, so they run on each in-scope spec's own text, not on scanner candidates. List the in-scope spec files once in one command that prints every path, then their count with `wc -l`; N is that printed count, never an estimate. Take them directory by directory in list order, printing whole specs with line numbers, several per tool call up to about 30 KB (`for f in <files>; do echo "== $f"; nl -ba "$f" | grep -vE '^ *[0-9]+\s*(//.*)?$'; done`), and a larger spec alone in ranges of at most 250 lines. Keep that command as written: add no filter, `cut` or `head -c`, because a spec whose printed lines were filtered or truncated is not read until the missing lines are printed. After each call, apply #1 and #2 (`patterns/2.md`, read once) to every test just printed and write one line: `Spec pass: k/N specs read`. Continue until k = N. Append each batch's findings and verdicts to a notes file you create for this run with `mktemp`, never a fixed name, so a context compaction loses nothing; after any compaction re-read `references/reporting.md` before writing the report. A spec read only around scanner hits is not read. Cost, turn count and context size are not reasons to stop while tool calls succeed; if the session truly cannot continue, report `sampled k/N` and name the unread directories.
+**No sampling (MANDATORY):** repository size, cost, turn count and context size never license skipping or sampling a sweep row, a scanner candidate group, an in-scope spec, or the #1, #2, #12, #13 and #20–#23 procedures; continue while tool calls succeed and stop only if the session truly cannot continue. If a procedure still stopped short, write `<id>: sampled k/N files`, name the unread directories, and report the review as incomplete for it, never as clean.
+
+**Spec pass (MANDATORY, before the report):** #1, #2, #13 and #20–#23 have no grep signal, so they run on each in-scope spec's own text, not on scanner candidates. List the in-scope spec files once in one command that prints every path, then their count with `wc -l`; N is that printed count, never an estimate. Take them directory by directory in list order, printing whole specs with line numbers, batched as **Fetching references with tools** says (`for f in <files>; do echo "== $f"; nl -ba "$f" | grep -vE '^ *[0-9]+\s*(//.*)?$'; done`), and a larger spec alone in ranges of at most 250 lines. Keep that command as written: add no filter, `cut` or `head -c`, because a spec whose printed lines were filtered or truncated is not read until the missing lines are printed. After each call, apply #1 and #2 (`patterns/2.md`, read once) to every test just printed and write one line: `Spec pass: k/N specs read`. Continue until k = N. Append each batch's findings and verdicts to a notes file you create for this run with `mktemp`, never a fixed name, so a context compaction loses nothing; after any compaction re-read `references/reporting.md` before writing the report. A spec read only around scanner hits is not read; stopping early follows **No sampling**.
 
 **#13 ownership review** runs on every review; see `references/semantic-review.md` § #13 ownership discovery. The exact-selector candidate collector is an optional source lookup, not part of the default scan; zero leads do not clear #13.
 
@@ -75,7 +77,7 @@ After individual findings are verified, read `references/reporting.md` § Phase 
 
 ## Phase 4: Applying Fixes
 
-Before writing any fix, read `references/applying-fixes.md`. A review that proposes code but edits no file may take that row from `references/fix-replacements.md`, a generated copy of §4.1 alone. SUGGEST, don't auto-fix, HIGH band-aid hits (`force:true`, `waitForTimeout`, conditional bypass) until §4.2 is followed, and add nothing beyond removing the smell.
+Before writing any fix, read `references/applying-fixes.md`. A review that proposes code but edits no file may take that row from `references/fix-replacements.md`, a generated copy of §4.1 alone. SUGGEST, don't auto-fix, HIGH band-aid hits (`force:true`, `waitForTimeout`, conditional bypass) until §4.2 is followed, and add nothing beyond removing the smell. Change only lines tied to a finding you report and can fix without a run; leave every other line, including hard waits §4.3 does not clear, unchanged and list each as a note with what would prove it.
 
 ## Pattern Reference
 
@@ -92,7 +94,7 @@ Detection signals only. **Sev is each pattern's usual severity, not a verdict.**
 | # | Check | Sev | Phase | Detection Signal |
 |---|-------|-----|-------|-----------------|
 | 1 | Name-Assertion | P0 | LLM | Noun in name with no matching `expect()`. P1 when the test verifies one promised outcome and misses another |
-| 2 | Missing Then | P0 | LLM | Action without final state verification |
+| 2 | Missing Then | P0 | LLM | Action without final state verification. P1 when the only proof would fail if the action failed but never reads the promised state back (a success acknowledgment, a guard status class the source does not show failing without the guard), or another P1 case in `patterns/2.md` |
 | 3 | Error Swallowing | P0 | grep+LLM | `.catch(() => {})` in POM (grep); `try/catch` around assertions in spec (LLM). Check every file the spec reaches (imported helper, custom command, `.then(...)` callback). A synchronous matcher followed by an attached Promise `.catch()` throws before that `.catch()` can attach, but a synchronous assertion inside a surrounding `try/catch` is swallowed. A real assertion swallowed by a catch is P0 unless the identical check is re-asserted unswallowed later, control flow makes the test fail regardless, or a `// JUSTIFIED:` marker directly above the `catch` line documents the intent; a prose comment calling the check soft, a bonus, optional or best-effort is not that marker, and a later assertion on a different fact does not excuse it |
 | 4 | Vacuous / Retry-Weakening Assertions | P0/P1 | grep+LLM | P0: invariant math and Locator truthiness (#4a/#4f). P1 (#4b-e/#4g-k): weak attachment, one-shot values/URL, zero timeouts, unproven absence, nameless ARIA snapshots, loops over an unproven collection |
 | 5 | Bypass Patterns | P0/P1 | grep | load-bearing promised-outcome assertion inside a conditional with no independent meaningful postcondition/failure-producing action; `force: true` without `// JUSTIFIED:` |

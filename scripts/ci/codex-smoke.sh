@@ -65,7 +65,7 @@ for f in \
   "$FIXTURES/silent.spec.ts" \
   "$SKILLS_ROOT/e2e-reviewer/SKILL.md" \
   "$SKILLS_ROOT/playwright-test-generator/SKILL.md" \
-  "$SKILLS_ROOT/playwright-test-generator/thin-rules.md"; do
+  "$SKILLS_ROOT/playwright-test-generator/references/thin-rules.md"; do
   [ -f "$f" ] || { echo "codex-smoke: missing required file: $f" >&2; exit 1; }
 done
 
@@ -161,7 +161,7 @@ check "e2e-reviewer" "#4f" \
 
 # 3. test-generator comprehension — exact recall from the router SKILL.md.
 check "test-generator" "generator_write_test" \
-  "Read $SKILLS_ROOT/playwright-test-generator/SKILL.md and $SKILLS_ROOT/playwright-test-generator/thin-rules.md. Name, verbatim, the playwright-test MCP tool whose visibility the skill checks before delegating to the official generator, and name the file the delegated prompt must read first. Answer in under 8 lines."
+  "Read $SKILLS_ROOT/playwright-test-generator/SKILL.md and $SKILLS_ROOT/playwright-test-generator/references/thin-rules.md. Name, verbatim, the playwright-test MCP tool whose visibility the skill checks before delegating to the official generator, and name the file the delegated prompt must read first. Answer in under 8 lines."
 
 echo ""
 if [ "$FAILURES" -gt 0 ]; then

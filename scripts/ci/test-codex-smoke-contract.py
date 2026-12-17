@@ -13,7 +13,7 @@ CI_LOCAL = ROOT / "scripts/ci/ci-local.sh"
 PYTHON_ISOLATION_INIT = ROOT / "scripts/ci/lib/init-python-isolation.sh"
 FIXTURE_ROOT = ROOT / "scripts/ci/fixtures/codex-smoke"
 GENERATOR = ROOT / "skills/playwright-test-generator/SKILL.md"
-GENERATOR_THIN_RULES = ROOT / "skills/playwright-test-generator/thin-rules.md"
+GENERATOR_THIN_RULES = ROOT / "skills/playwright-test-generator/references/thin-rules.md"
 
 
 def main() -> None:
@@ -29,7 +29,7 @@ def main() -> None:
     assert current_probe_token in generator
     assert "Playwright thin rules" in thin_rules
     assert f'check "test-generator" "{current_probe_token}"' in smoke
-    assert "playwright-test-generator/thin-rules.md" in smoke
+    assert "playwright-test-generator/references/thin-rules.md" in smoke
     assert "exploration-preflight" not in smoke
     assert "--framed-stdin" not in smoke
     assert "run-preflight-target" not in smoke

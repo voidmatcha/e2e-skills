@@ -10,8 +10,8 @@ SKILL = ROOT / 'skills/e2e-debugger'
 class RerunScopeTests(unittest.TestCase):
     def scope(self):
         body = (SKILL / 'SKILL.md').read_text()
-        self.assertIn('Before rerunning, follow `rerun-scope.md`', body)
-        return (SKILL / 'rerun-scope.md').read_text()
+        self.assertIn('Before rerunning, follow `references/rerun-scope.md`', body)
+        return (SKILL / 'references/rerun-scope.md').read_text()
 
     def test_playwright_replaces_broad_filters_and_verifies_selection(self):
         scope = self.scope()

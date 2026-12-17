@@ -39,7 +39,7 @@ function executorFixture(t, options = {}) {
 const phase=process.env.E2E_PROBE_PHASE;
 const failed=fs.readFileSync('app.js','utf8').includes('BROKEN')||phase===${JSON.stringify(options.badNative ?? '')};
 const state=failed?'failed':'passed';
-const message='cy.click() failed: pointer-events: none';
+const message=${JSON.stringify(options.message ?? 'cy.click() failed: pointer-events: none')};
 const stack='CypressError: '+message+'\\n    at internal (http://runner/cypress_runner.js:1:2)';
 const expected=${JSON.stringify(expected)};
 fs.writeFileSync(process.env.E2E_PROBE_REPORT,JSON.stringify({cypressVersion:'15.0.0',totalTests:1,totalFailed:Number(failed),totalPassed:Number(!failed),totalPending:0,totalSkipped:0,runs:[{spec:{relative:expected.spec},tests:[{title:expected.title,state,displayError:failed?stack:undefined,attempts:[{state}]}]}]}));
@@ -89,6 +89,15 @@ for (const [name, options, verdict, reason] of [
     assert.equal(result.phases.normal.observer.promised_effect, true); assert.equal(result.phases.restored.observer.promised_effect, true);
     assert.equal(result.phases.fault.observer.fault_reached, true); assert.equal(result.phases.fault.observer.promised_effect, false);
   }
+});
+for (const confirm of [false, true]) test(`synthetic Cypress executor links a command-sidecar detection${confirm ? ' and its confirm rerun' : ''}`, async t => {
+  // The confirm run must use the same sidecar attribution as the fault phase.
+  const f = executorFixture(t, { message: 'cy.click() failed: visibility expected true but received false' });
+  if (confirm) f.plan.confirm_detection = true;
+  const result = await execute(f.plan, prepare(f.plan), path.join(f.root, 'output'));
+  assert.equal(result.verdict, 'DETECTED', result.error);
+  if (confirm) { assert.equal(result.confirm_detection.linked, true); assert.ok(result.confirm_detection.command_evidence); assert.equal(result.confirm_detection.command_evidence.phase, 'fault-confirm'); }
+  else assert.equal(result.confirm_detection, undefined);
 });
 for (const [name, alter] of [
   ['report version', f => { f.report.cypressVersion = '15.1.0'; }],

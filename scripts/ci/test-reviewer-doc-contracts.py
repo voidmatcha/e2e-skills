@@ -379,8 +379,8 @@ SECTION_READ_RULE = (
     "its own, never batched with `reporting.md`, `verification-rules.md`, or "
     "any other file, and fetch pattern contracts from the per-pattern files "
     "that § Pattern Reference names.",
-    "read `references/semantic-review.md` (in a tool call of its own when you "
-    "fetch it)",
+    "read `references/semantic-review.md` (fetched as **Fetching references "
+    "with tools** says)",
     "If a tool result carries a truncation or omission notice, re-read the "
     "omitted range before relying on it.",
     "**Fetch one file per needed pattern, whole.**",

@@ -392,13 +392,14 @@ with tempfile.TemporaryDirectory() as prompt_dir:
         generator_case, "with_skill", prompt_workspace
     )
 assert (
-    "BEGIN_TRUSTED_SKILL_SNAPSHOT playwright-test-generator/thin-rules.md"
+    "BEGIN_TRUSTED_SKILL_SNAPSHOT playwright-test-generator/references/thin-rules.md"
 ) in generator_prompt
-# The router ships its thin rules, the delegated memo and on-demand setup guide; retired pipeline
+# The router ships its thin rules, the delegated memo, the on-demand setup guide and two
+# step references under references/; retired pipeline
 # references live in the archive and must not be snapshotted into prompts.
-assert "BEGIN_TRUSTED_SKILL_SNAPSHOT playwright-test-generator/setup-guide.md" in generator_prompt
-assert "BEGIN_TRUSTED_SKILL_SNAPSHOT playwright-test-generator/test-authoring-memo.md" in generator_prompt
-assert generator_prompt.count("BEGIN_TRUSTED_SKILL_SNAPSHOT playwright-test-generator/") == 4
+assert "BEGIN_TRUSTED_SKILL_SNAPSHOT playwright-test-generator/references/setup-guide.md" in generator_prompt
+assert "BEGIN_TRUSTED_SKILL_SNAPSHOT playwright-test-generator/references/test-authoring-memo.md" in generator_prompt
+assert generator_prompt.count("BEGIN_TRUSTED_SKILL_SNAPSHOT playwright-test-generator/") == 6
 assert "BEGIN_TRUSTED_SKILL_SNAPSHOT playwright-test-generator/SKILL.md" in generator_prompt
 for removed in ("best-practices.md", "verification-rules.md", "scenario-design.md"):
     assert f"playwright-test-generator/{removed}" not in generator_prompt

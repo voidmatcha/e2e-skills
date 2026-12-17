@@ -2,6 +2,7 @@
 // Preserve source shapes requiring semantic review without inventing provenance.
 // Callers retain strict-detector diagnostics and adjudicate these candidates.
 import { createReceivers } from './receivers.mjs';
+import { negativeFilterOracles } from './negative-filter-oracles.mjs';
 import { unusedExpectedParameters } from './unused-expected-parameters.mjs';
 import { unwrap, walk, isWritten, literalString, ts, PLAYWRIGHT_TEST_MODULES } from './source.mjs';
 
@@ -848,5 +849,6 @@ export function reviewCandidates(bytes, filename, { scope } = {}) {
         ts.isExpressionStatement(node.parent) && node.parent.expression === node) record('#15', 'P1', base, 'unresolved-fixture');
   });
   findings.push(...unusedExpectedParameters(source, checker, filename));
+  findings.push(...negativeFilterOracles(source, filename));
   return { findings, diagnostics };
 }

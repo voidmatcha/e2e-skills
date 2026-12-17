@@ -8,6 +8,8 @@
 
 **Failure debugging:** `e2e-debugger` handles Playwright and Cypress test failures with a three-run flake check and the [failure-handling rules](test-authoring-memo.md#failure-handling). Historical debugger comparisons and the skill's development results are recorded in [CHANGELOG.md](../CHANGELOG.md); they do not establish accuracy on unseen projects.
 
+**Scanner compiler:** the scanner stays on the pinned TypeScript 6 compiler API because [TypeScript 7.0](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/) ships no in-process API. Source that TypeScript 6 cannot parse leaves the scan INCOMPLETE with a `parse-invalid` diagnostic. The migration cost will be re-measured when the programmatic API in [TypeScript 7.1](https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-rc/) reaches a stable release.
+
 ## Upstream contribution track
 
 The contribution ledger below is preserved separately from the current benchmark plan. Its PR statuses and counts were not refreshed as part of the 2026-09-22 roadmap consolidation; check upstream before treating them as current.

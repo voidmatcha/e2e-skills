@@ -70,7 +70,10 @@ export async function runOwnedCommand(config){
 // Callback runs only after every service responds with its approved status.
 // Each service owns a separate group; shutdown is sequential and reverse-order.
 export async function withServices(configs,callback){
-  const services=[];let value,error;
+  // spawned stays false until the first service process is started, so a
+  // config, readiness-URL, duplicate-port or occupied-port rejection is a
+  // validation error with nothing to clean up.
+  const services=[];let value,error,spawned=false;
   try{
     if(!Array.isArray(configs)||typeof callback!=='function')throw Error('service configs and callback required');
     const urls=configs.map(validateService);
@@ -84,7 +87,7 @@ export async function withServices(configs,callback){
     // preflight, not a port reservation; strict service bind failures stay fatal.
     for(const url of urls)await unusedEndpoint(url);
     for(const [index,config] of configs.entries()){
-      const owned=startOwned(config);services.push(owned);
+      spawned=true;const owned=startOwned(config);services.push(owned);
       const url=urls[index];
       const deadline=Date.now()+(config.ready.timeoutMs??30000);let ready=false,ended;
       owned.terminal.then(value=>{ended=value;});
@@ -103,6 +106,6 @@ export async function withServices(configs,callback){
     await service.stop();
   }}
   const receipts=services.reverse().map(service=>service.receipt);
-  if(error||receipts.some(receipt=>!receipt.cleanup.complete)){const caught=error??Error('service cleanup incomplete');caught.serviceReceipts=receipts;throw caught;}
+  if(error||receipts.some(receipt=>!receipt.cleanup.complete)){const caught=error??Error('service cleanup incomplete');caught.serviceReceipts=receipts;caught.preSpawn=!spawned;throw caught;}
   return {value,services:receipts};
 }

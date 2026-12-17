@@ -1,0 +1,63 @@
+{
+  "candidate": "tests/cart.spec.ts",
+  "runner": "playwright",
+  "test_selector": "applies the discount code",
+  "mode": "behavior-fault",
+  "phases": {
+    "normal": {
+      "native": "passed",
+      "observer": {
+        "promised_effect": true,
+        "fault_reached": false
+      }
+    },
+    "fault": {
+      "native": "failed",
+      "observer": {
+        "promised_effect": false,
+        "fault_reached": true
+      },
+      "reachability": {
+        "kind": "browser-binding",
+        "hits": 1,
+        "edits_reached": [
+          0
+        ]
+      },
+      "errors": [
+        "Error: expect(locator).toHaveText(expected) failed\nExpected: \"$90.00\"\nReceived: \"$100.00\"\n    at tests/cart.spec.ts:14:42"
+      ],
+      "test_reachability": {
+        "channel": "loopback-collector",
+        "hits": 1,
+        "edits_reached": [
+          0
+        ],
+        "complete": true
+      }
+    },
+    "restored": {
+      "native": "passed",
+      "observer": {
+        "promised_effect": true,
+        "fault_reached": false
+      }
+    }
+  },
+  "original_source_unchanged": true,
+  "verdict": "CANNOT_VERIFY",
+  "error": "confirm rerun did not reproduce the linked failure; treat this detection as flaky",
+  "verification": {
+    "V3": {
+      "verdict": "CANNOT_VERIFY",
+      "reason": "confirm rerun did not reproduce the linked failure"
+    }
+  },
+  "behavior_proof": false,
+  "confirm_detection": {
+    "native": "passed",
+    "errors": [],
+    "exit_code": 0,
+    "linked": false
+  }
+}

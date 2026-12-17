@@ -11,7 +11,7 @@ prove:   optional, experimental, outside a routine review: flip the assertion
 
 The prove step is not part of a routine review. `e2e-reviewer` stays static and runs no probe unless you explicitly ask for one; the [experimental runtime proof](../skills/e2e-reviewer/references/runtime-probes.md) procedure then needs a trusted checkout and approval of the exact commands, and its benefit over static review is unproven.
 
-Detection is the cheap part. A hand-written ESLint config that copies the scanner's syntactic triggers reached 33 of 34 confirmed false greens in our baseline, but it also fired on 82 of 124 look-alike candidates that were correct. Deciding which hits are real is the work the review does, and no lint configuration replaces it.
+Detection is the cheap part. A hand-written ESLint config that copies the scanner's syntactic triggers reached 33 of 34 confirmed false greens in our baseline (unpublished local measurement, 2026-11-26), but it also fired on 82 of 124 look-alike candidates that were correct. Deciding which hits are real is the work the review does, and no lint configuration replaces it.
 
 ## Is there a linter for Playwright or Cypress tests that always pass?
 
@@ -26,7 +26,7 @@ Yes: start with `eslint-plugin-playwright` or `eslint-plugin-cypress`, then add 
 The scanner adds swallowed Cypress `fail` and `uncaught:exception` handlers, value-returning fallbacks such as `.isVisible().catch(() => false)`, and assertions hidden in page objects and helpers, which the test-body rules do not inspect ([full split below](#what-eslint-misses-and-the-scanner-covers)). It runs without installing your project's packages:
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.5 e2e-skills scan tests/e2e --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills scan tests/e2e --format text
 ```
 
 Neither tool can tell whether a test checks the outcome its title promises; that takes a code review, by a person or with [`e2e-reviewer`](../skills/e2e-reviewer/SKILL.md), or a [deliberate break](do-my-e2e-tests-catch-bugs.md).
@@ -133,7 +133,7 @@ Some shapes get past every published rule we tried and scanner 3.8.0: a dropped 
 
 ## Measured numbers
 
-All counts come from two internal runs on 2026-11-26 with `eslint-plugin-playwright` 2.12.2, `eslint-plugin-cypress` 7.2.0, `eslint-plugin-jest` 29.17.1, ESLint 10.15.0, and `typescript-eslint` 8.74.0. The measured ESLint config ("config C") is close to the snippets above but leaves out the rest of the recommended presets. On Playwright it ran 15 plugin rules: `no-conditional-expect`, `no-conditional-in-test`, `missing-playwright-await`, `valid-expect`, `valid-expect-in-promise`, `expect-expect`, `no-useless-not`, `no-useless-await`, `no-wait-for-timeout`, `prefer-web-first-assertions`, `no-standalone-expect`, `no-unnecessary-assertions`, `no-unused-locators`, `prefer-ending-with-an-expect`, and `no-test-return-statement`. On Cypress it ran `no-unnecessary-waiting`, `unsafe-to-chain-command`, `no-assigning-return-values`, `no-async-tests`, `no-async-before`, and `no-unnecessary-assertions`, plus the three borrowed jest rules. Both added the five core and `@typescript-eslint` rules from the Playwright snippet; the first run also added the type-aware `no-floating-promises`, `no-misused-promises`, `await-thenable`, and `no-unnecessary-condition`. It did not include `no-focused-test`.
+All counts come from two internal runs on 2026-11-26 (unpublished local measurements; the rows and lint outputs are not published) with `eslint-plugin-playwright` 2.12.2, `eslint-plugin-cypress` 7.2.0, `eslint-plugin-jest` 29.17.1, ESLint 10.15.0, and `typescript-eslint` 8.74.0. The measured ESLint config ("config C") is close to the snippets above but leaves out the rest of the recommended presets. On Playwright it ran 15 plugin rules: `no-conditional-expect`, `no-conditional-in-test`, `missing-playwright-await`, `valid-expect`, `valid-expect-in-promise`, `expect-expect`, `no-useless-not`, `no-useless-await`, `no-wait-for-timeout`, `prefer-web-first-assertions`, `no-standalone-expect`, `no-unnecessary-assertions`, `no-unused-locators`, `prefer-ending-with-an-expect`, and `no-test-return-statement`. On Cypress it ran `no-unnecessary-waiting`, `unsafe-to-chain-command`, `no-assigning-return-values`, `no-async-tests`, `no-async-before`, and `no-unnecessary-assertions`, plus the three borrowed jest rules. Both added the five core and `@typescript-eslint` rules from the Playwright snippet; the first run also added the type-aware `no-floating-promises`, `no-misused-promises`, `await-thenable`, and `no-unnecessary-condition`. It did not include `no-focused-test`.
 
 **Baseline: 34 re-verified false greens from public repositories.**
 

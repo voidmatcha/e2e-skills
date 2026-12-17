@@ -17,7 +17,7 @@ PLAN = '# Plan\nOpen about:blank.\n'
 
 def transcript():
     rows = []
-    for filename, text in [('SKILL.md', '# Playwright Test Generator'), ('thin-rules.md', '# Playwright thin rules')]:
+    for filename, text in [('SKILL.md', '# Playwright Test Generator'), ('references/thin-rules.md', '# Playwright thin rules')]:
         rows.append({'type': 'item.completed', 'item': {'type': 'command_execution', 'command': 'cat .agents/skills/playwright-test-generator/' + filename,
                      'exit_code': 0, 'aggregated_output': text}})
     calls = [('generator_setup_page', {'plan': PLAN, 'seedFile': 'tests/seed.spec.ts'}, '### Paused at end of test. ready for interaction\n- Page URL: about:blank'),

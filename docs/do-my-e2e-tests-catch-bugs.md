@@ -34,12 +34,12 @@ const likeResponse = page.waitForResponse(
 await page.getByRole('button', { name: 'Like' }).click();
 expect((await likeResponse).ok()).toBe(true);
 await expect(page.getByRole('button', { name: 'Liked' })).toBeVisible();
-// The server accepted the write; a reload shows whether it was kept.
+// The server accepted the write; a reload that refetches from the server shows whether it was kept.
 await page.reload();
 await expect(page.getByRole('button', { name: 'Liked' })).toBeVisible();
 ```
 
-Waiting only for the request proves the app sent it, not that the server saved it; the response status and the state after a reload do.
+Waiting only for the request proves the app sent it, not that the server saved it. The response status shows the server accepted it, and the state after a reload shows it was kept only when the page reads that state from the server after the reload, not from local storage or a client cache. If it does not, read the state back through an API `GET` instead.
 
 The [false-green casebook](false-green-casebook.md) has ten more shapes taken from merged upstream fixes, and the [24-pattern catalog](e2e-test-smells.md) lists them all.
 
@@ -48,7 +48,7 @@ The [false-green casebook](false-green-casebook.md) has ten more shapes taken fr
 A read-only scan takes seconds and needs no install (Node.js 22+):
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.5 e2e-skills scan tests/e2e --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills scan tests/e2e --format text
 ```
 
 It reports confirmed always-pass shapes (P0) first, then candidates that need a human or agent to judge. Point it at your E2E folder, not the repository root ([scanner guide](scanner-cli.md)).
@@ -65,7 +65,7 @@ Static review says a test *can* pass while the feature is broken. Breaking the f
 
 1. **Pick one test and the behavior it promises.** For example, "saving a profile persists the new name".
 2. **Make the smallest change that breaks that behavior** in the product code: skip the save call, return early from the handler, or drop the field from the request.
-3. **Confirm the break is real** outside the test: the request is missing in the server log, or the database row is unchanged. Without this, a green test may mean your change did not reach the running app.
+3. **Confirm the break is real** outside the test: the request is missing in the server log, or the database row is unchanged. Without this, a green test may mean your change did not reach the running app. Run the test once on the unbroken code first, too, so you know it passes there.
 4. **Run only that test**, with retries off:
 
    ```bash
@@ -73,13 +73,13 @@ Static review says a test *can* pass while the feature is broken. Breaking the f
    ```
 
    Add `--list` first to check that exactly one test is selected. For Cypress, see [rerun exactly one test](debug-flaky-e2e-tests-with-ai-agent.md#step-1-rerun-exactly-one-test).
-5. **Read the result.** Red on the assertion tied to the behavior: the test catches this bug. Green: it is a false green for this bug; strengthen the assertion, not the product code. Red for an unrelated reason (build error, missing data) is not a catch.
-6. **Restore the product code.** Never commit the break.
+5. **Read the result.** Red on the assertion tied to the behavior: the test catches this bug. Green counts as a false green only when you can also show that this test ran the changed code (a log line or breakpoint in the changed branch during the run); then strengthen the assertion, not the product code. Green without that proof is undecided, because the test may never reach the code you broke. Red for an unrelated reason (build error, missing data) is not a catch.
+6. **Restore the product code** and rerun the test once to confirm it passes again. Never commit the break.
 
 Two other ways to run the same check:
 
 - **Replay a real past bug.** Restore the production code from before a merged fix and keep the current test ([how to replay one past bug](replay-past-bug.md)).
-- **Ask the reviewer to do it.** `e2e-reviewer` has an experimental, opt-in runtime proof that breaks one sourced behavior in a disposable copy and checks whether the unchanged test fails. It runs only when you ask, after you approve the exact commands ([runtime procedure](../skills/e2e-reviewer/references/runtime-probes.md)):
+- **Ask the reviewer to do it.** `e2e-reviewer` has an experimental, opt-in runtime proof that injects one targeted application fault in a disposable copy and checks whether the unchanged test fails. It reports a survival only with proof that the test ran the changed code, and `CANNOT_VERIFY` otherwise. It runs only when you ask, after you approve the exact commands ([runtime procedure](../skills/e2e-reviewer/references/runtime-probes.md)):
 
   ```text
   Prove that my checkout test catches a broken order submission.
@@ -104,11 +104,11 @@ For measured prevalence and catch rates, with their samples and limits, see [Evi
 ## Install the skills
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.5 --skill '*' -g -a claude-code   # Claude Code
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.5 --skill '*' -g -a codex         # Codex
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 --skill '*' -g -a claude-code   # Claude Code
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 --skill '*' -g -a codex         # Codex
 ```
 
-Other agents, the plugin route and troubleshooting are in the [installation guide](installation.md).
+Other agents, the plugin route and troubleshooting are in the [installation guide](installation.md). To compare these skills with Playwright's official agents and other Claude Code and Codex skills, see [which skills help with Playwright and Cypress E2E testing](claude-code-codex-skills-for-playwright-cypress.md).
 
 ## Limits
 

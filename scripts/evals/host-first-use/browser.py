@@ -99,7 +99,7 @@ def assess(raw, project, plan, exit_code, unchanged):
         if started:
             raise ValueError('unfinished MCP call')
         skill = project / '.agents/skills/playwright-test-generator'
-        for filename, marker in [('SKILL.md', '# Playwright Test Generator'), ('thin-rules.md', '# Playwright thin rules')]:
+        for filename, marker in [('SKILL.md', '# Playwright Test Generator'), ('references/thin-rules.md', '# Playwright thin rules')]:
             path = skill / filename
             checks[filename + '_read'] = any(
                 ('cat' in _helper.command_tokens(read.get('command', '')) and
@@ -152,7 +152,7 @@ def main():
                 raise ValueError('identity command failed')
         write('identity.json', identity)
         plan = (project / 'tests/plan.md').read_text()
-        prompt = ('$playwright-test-generator Read the discovered project-local installed SKILL.md and thin-rules.md using cat. '
+        prompt = ('$playwright-test-generator Read the discovered project-local installed SKILL.md and references/thin-rules.md using cat. '
                   'This is an explicitly scoped browser readiness canary; override generation/delegation/readiness workflow gates only for this canary. '
                   'No generation, delegation, installs, config/spec edits or app access. The trusted synthetic seed has no backend, credentials or data writes. '
                   'Use the session playwright-test MCP directly: generator_setup_page exactly once with seedFile "tests/seed.spec.ts" and plan equal to '

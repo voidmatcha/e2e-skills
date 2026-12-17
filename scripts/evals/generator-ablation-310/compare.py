@@ -72,7 +72,7 @@ def prepare(directory, machine_config):
     for p in directory.parents:
         if p.is_symlink():raise ValueError('symlink ancestor')
     directory.mkdir(parents=True)
-    rules=ROOT/'skills/playwright-test-generator/thin-rules.md'
+    rules=ROOT/'skills/playwright-test-generator/references/thin-rules.md'
     if sha(rules)!='4dff3e824f42681e99b0673b6ed22be99885863d1605bacf7246b57ccec6a798':raise ValueError('current12 drift')
     (directory/'current-12.md').write_bytes(rules.read_bytes());(directory/'candidate-4.md').write_text(CANDIDATE)
     template=Path(machine['setup_template'])

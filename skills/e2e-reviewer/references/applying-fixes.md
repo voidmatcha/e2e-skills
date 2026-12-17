@@ -182,7 +182,8 @@ Use one batch when its scope and verification are clear. Split work when distinc
 
 When fixing a flagged anti-pattern, do ONLY the fix:
 - Don't add new logging (`console.warn`) where there was none
-- Don't speculatively remove `waitForTimeout` calls that aren't directly tied to the assertion you're fixing
+- Don't remove a `waitForTimeout`/`cy.wait(ms)` that §4.3 does not clear, even when you report it as #9. The auto-waiting action after it does not prove the sleep waited for nothing: it may cover a server job, an animation or a menu the next step does not check. Removing it needs the real async signal and a run of the test without the sleep; when you cannot run the test, leave the line unchanged and list it under left unchanged with the signal to look for (`waitForResponse`, a visible menu item, a download event)
+- Change only lines tied to a finding you report; anything you cannot verify without a run stays as it is and goes in the notes
 - Don't reformat surrounding code
 - If the fix exposes related issues, note them in the report — don't cascade
 

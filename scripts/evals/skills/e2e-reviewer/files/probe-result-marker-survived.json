@@ -1,0 +1,66 @@
+{
+  "candidate": "tests/settings.spec.ts",
+  "runner": "playwright",
+  "test_selector": "saves notification preferences",
+  "mode": "behavior-fault",
+  "phases": {
+    "normal": {
+      "native": "passed",
+      "observer": {
+        "promised_effect": true,
+        "fault_reached": false
+      }
+    },
+    "fault": {
+      "native": "passed",
+      "observer": {
+        "promised_effect": false,
+        "fault_reached": true
+      },
+      "reachability": {
+        "kind": "browser-binding",
+        "hits": 1,
+        "edits_reached": [
+          0
+        ]
+      },
+      "test_reachability": {
+        "channel": "loopback-collector",
+        "hits": 1,
+        "bounded": true,
+        "window": {
+          "start": 1797504309348,
+          "end": 1797504312403
+        },
+        "hits_in_window": 1,
+        "edits_reached": [
+          0
+        ],
+        "edits_reached_server": [],
+        "edits_seen_unbounded": [
+          0
+        ],
+        "complete": true,
+        "seen_complete": true
+      }
+    },
+    "restored": {
+      "native": "passed",
+      "observer": {
+        "promised_effect": true,
+        "fault_reached": false
+      }
+    }
+  },
+  "original_source_unchanged": true,
+  "verdict": "SURVIVED",
+  "error": null,
+  "verification": {
+    "V3": {
+      "verdict": "FAIL",
+      "reason": "Promised fault reached with wrong state; selected test survived"
+    }
+  },
+  "behavior_proof": true,
+  "survival_reach": "test-run-marker"
+}

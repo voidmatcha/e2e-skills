@@ -19,9 +19,9 @@ For unit and component tests, a full mutation run is still worth considering. Fo
 
 1. **Choose a test and the outcome it promises**, from its title, the requirement or the acceptance criteria: "deleting a project removes it from the list and the database".
 2. **Make one meaningful break in product code** in a disposable branch or worktree: skip the delete query, return success without deleting, or drop the request.
-3. **Confirm the break outside the test**: the row is still in the database, or the server log shows no delete request. This separates "the test missed the bug" from "my change never reached the app".
+3. **Confirm the break outside the test**: the row is still in the database, or the server log shows no delete request. This separates "the test missed the bug" from "my change never reached the app". Run the test once on the unbroken code first, too: a test that already fails proves nothing about the break.
 4. **Run only that test with retries off**, for example `npx playwright test tests/e2e/projects.spec.ts:40 --project=chromium --retries=0`, after checking with `--list` that it selects exactly one test. Cypress `--spec` selects a whole file; see [rerun exactly one test](debug-flaky-e2e-tests-with-ai-agent.md#step-1-rerun-exactly-one-test).
-5. **Record killed or survived.** Killed means the assertion tied to the outcome failed (not a build error or unrelated timeout). Survived means the test is a false green for this break.
+5. **Record killed or survived.** Killed means the assertion tied to the outcome failed (not a build error or unrelated timeout). Survived counts as a false green only when the test passed on the unbroken code, the break was confirmed outside the test, and you can show that the test actually ran the changed code (a log line or breakpoint in the changed branch during that test). A pass without that proof is undecided: the test may never have reached the code you broke. After restoring, rerun the test once to confirm it passes again.
 6. **Restore the product code**, and fix a surviving test by strengthening its assertion:
 
 ```diff
@@ -39,7 +39,7 @@ For unit and component tests, a full mutation run is still worth considering. Fo
 
 The original only checked that no dialog was visible, which is also true when the dialog never opened and nothing was deleted. The 404 counts only because the same request returned 200 before the delete, with the same credentials.
 
-A second, cheaper check is **assertion mutation**: invert one load-bearing assertion in a copy of the test and confirm it fails. That shows the assertion can fail at all, but not that the test detects a product bug.
+A second, cheaper check is **assertion mutation**: invert one load-bearing assertion in a copy of the test and confirm it fails. That measures sensitivity to inverting the assertion, which is weaker than it sounds: even an assertion that can never fail in its original form (a Locator checked for truthiness) usually fails when inverted. It does not show that the original assertion can fail, or that the test detects a product bug. For Playwright, the MIT-licensed [`playwright-mutation-gate`](https://github.com/VladyslavDmitriiev/playwright-mutation-gate) CLI automates this check in CI for the one assertion you mark as primary in each test; see [the skill and tool comparison](claude-code-codex-skills-for-playwright-cypress.md) for how it relates to `e2e-skills`.
 
 ## A worked example you can run
 
@@ -58,8 +58,8 @@ A test timeout is not counted as a kill: the test failed because a wait without 
 
 - [`e2e-reviewer`](../skills/e2e-reviewer/SKILL.md) finds tests likely to survive a break (assertions that can never fail, checks behind an `if`, optimistic UI checked only on screen) by static review, so you know where to aim.
 - On explicit request, its experimental runtime proof runs one targeted probe in a disposable copy ([runtime procedure](../skills/e2e-reviewer/references/runtime-probes.md)). It runs project code only after you trust the checkout and approve the exact commands.
-  - **V2, assertion mutation:** inverts one load-bearing assertion. `ASSERTION_SENSITIVE` means the inverted assertion failed where expected; it says nothing about catching a product bug.
-  - **V3, behavior fault:** changes one sourced app behavior and checks it with a separate observer in normal, fault and restored phases. `DETECTED` means the unchanged test failed on the assertion tied to the promise; `SURVIVED` means it passed while the observer saw the behavior broken.
+  - **V2, assertion-inversion sensitivity:** inverts one load-bearing assertion. `ASSERTION_SENSITIVE` means the inverted assertion failed where expected; it does not show that the original assertion can fail, and it says nothing about catching a product bug.
+  - **V3, targeted application fault:** changes one sourced app behavior in a disposable copy and checks it with a separate observer in normal, fault and restored phases; extra runs may follow those three phases. `DETECTED` means the unchanged test failed on the assertion tied to the promise. `SURVIVED` needs a healthy normal phase, the observer seeing the behavior broken, proof that the selected test ran the changed code, and a restored phase that passes again; when the run cannot show that the test reached the changed code, the verdict is `CANNOT_VERIFY`, not `SURVIVED`.
   - Without your approval of the exact commands, nothing runs and the probe stays recommended, not executed. Missing setup or evidence that does not decide the question, including a test timeout instead of a failed assertion, ends in `CANNOT_VERIFY` (or `ERROR`) with the reason, never a guessed result.
 - [Replay one real past bug](replay-past-bug.md) is the same idea with a bug your project already had.
 
@@ -67,7 +67,7 @@ A test timeout is not counted as a kill: the test failed because a wait without 
 Prove that my "delete project" Playwright test catches a delete that never reaches the database.
 ```
 
-Install with `npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.5 --skill '*' -g -a claude-code` (or `-a codex`); see the [installation guide](installation.md) for other agents.
+Install with `npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 --skill '*' -g -a claude-code` (or `-a codex`); see the [installation guide](installation.md) for other agents.
 
 ## Limits
 

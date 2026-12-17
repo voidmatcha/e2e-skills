@@ -11,16 +11,25 @@ const sha = value => createHash('sha256').update(value).digest('hex');
 const cli = new URL('../src/check-cli.mjs', import.meta.url);
 const native = `import fs from 'node:fs';
 const broken=fs.readFileSync('app.js','utf8').includes('BROKEN')||fs.readFileSync('test.spec.ts','utf8')==='assert impossible';
+const control=fs.readFileSync('app.js','utf8').includes('reachability control')&&!['unreached','caught','server'].includes(fs.readFileSync('policy.txt','utf8'));
+// 'caught': the app swallows errors, but the edited code posts its test-run hit.
+if(['caught','server'].includes(fs.readFileSync('policy.txt','utf8'))) for(const chunk of fs.readFileSync('app.js','utf8').split('fetch?.("').slice(1)) await fetch(chunk.split('"')[0],{method:'POST',body:JSON.parse(chunk.split('body:')[1].split('})')[0])});
 const failed=broken&&fs.readFileSync('policy.txt','utf8')==='detected';
-const status=failed?'failed':'passed';
-fs.writeFileSync(process.env.E2E_PROBE_REPORT,JSON.stringify({config:{workers:1},suites:[{specs:[{title:'copies content',file:'test.spec.ts',tests:[{expectedStatus:'passed',results:[{status,retry:0,errors:failed?[{message:'AssertionError: expected transfer but received old at test.spec.ts:25:3'}]:[]}]}]}]}]}));
-process.exitCode=failed?1:0;`;
+const flaky=broken&&fs.readFileSync('policy.txt','utf8')==='flaky'&&process.env.E2E_PROBE_PHASE!=='fault-confirm';
+const status=(failed||control||flaky)?'failed':'passed';
+// The control run fails with the injected control error itself, except under 'controlother'.
+const app=fs.readFileSync('app.js','utf8');const thrown=app.includes('throw new Error(')?JSON.parse(app.split('throw new Error(')[1].split(')')[0]):null;
+const message=control&&thrown&&fs.readFileSync('policy.txt','utf8')!=='controlother'?'Error: '+thrown:'AssertionError: expected transfer but received old at test.spec.ts:25:3';
+fs.writeFileSync(process.env.E2E_PROBE_REPORT,JSON.stringify({config:{workers:1},suites:[{specs:[{title:'copies content',file:'test.spec.ts',tests:[{expectedStatus:'passed',results:[{status,retry:0,errors:(failed||control||flaky)?[{message}]:[]}]}]}]}]}));
+process.exitCode=(failed||control||flaky)?1:0;`;
 const observer = `import fs from 'node:fs';import {createHash} from 'node:crypto';
 const broken=fs.readFileSync('app.js','utf8').includes('BROKEN');fs.writeFileSync('observed.json',JSON.stringify({actual_content:broken?'old':'transferred'}));
 // Synthetic runtime receipt; not browser execution evidence.
 const reachability=JSON.parse(process.env.E2E_PROBE_REACHABILITY??'null');
-if(broken&&reachability) fs.appendFileSync(reachability.artifact,JSON.stringify({token:reachability.token,path:reachability.path,edit_index:0,phase:reachability.phase,project:reachability.project,url:'synthetic://fixture'})+'\\n');
-console.log(JSON.stringify({project:process.cwd(),promised_effect:!broken,fault_reached:broken,evidence:[{path:'observed.json',sha256:createHash('sha256').update(fs.readFileSync('observed.json')).digest('hex')}]}));`;
+// 'server': a server edit cannot call the observer page's binding.
+const server=fs.readFileSync('policy.txt','utf8')==='server';
+if(broken&&reachability) server||fs.appendFileSync(reachability.artifact,JSON.stringify({token:reachability.token,path:reachability.path,edit_index:0,phase:reachability.phase,project:reachability.project,url:'synthetic://fixture'})+'\\n');
+console.log(JSON.stringify({project:process.cwd(),promised_effect:!broken,fault_reached:broken&&!server,evidence:[{path:'observed.json',sha256:createHash('sha256').update(fs.readFileSync('observed.json')).digest('hex')}]}));`;
 function fixture(t) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'node-probe-'))); t.after(() => fs.rmSync(root,{recursive:true,force:true})); const source=path.join(root,'source');fs.mkdirSync(source);
   const entries = {'app.js':'function action() { WORKS; }','test.spec.ts':'assert transfer','README.md':'copy transfers content','policy.txt':'detected','native.mjs':native,'observer.mjs':observer};
@@ -39,6 +48,61 @@ test('Node-only CLI separates assertion sensitivity from behavior proof',t=>{
 });
 test('Node-only probe reports survived behavior fault without claiming detection',t=>{
   const f=fixture(t);fs.writeFileSync(path.join(f.source,'policy.txt'),'survived');const result=f.execute();assert.equal(result.verdict,'SURVIVED');assert.equal(result.verification.V3.verdict,'FAIL');assert.equal(result.original_source_unchanged,true);
+});
+test('Node-only probe treats an unbounded test-run hit as supplementary',t=>{
+  const f=fixture(t);fs.writeFileSync(path.join(f.source,'policy.txt'),'caught');const result=f.execute();assert.equal(result.verdict,'CANNOT_VERIFY');assert.match(result.error,/reachability control/);assert.equal(result.phases.fault.test_reachability.bounded,false);assert.deepEqual(result.phases.fault.test_reachability.edits_seen_unbounded,[0]);assert.equal(result.behavior_proof,false);
+});
+test('Node-only probe lets a server-side hit pass the reach gate but not prove survival',t=>{
+  const f=fixture(t);fs.writeFileSync(path.join(f.source,'policy.txt'),'server');const result=f.execute();assert.equal(result.verdict,'CANNOT_VERIFY');assert.deepEqual(result.fault_reach,['test-run-marker-unbounded']);assert.equal(result.phases.fault.observer.fault_reached,false);assert.equal(result.reach_control.native,'passed');
+});
+test('Node-only probe confirm rerun is off by default and rejects a kill that does not repeat',t=>{
+  const f=fixture(t);fs.writeFileSync(path.join(f.source,'policy.txt'),'flaky');let result=f.execute();assert.equal(result.verdict,'DETECTED');assert.equal(result.confirm_detection,undefined);
+  f.plan.confirm_detection=true;result=f.execute();assert.equal(result.verdict,'CANNOT_VERIFY');assert.match(result.error,/flaky/);assert.equal(result.confirm_detection.linked,false);
+});
+test('Node-only probe does not count a control that fails for an unrelated reason',t=>{
+  const f=fixture(t);fs.writeFileSync(path.join(f.source,'policy.txt'),'controlother');const result=f.execute();assert.equal(result.verdict,'CANNOT_VERIFY');assert.match(result.error,/not with the injected control error/);assert.equal(result.reach_control.attributable,false);assert.equal(result.behavior_proof,false);
+});
+test('Node-only probe does not report survival when the selected test never runs the faulted code',t=>{
+  const f=fixture(t);fs.writeFileSync(path.join(f.source,'policy.txt'),'unreached');const result=f.execute();assert.equal(result.verdict,'CANNOT_VERIFY');assert.equal(result.reach_control.native,'passed');assert.match(result.error,/reachability control/);assert.equal(result.verification.V3.verdict,'CANNOT_VERIFY');
+});
+// Synthetic Playwright CLI: it loads the executor's own window reporter from
+// --reporter and feeds it Before/After Hooks steps around a body. Hits are
+// posted at the moment the policy names; this is not browser evidence.
+const fakePlaywright = `import fs from 'node:fs';import http from 'node:http';import path from 'node:path';
+const list=process.argv.includes('--list'),policy=fs.readFileSync('policy.txt','utf8'),app=fs.readFileSync('app.js','utf8');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function hit(origin){for(const chunk of app.split('fetch?.("').slice(1)){const url=new URL(chunk.split('"')[0]),body=JSON.parse(chunk.split('body:')[1].split('})')[0]);
+  await new Promise((resolve,reject)=>{const q=http.request(url,{method:'POST',headers:origin?{origin:'http://app.test'}:{}},r=>{r.resume();r.on('end',resolve);});q.on('error',reject);q.end(body);});}}
+const spec={id:'id',title:'copies content',file:'test.spec.ts',line:1,column:1,tests:[{projectName:'chromium',expectedStatus:'passed',results:[]}]};
+const write=()=>fs.writeFileSync(process.env.PLAYWRIGHT_JSON_OUTPUT_NAME,JSON.stringify({config:{rootDir:process.cwd(),workers:1},suites:[{specs:[spec]}],errors:[]}));
+if(list){write();process.exit(0);}
+const option=process.argv.find(a=>a.startsWith('--reporter='));const file=option.split(',')[1];
+const reporter=file?new (await import(file)).default():null;
+if(policy==='setup')await hit(true);
+const before=Date.now();await sleep(5);const start=Date.now();
+if(policy==='body')await hit(true);if(policy==='bodyserver')await hit(false);
+await sleep(5);const after=Date.now();
+if(policy==='teardown')await hit(true);
+spec.tests[0].results=[{status:'passed',retry:0,errors:[]}];write();
+reporter?.onTestEnd({title:'copies content',location:{file:path.resolve('test.spec.ts'),line:policy==='otherline'?2:1}},{status:'passed',steps:[{title:'Before Hooks',category:'hook',startTime:new Date(before),duration:start-before},{title:'After Hooks',category:'hook',startTime:new Date(after),duration:1}]});
+reporter?.onEnd();
+if(policy==='otherline')await hit(true);`;
+const wrapper = `const {runPlaywright}=await import(process.env.E2E_PROBE_RUNNER);process.exitCode=await runPlaywright();`;
+function playwrightFixture(t, policy) {
+  const f=fixture(t), deps=path.join(f.root,'deps');fs.mkdirSync(deps);fs.writeFileSync(path.join(deps,'cli.mjs'),fakePlaywright);
+  fs.writeFileSync(path.join(f.source,'policy.txt'),policy);fs.writeFileSync(path.join(f.source,'wrapper.mjs'),wrapper);
+  Object.assign(f.plan,{dependency_dirs:[{path:'node_modules',target:deps}],playwright:{cli:'node_modules/cli.mjs',file:'test.spec.ts',line:1},
+    test:{argv:[process.execPath,'wrapper.mjs'],timeout_seconds:10,source:{path:'wrapper.mjs',sha256:sha(wrapper)}}});
+  return f;
+}
+test('Playwright test-run hit inside the selected test body proves reach',t=>{
+  const result=playwrightFixture(t,'body').execute();assert.equal(result.verdict,'SURVIVED',result.error);assert.equal(result.survival_reach,'test-run-marker');
+  const reach=result.phases.fault.test_reachability;assert.equal(reach.bounded,true);assert.equal(reach.complete,true);assert.deepEqual(reach.edits_reached,[0]);
+});
+for (const [policy,why] of [['setup','a hit during setup, before the test body'],['teardown','a hit after the body, in teardown'],['bodyserver','a body-time hit without a page origin (server or Node)'],['otherline','a window for a different declaration']]) test(`Playwright ${why} is not reach evidence`,t=>{
+  const result=playwrightFixture(t,policy).execute();assert.equal(result.verdict,'CANNOT_VERIFY');assert.match(result.error,/reachability control/);
+  const reach=result.phases.fault.test_reachability;assert.equal(reach.complete,false);assert.deepEqual(reach.edits_reached,[]);assert.equal(reach.edits_seen_unbounded.length,1);
+  assert.equal(result.reach_control.native,'passed');assert.equal(result.behavior_proof,false);
 });
 const cypressSource = 'cypress/tests/ui/new-transaction.spec.ts';
 for (const [name,frame,expected,manifestName='cypress-realworld-app'] of [

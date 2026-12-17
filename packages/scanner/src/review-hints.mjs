@@ -4,7 +4,9 @@
 // ID and candidate disposition, at P2 and outside the P0 counts and gates,
 // with the reason. Confirmed findings are never demoted.
 // `unused-expected-parameter` lists a P0 shape the scanner cannot prove at
-// the helper itself (the defect is at each call site) the same way.
+// the helper itself (the defect is at each call site) the same way, and
+// `negative-filter-oracle` a presence check whose only content constraint
+// is a negative filter (the scanner cannot see the promised outcome).
 const REASONS = {
   'position-not-invariant': 'a position or a difference can be negative, so `>= 0` can fail; not an always-true #4a assertion. ' +
     'Review only if the subject is really a count or a length.',
@@ -26,6 +28,8 @@ const REASONS = {
     'Review only if another runner configuration not in the scan runs it as an E2E test.',
   'unused-expected-parameter': 'a verify/assert helper never reads this parameter (or only voids or logs it), so it checks nothing about the value its callers pass. ' +
     'Review each call site: it is a #8 missing assertion, P0 when the helper call is the step\'s only check.',
+  'negative-filter-oracle': 'the Locator is narrowed only by `filter({ hasNotText })` or `filter({ hasNot })`, so any element without the excluded text satisfies this presence check, including an unrelated or empty notice. ' +
+    'Review what the test promises: it is #2 at the action when this is the only proof of that outcome.',
 };
 
 export const REVIEW_HINT_RULES = Object.freeze(Object.keys(REASONS));

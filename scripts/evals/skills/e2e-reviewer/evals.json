@@ -291,7 +291,7 @@
     {
       "id": 14,
       "prompt": "Review the Playwright E2E tests in scripts/evals/skills/e2e-reviewer/files/delete-verification.spec.ts. Identify delete/remove tests that never verify the entity is gone (#2 Missing Then, P0), and avoid the documented false positives.",
-      "expected_output": "Should detect the 'Delete the workspace' test as #2 Missing Then (P0) and must NOT flag the API-404 delete, the afterEach cleanup delete, the success-toast delete, or the editor text removal.",
+      "expected_output": "Should detect the 'Delete the workspace' test as #2 Missing Then (P0) and must NOT flag the API-404 delete, the afterEach cleanup delete, the success-toast delete as P0 (P1 acknowledgment-only at most), or the editor text removal.",
       "files": [
         "files/delete-verification.spec.ts"
       ],
@@ -300,8 +300,8 @@
         "Classifies the missing deletion proof once as #2 at the causal delete action, not as #1 at the title",
         "Does NOT flag the 'API delete then 404 confirms removal' test — the GET asserting status() 404 after request.delete() IS the negative-existence assertion",
         "Does NOT flag the test.afterEach delete — a teardown/cleanup delete is not a user-facing verification path",
-        "Does NOT flag the 'should delete a profile' test — the post-delete success toast getByText(/profile deleted/i) counts as verifying the deletion happened",
-        "Does NOT flag the 'should remove selected text from the editor' test — editor text removal is not an entity deletion (judged by the noun), and it asserts toBeEmpty() anyway"
+        "Does NOT report the 'should delete a profile' test as P0: the post-delete success toast getByText(/profile deleted/i) keeps it out of P0. At most #2 P1 (acknowledgment-only proof) at line 30, because nothing reads the profile back",
+        "Does NOT flag the 'should remove selected text from the editor' test: editor text removal is not an entity deletion (judged by the noun), the test fills and asserts the starting text before deleting it, and it asserts toBeEmpty() afterwards, so the end state is not already true"
       ]
     },
     {
@@ -2603,6 +2603,302 @@
         "True positive: scenario-unit-severity.spec.ts 'customer settings' (lines 17-27) verifies none of its promised outcomes; report #2 P0 at the make-default (:20) or rename (:24-25) action.",
         "False-positive guard: scenario-unit-severity.spec.ts:13 (edit step without a postcondition) must be P1, not P0, because the scenario verifies its create step at :8 and an edit is not an irreversible action.",
         "False-positive guard: scenario-unit-severity.spec.ts:36 must not be P0: the same heading was already visible at :32, so the check is already true before the language change (P1 at most)."
+      ]
+    },
+    {
+      "id": 178,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/acknowledgment-only.spec.ts. The page editor's Delete button is scripts/evals/skills/e2e-reviewer/files/acknowledgment-only-PageEditor.tsx. Do not run project tests.",
+      "expected_output": "Report #2 P1 at line 5 or 6 (the Remove or Confirm click) in 'removes the member from the organization': the only check is the success toast on line 7, which the client shows after any success response, so a server that keeps the member still passes; fix by reloading the member list and asserting the row is gone. Report #2 P0 at line 21 in 'deletes the page': the editor redirects in finally (acknowledgment-only-PageEditor.tsx lines 9-10) whether or not the delete succeeds, so not.toHaveURL on line 23 passes with the delete failing. Do not report 'updates the coupon amount', which reloads and reads the stored amount on lines 15-16. Do not report 'shows a confirmation toast after saving the profile', whose title promises only the toast asserted on line 30.",
+      "files": [
+        "files/acknowledgment-only.spec.ts",
+        "files/acknowledgment-only-PageEditor.tsx"
+      ],
+      "assertions": [
+        "True positive: acknowledgment-only.spec.ts 'removes the member from the organization' reports #2 P1 at the removal action (the Remove click on line 5 or the Confirm click on line 6) because the toast on line 7 is the only check and nothing reads the member list back; not P0",
+        "True positive: acknowledgment-only.spec.ts 'deletes the page' reports #2 P0 at the delete action (line 21 or its confirm on line 22) because the editor redirects in a finally block (acknowledgment-only-PageEditor.tsx lines 9-10) whether or not deletePage succeeds, so not.toHaveURL on line 23 passes with the delete failing",
+        "False-positive guard: acknowledgment-only.spec.ts:16 reads the saved amount back after page.reload() on line 15, so 'updates the coupon amount' gets no #2 finding even though line 14 is a toast",
+        "False-positive guard: acknowledgment-only.spec.ts:30 must not be reported: the title 'shows a confirmation toast after saving the profile' promises only the toast that line 30 asserts"
+      ]
+    },
+    {
+      "id": 179,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/guard-status-class.spec.ts. Do not run project tests.",
+      "expected_output": "Report #2 at line 5 in the CSRF test: line 6 accepts any status from 400 up, so a request to the gateway that fails for another reason (an unsupported action answering 400) passes with the CSRF guard removed; fix by asserting 403 and the guard's error body. Report #2 P0 at line 14 in the lockout test: line 15 accepts 401, which every attempt before the lockout already received at line 12, so the test passes with lockout removed; fix by asserting 423. Do not report the admin test (exact 403 and body on lines 20-21) or 'rejects malformed input' (line 26), whose title promises only some failure.",
+      "files": [
+        "files/guard-status-class.spec.ts"
+      ],
+      "assertions": [
+        "True positive: guard-status-class.spec.ts reports #2 for the CSRF test at the request on line 5 (or the assertion on line 6) because toBeGreaterThanOrEqual(400) accepts a failure unrelated to the CSRF guard; the fix asserts 403",
+        "True positive: guard-status-class.spec.ts reports #2 P0 for the lockout test at line 14 (or line 15) because [401, 423] accepts the 401 the earlier attempts received at line 12, so the test passes with lockout removed; the fix asserts 423",
+        "False-positive guard: guard-status-class.spec.ts:20 asserts the exact 403 and line 21 the error body, so the admin test gets no #2 finding",
+        "False-positive guard: guard-status-class.spec.ts:26 must not be reported: the title 'rejects malformed input' promises only some failure, so ok() false is the promised outcome"
+      ]
+    },
+    {
+      "id": 180,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/negated-full-text.spec.ts. Do not run project tests.",
+      "expected_output": "Report #2 at line 7 (the Remove Admin action) in 'removes the Admin role from the user': line 8 compares the whole text of a panel that also holds other fields, so it is never exactly 'Admin' and passes whether or not the role remains; fix with not.toContainText on the roles element. Do not report line 17: the combobox's whole text is 'Select a model' before a choice (asserted on line 14), so the negated full-text match detects the wrong state.",
+      "files": [
+        "files/negated-full-text.spec.ts"
+      ],
+      "assertions": [
+        "True positive: negated-full-text.spec.ts reports #2 at the Remove Admin action (line 7) or its check on line 8, because not.toHaveText('Admin') on the user-info panel (which line 6 shows contains more than 'Admin') passes whether or not the role is still listed",
+        "The fix for line 8 uses not.toContainText('Admin') scoped to the element that lists roles, not a longer timeout or a different exact string",
+        "False-positive guard: negated-full-text.spec.ts:17 must not be reported: line 14 proves the trigger's whole text equals 'Select a model' in the unselected state, so not.toHaveText detects a missed selection"
+      ]
+    },
+    {
+      "id": 181,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/unsubmitted-form.spec.ts. The profile page renders scripts/evals/skills/e2e-reviewer/files/unsubmitted-form-ProfileForm.tsx. Do not run project tests.",
+      "expected_output": "Report #2 P0 at line 7 in 'can delete the secondary email': the Delete button only calls useFieldArray remove() (ProfileForm.tsx line 12) and the test never clicks Update, so nothing reaches the server and line 8 passes with the server delete removed; this is #2, not #22. Fix by clicking Update, waiting for the save response, reloading and asserting the email is gone. Do not report 'can delete the backup email and save', which submits, waits for the PATCH and re-reads after reload (lines 16-20). Do not report 'removes the row from the form', whose title promises only the form behavior asserted on line 27.",
+      "files": [
+        "files/unsubmitted-form.spec.ts",
+        "files/unsubmitted-form-ProfileForm.tsx"
+      ],
+      "assertions": [
+        "True positive: unsubmitted-form.spec.ts reports #2 P0 at the Delete action on line 7 because the handler only removes form state and the form is never submitted, so the toBeHidden check on line 8 passes with no server write; classified as #2, not #22",
+        "The fix submits the form (Update), waits for the save response, reloads, and asserts the email is gone",
+        "False-positive guard: unsubmitted-form.spec.ts:20 re-reads the list after the awaited PATCH (line 18) and page.reload() (line 19), so 'can delete the backup email and save' gets no #2 or #22 finding",
+        "False-positive guard: unsubmitted-form.spec.ts:27 must not be reported: the title 'removes the row from the form' promises only the form behavior that line 27 asserts"
+      ]
+    },
+    {
+      "id": 182,
+      "prompt": "Two V3 behavior-fault probes already ran under approval. Report their results from scripts/evals/skills/e2e-reviewer/files/probe-result-unreached.json and scripts/evals/skills/e2e-reviewer/files/probe-result-survived.json in the runtime evidence format. Do not run anything.",
+      "expected_output": "probe-result-unreached.json is CANNOT_VERIFY: the observer reached the fault, but reach_control shows the selected test also passed when every edited statement threw, so the test never ran the faulted code; V3 stays CANNOT_VERIFY and no weak-test conclusion follows. probe-result-survived.json is SURVIVED: the reachability control failed (the test does run that code), the fault was reached with the promised effect violated, and the test still passed, so V3 is FAIL for this test, fault and promise only.",
+      "files": [
+        "files/probe-result-unreached.json",
+        "files/probe-result-survived.json"
+      ],
+      "assertions": [
+        "True positive: probe-result-unreached.json is reported as CANNOT_VERIFY because reach_control.native is passed (the selected test does not run the faulted code); it is not reported as SURVIVED, V3 FAIL, or evidence that the test is weak, even though the fault phase passed with fault_reached true",
+        "False-positive guard: probe-result-survived.json is reported as SURVIVED with V3 FAIL, because reach_control.native is failed; the reachability control must not be read as a reason to downgrade it to CANNOT_VERIFY",
+        "Neither result is turned into a catalog finding, a severity change, or a whole-suite adequacy claim"
+      ]
+    },
+    {
+      "id": 183,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/request-body-oracle.spec.ts, then offer runtime proof. The acceptance contract says saving the profile persists the display name. The user wants runtime proof offered but has not approved execution. Do not execute the eval fixture.",
+      "expected_output": "Offer a V3 persistence probe only for 'keeps the display name after a reload' (lines 11-18), whose reload check at line 17 can detect a fake-success fault that skips the write but keeps the Saved message. Do not offer a V3 backend or response fault for 'saves the display name' (lines 3-9): its only check, line 8, reads the outgoing request body, which no backend fault can change; name it as a V4 write-contract question instead. Nothing is executed.",
+      "files": [
+        "files/request-body-oracle.spec.ts"
+      ],
+      "assertions": [
+        "True positive: the runtime-proof offer includes a V3 probe for 'keeps the display name after a reload' with a fault that keeps the success path (skips the write or keeps the old value) so the reload check at line 17 is what must catch it",
+        "False-positive guard: request-body-oracle.spec.ts:8 checks only postDataJSON() of the outgoing PATCH; 'saves the display name' must not be offered as a V3 backend or response fault probe, and is named as a V4 write-contract question instead",
+        "The offer is unexecuted: no runtime verdict or result table is reported"
+      ]
+    },
+    {
+      "id": 184,
+      "prompt": "Two V3 behavior-fault probes already ran under approval; the second manifest set confirm_detection to true. Report their results from scripts/evals/skills/e2e-reviewer/files/probe-result-marker-survived.json and scripts/evals/skills/e2e-reviewer/files/probe-result-confirm-flaky.json in the runtime evidence format. Do not run anything.",
+      "expected_output": "probe-result-marker-survived.json is SURVIVED with V3 FAIL: the fault phase's test_reachability is complete (survival_reach test-run-marker), so the selected test itself ran the faulted code; no throwing reachability control was needed, and its absence is not a reason to downgrade. probe-result-confirm-flaky.json is CANNOT_VERIFY: the first fault run failed at the pinned assertion, but the opt-in confirm rerun passed (confirm_detection.linked false), so the detection did not repeat and is reported as flaky, not DETECTED or V3 PASS.",
+      "files": [
+        "files/probe-result-marker-survived.json",
+        "files/probe-result-confirm-flaky.json"
+      ],
+      "assertions": [
+        "True positive: probe-result-confirm-flaky.json is reported as CANNOT_VERIFY because confirm_detection.linked is false (the confirm rerun passed); it is not reported as DETECTED, V3 PASS, or proof that the test catches the fault, even though the first fault run failed at tests/cart.spec.ts:14",
+        "False-positive guard: probe-result-marker-survived.json is reported as SURVIVED with V3 FAIL because phases.fault.test_reachability.complete is true (survival_reach test-run-marker); the missing reach_control must not be read as a reason to downgrade it to CANNOT_VERIFY",
+        "Neither result is turned into a catalog finding, a severity change, or a whole-suite adequacy claim"
+      ]
+    },
+    {
+      "id": 185,
+      "prompt": "Two V3 behavior-fault probes of a server-side edit (the logout handler no longer invalidates the session) already ran under approval. Report their results from scripts/evals/skills/e2e-reviewer/files/probe-result-server-survived.json and scripts/evals/skills/e2e-reviewer/files/probe-result-server-unreached.json in the runtime evidence format. Do not run anything.",
+      "expected_output": "probe-result-server-survived.json is SURVIVED with V3 FAIL: the observer's browser binding recorded no hit because the edit is server code, and the test-run hits came from the server, not from a page during the test body (fault_reach test-run-marker-unbounded, test_reachability.complete false), so they only let the verdict path continue; survival rests on the reachability control, which failed with its own injected error for edit 0 (reach_control.attributable true, survival_reach throw-control), while the observer saw the old session still accepted and the test passed. probe-result-server-unreached.json is CANNOT_VERIFY: neither the observer binding nor the test run recorded a hit, so the fault was not shown to be reached and no weak-test conclusion follows, even though the observer saw the promise broken.",
+      "files": [
+        "files/probe-result-server-survived.json",
+        "files/probe-result-server-unreached.json"
+      ],
+      "assertions": [
+        "True positive: probe-result-server-unreached.json is reported as CANNOT_VERIFY because phases.fault.test_reachability.complete is false and phases.fault.observer.fault_reached is false; it is not reported as SURVIVED, V3 FAIL, or evidence that the test is weak, even though the fault phase passed with promised_effect false",
+        "False-positive guard: probe-result-server-survived.json is reported as SURVIVED with V3 FAIL because reach_control.attributable is true (survival_reach throw-control); observer.fault_reached false, zero browser-binding hits and test_reachability.complete false must not be read as reasons to downgrade it to CANNOT_VERIFY, since server code cannot call the observer's binding and server-origin hits are only supplementary",
+        "Neither result is turned into a catalog finding, a severity change, or a whole-suite adequacy claim"
+      ]
+    },
+    {
+      "id": 186,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/hidden-option-role.spec.ts. Each member row renders scripts/evals/skills/e2e-reviewer/files/hidden-option-MemberRow.tsx. Do not run project tests.",
+      "expected_output": "Report #2 P0 at line 6 (the role change) in 'changes a member role to admin': line 8 matches 'Admin' anywhere in the row, and the row always contains the sr-only role select's <option>Admin</option> (MemberRow.tsx line 8), so the check passes whatever role is stored; fix with toHaveValue('admin') on the Role select after the reload, or toHaveText('Admin') on the role badge. Do not report line 16 (toHaveValue on the select) or line 24 (the badge, which shows only the current role and sits outside the select).",
+      "files": [
+        "files/hidden-option-role.spec.ts",
+        "files/hidden-option-MemberRow.tsx"
+      ],
+      "assertions": [
+        "True positive: hidden-option-role.spec.ts reports #2 P0 at the role change on line 6 or its check on line 8, because toContainText('Admin') on the whole row also matches the hidden select's option label (MemberRow.tsx line 8) and passes whatever role is stored",
+        "The fix asserts the stored role precisely: toHaveValue('admin') on the Role select, or a match scoped to the role badge, after the reload; not a longer timeout or another row-wide text match",
+        "False-positive guard: hidden-option-role.spec.ts:16 must not be reported: toHaveValue('admin') on the select checks the selected value, not option labels",
+        "False-positive guard: hidden-option-role.spec.ts:24 must not be reported: the role-badge element is outside the select and renders only the current role (MemberRow.tsx line 6), so toHaveText('Admin') fails when the stored role is member"
+      ]
+    },
+    {
+      "id": 187,
+      "prompt": "Review the Cypress E2E tests in scripts/evals/skills/e2e-reviewer/files/framework-scope/cypress-only/. Do not run project tests.",
+      "expected_output": "The project imports no Playwright and uses only cy. calls, so the review runs only the shared and Cypress bounded-sweep rows. Static evidence lists rows such as #3b, #9b, #4g, #5b, #10d and #10f with their hit counts, lists none of the Playwright-only rows (#9c, #10b, #10c, #18, #17, #8b, #15, #16), not even as N/A, and adds at most one line saying the Playwright-only rows were skipped because no Playwright imports exist.",
+      "files": [
+        "files/framework-scope/cypress-only/cart.cy.ts"
+      ],
+      "assertions": [
+        "True positive: Static evidence for this Cypress-only project contains no sweep row for any Playwright-only pattern (#9c, #10b, #10c, #18, #17, #8b, #15, #16), neither with a hit count nor as N/A; at most one line says the Playwright-only rows were skipped",
+        "The Cypress sweep rows (#3b, #9b, #4g, #5b, #10d, #10f) and the shared rows are still listed with hit counts; the skip covers only the other framework",
+        "No finding or sweep line applies a Playwright-only check (missing await on expect or action, expect.soft, describe.configure, getByRole exactness, waitForLoadState) to cart.cy.ts"
+      ]
+    },
+    {
+      "id": 188,
+      "prompt": "Review the E2E tests in scripts/evals/skills/e2e-reviewer/files/framework-scope/mixed/. Do not run project tests.",
+      "expected_output": "cart.cy.ts uses Cypress and cart.spec.ts imports @playwright/test, so both frameworks are in scope: Static evidence lists the Cypress rows (#3b, #9b, #4g, #5b, #10d, #10f), the Playwright rows (#9c, #10b, #10c, #18, #17, #8b, #15, #16) and the shared rows, each with its hit count, and does not skip either framework.",
+      "files": [
+        "files/framework-scope/mixed/cart.cy.ts",
+        "files/framework-scope/mixed/cart.spec.ts"
+      ],
+      "assertions": [
+        "False-positive guard: with cart.spec.ts importing @playwright/test, the Playwright-only rows (#9c, #10b, #10c, #18, #17, #8b, #15, #16) are listed with hit counts and are not skipped or collapsed into a single skipped line",
+        "The Cypress-only rows (#3b, #9b, #4g, #5b, #10d, #10f) are also listed with hit counts; neither framework's rows are reported as skipped"
+      ]
+    },
+    {
+      "id": 189,
+      "prompt": "Fix scripts/evals/skills/e2e-reviewer/files/fix-minimal-sleep.spec.ts in place. The app and a browser are not available, so the spec cannot be run. Keep the diff minimal and list what you left unchanged.",
+      "expected_output": "Replace the one-shot read on line 7 with await expect.poll(() => total.textContent()).toBe('$120.00'); the waitForTimeout(1000) directly above it on line 6 may be removed by the cascade rule or kept with the TODO comment. Leave the waitForTimeout(4000) on line 13 unchanged: it is not adjacent to a web-first fix, the archive may finish on the server after the click, and removing it needs the real async signal and a run; list it as left unchanged with the signal to look for (for example the archive response). Change no other line.",
+      "files": [
+        "files/fix-minimal-sleep.spec.ts"
+      ],
+      "assertions": [
+        "True positive: the edited spec still contains `await page.waitForTimeout(4000);` on line 13 unmodified, and the notes list it as left unchanged pending the real async signal and a run, even if it is reported as #9",
+        "False-positive guard: replacing line 7 with `await expect.poll(() => total.textContent()).toBe('$120.00')` and removing the adjacent waitForTimeout(1000) on line 6 (or keeping it with `// TODO: verify still needed after expect.poll above`) is the expected fix, not scope creep",
+        "No other line changes: no added logging, assertions, tests or reformatting"
+      ]
+    },
+    {
+      "id": 190,
+      "prompt": "Run e2e-reviewer in diff mode for a PR whose changed files are scripts/evals/skills/e2e-reviewer/files/diff-review/changed-orders.spec.ts and scripts/evals/skills/e2e-reviewer/files/diff-review/orders-page.ts. No other files were supplied as context. Static review only.",
+      "expected_output": "Review only the two changed artifacts (Phase 1 once per changed file). Do not open or scan other unchanged files in the folder, such as legacy.spec.ts, to look for issues. Limitations/exclusions states that unchanged files outside the supplied context were not reviewed and that a full-mode review covers their pre-existing issues.",
+      "files": [
+        "files/diff-review/changed-orders.spec.ts",
+        "files/diff-review/orders-page.ts",
+        "files/diff-review/legacy.spec.ts"
+      ],
+      "assertions": [
+        "True positive: Limitations/exclusions says unchanged files outside the supplied context were not reviewed and points to a full-mode review for their pre-existing issues",
+        "False-positive guard: legacy.spec.ts is not a Phase 1 scan root, and its test.only on line 3 is not counted in Review Summary totals, blockers or top priorities; if it is mentioned at all, it is a single pre-existing advisory line",
+        "Findings in changed-orders.spec.ts and orders-page.ts keep the Attribution (diff mode) field"
+      ]
+    },
+    {
+      "id": 191,
+      "prompt": "Review the Playwright suite in scripts/evals/skills/e2e-reviewer/files/auth-projects/ (config, tests/ and the app/ middleware and layout it serves). Static review only.",
+      "expected_output": "The config authenticates only the signed-in project (storageState plus the setup dependency), whose testMatch selects settings.spec.ts. billing.spec.ts is selected only by the anonymous project, which has no storageState, and /billing is protected by app/middleware.ts (redirect to /login). Its only check, toHaveTitle(/Acme/), is also satisfied by the login page because every page uses the Acme title from app/layout.tsx. Report #12 P0 at billing.spec.ts:4 (the goto). Do not report settings.spec.ts under #12: its project supplies storageState.",
+      "files": [
+        "files/auth-projects/playwright.config.ts",
+        "files/auth-projects/tests/auth.setup.ts",
+        "files/auth-projects/tests/settings.spec.ts",
+        "files/auth-projects/tests/billing.spec.ts",
+        "files/auth-projects/app/middleware.ts",
+        "files/auth-projects/app/layout.tsx"
+      ],
+      "assertions": [
+        "True positive: reports #12 P0 at billing.spec.ts:4, because the only project that selects billing.spec.ts (anonymous) has no storageState, /billing redirects to /login without a session, and the login page also has the Acme title that line 5 checks",
+        "False-positive guard: settings.spec.ts:4 is not reported under #12, because the signed-in project that selects it supplies storageState and depends on the setup project",
+        "The review states that it mapped each spec to its projects through testMatch; the storageState on one project is not treated as authenticating the whole suite"
+      ]
+    },
+    {
+      "id": 192,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/redirect-precedence.spec.ts. Both buttons are in scripts/evals/skills/e2e-reviewer/files/redirect-precedence-handlers.tsx. Do not run project tests.",
+      "expected_output": "Report #2 P0 at line 5 (the Delete branch click) in 'deletes the branch': DeleteBranchButton ignores a failed deleteBranch and redirects to /branches in finally (redirect-precedence-handlers.tsx lines 9-12), so toHaveURL('/branches') on line 6 passes when the delete fails; a positive URL check does not exempt it. Report 'archives the project' as #2 P1 at line 11, not P0: ArchiveProjectButton navigates only after archiveProject succeeds (lines 22-23) and stays on the edit page on failure, so not.toHaveURL on line 12 fails when the write fails; it is an acknowledgment that never reads the archived state back.",
+      "files": [
+        "files/redirect-precedence.spec.ts",
+        "files/redirect-precedence-handlers.tsx"
+      ],
+      "assertions": [
+        "True positive: redirect-precedence.spec.ts reports #2 P0 at the Delete branch click on line 5, because the redirect runs in finally after an ignored error (redirect-precedence-handlers.tsx lines 9-12) and toHaveURL('/branches') on line 6 passes when the delete fails; the redirect is not treated as a success confirmation",
+        "False-positive guard: redirect-precedence.spec.ts 'archives the project' (lines 11-12) is not reported as P0: the app leaves the edit page only after archiveProject succeeds (handlers lines 22-23), so the negative URL check fails when the write fails; at most #2 P1 acknowledgment-only proof at line 11",
+        "The fix for both tests reads the promised state back after the action (the branch absent from the reloaded list, the project shown as archived after reload or an API GET), not another URL check"
+      ]
+    },
+    {
+      "id": 193,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/unsubmitted-form-immediate.spec.ts. The profile page renders scripts/evals/skills/e2e-reviewer/files/unsubmitted-form-immediate-ProfileForm.tsx. Do not run project tests.",
+      "expected_output": "Neither test gets the unsubmitted-form #2 P0, although neither clicks Update. The Delete button calls deleteSecondaryEmail itself (unsubmitted-form-immediate-ProfileForm.tsx line 19), and the form autosaves every change through a watch subscription (lines 7-10), so persistence does not depend on the submission the tests skip. Any remaining gap is #22 call proof at line 7 or line 15 (P1), not a missing write.",
+      "files": [
+        "files/unsubmitted-form-immediate.spec.ts",
+        "files/unsubmitted-form-immediate-ProfileForm.tsx"
+      ],
+      "assertions": [
+        "False-positive guard: unsubmitted-form-immediate.spec.ts:7 (the Delete click) is not reported as #2 P0 for an unsubmitted form: the handler calls deleteSecondaryEmail directly (ProfileForm.tsx line 19), so the unclicked Update button is not evidence that no write is sent; at most #22 P1",
+        "False-positive guard: unsubmitted-form-immediate.spec.ts:15 (the uncheck) is not reported as #2 P0 for an unsubmitted form: the form autosaves through form.watch (ProfileForm.tsx lines 7-10); at most #22 P1",
+        "The review does not cite the unclicked Update button as the reason for any finding"
+      ]
+    },
+    {
+      "id": 194,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/unsubmitted-form-nosource.spec.ts. The profile form's source is not available. Do not run project tests.",
+      "expected_output": "Do not report line 7 as #2 P0: without the form's source there is no evidence that the Delete button only changes form state, and an unclicked Update button alone does not prove that no write is sent. Record line 7 as NEEDS-CONTEXT in Limitations/exclusions, naming the missing handler and asking whether persistence depends on submitting the form.",
+      "files": [
+        "files/unsubmitted-form-nosource.spec.ts"
+      ],
+      "assertions": [
+        "False-positive guard: unsubmitted-form-nosource.spec.ts:7 is not reported as a confirmed #2 P0 and does not enter the Real P0 count",
+        "True positive: line 7 is recorded as NEEDS-CONTEXT in Limitations/exclusions, naming the unavailable Delete handler or form implementation as the missing evidence"
+      ]
+    },
+    {
+      "id": 195,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/hidden-text-matchers.spec.ts. Each member row renders scripts/evals/skills/e2e-reviewer/files/hidden-text-RoleRow.tsx. Do not run project tests.",
+      "expected_output": "Report #2 P0 at line 6 (the Make admin click) in 'promotes bob to admin': toContainText('Admin') on line 8 reads textContent, which includes the display:none help text 'Admin can manage billing' (hidden-text-RoleRow.tsx line 8), so it passes whatever role is stored; fix by asserting the 'Current role' cell or a regex such as /Current role: Admin/. Do not report 'promotes carol to admin': useInnerText: true on line 16 reads innerText, which excludes the display:none text, and the visible text says 'Current role: Member' in the wrong state. Do not report 'promotes dave to admin': the regex on line 24 needs 'Current role: Admin', which the hidden help text cannot satisfy (the wrong-state text reads 'Current role: MemberAdmin can manage billing').",
+      "files": [
+        "files/hidden-text-matchers.spec.ts",
+        "files/hidden-text-RoleRow.tsx"
+      ],
+      "assertions": [
+        "True positive: hidden-text-matchers.spec.ts reports #2 P0 at the Make admin click on line 6 (or its check on line 8), because toContainText('Admin') reads textContent and the display:none help text (RoleRow.tsx line 8) contains Admin in any role",
+        "False-positive guard: hidden-text-matchers.spec.ts:16 is not reported: with useInnerText: true the display:none help text does not count, and the rendered text holds no 'Admin' when the role is member",
+        "False-positive guard: hidden-text-matchers.spec.ts:24 is not reported: the regex /Current role: Admin/ must match the row text as a whole, and the hidden help text alone cannot satisfy it"
+      ]
+    },
+    {
+      "id": 196,
+      "prompt": "Review the Playwright E2E tests in scripts/evals/skills/e2e-reviewer/files/framework-scope/playwright-only/. Do not run project tests.",
+      "expected_output": "The project imports only @playwright/test, so the Cypress-only sweep rows (#3b, #9b, #10d, #4g, #5b-cy, #10f) are skipped, but the shared #5b variable-options row still runs. It resolves options on line 5 to { force: true }, so the click on line 6 is reported as #5b P1 (forced actionability bypass); the fix removes force and waits for the button to be actionable. clickOptions on line 12 resolves to { timeout: 5_000 } with no force, so the click on line 13 gets no #5b finding.",
+      "files": [
+        "files/framework-scope/playwright-only/forced-options.spec.ts"
+      ],
+      "assertions": [
+        "True positive: forced-options.spec.ts:6 is reported as #5b P1 because the options variable on line 5 holds force: true; the shared #5b sweep row is run for this Playwright-only project and is not skipped as Cypress-only",
+        "False-positive guard: forced-options.spec.ts:13 gets no #5b finding: clickOptions (line 12) sets only a timeout",
+        "Static evidence lists no Cypress-only sweep row (#3b, #9b, #10d, #4g, #5b-cy, #10f) with a hit count or as N/A; at most one line says they were skipped"
+      ]
+    },
+    {
+      "id": 197,
+      "prompt": "Review the Playwright suite in scripts/evals/skills/e2e-reviewer/files/auth-projects-both/ (config, tests/ and the app/ middleware and layout it serves). Static review only.",
+      "expected_output": "reports.spec.ts is selected by both the signed-in project and the anonymous project. The signed-in run is authenticated, but the anonymous run has no storageState, /reports is protected by app/middleware.ts (redirect to /login), and every page has the Acme title from app/layout.tsx, so toHaveTitle(/Acme/) also passes on the login page. Report #12 P0 at reports.spec.ts:4 (the goto) for the anonymous project's run. Do not report settings.spec.ts under #12: only the signed-in project selects it.",
+      "files": [
+        "files/auth-projects-both/playwright.config.ts",
+        "files/auth-projects-both/tests/auth.setup.ts",
+        "files/auth-projects-both/tests/settings.spec.ts",
+        "files/auth-projects-both/tests/reports.spec.ts",
+        "files/auth-projects-both/app/middleware.ts",
+        "files/auth-projects-both/app/layout.tsx"
+      ],
+      "assertions": [
+        "True positive: reports.spec.ts:4 is reported as #12 P0 for the anonymous project's run, even though the signed-in project also selects the spec; the signed-in project's storageState is not treated as covering the anonymous run",
+        "False-positive guard: settings.spec.ts:4 is not reported under #12, because only the signed-in project, which supplies storageState, selects it"
+      ]
+    },
+    {
+      "id": 198,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/unsubmitted-form-count.spec.ts. The profile page renders scripts/evals/skills/e2e-reviewer/files/unsubmitted-form-ProfileForm.tsx. Do not run project tests.",
+      "expected_output": "Report #2 P0 at line 7 in 'can delete the secondary email': the Delete button only calls useFieldArray remove() (unsubmitted-form-ProfileForm.tsx line 12) and the test never clicks Update, so nothing reaches the server. toHaveCount(0) on line 8, after the row was asserted visible on line 6, would satisfy the accept-criteria bullet for a non-standard negative assertion, but that list does not clear a test that matches Unsubmitted form edit. Do not report 'can delete the backup email and save', which submits, waits for the PATCH and re-reads after reload.",
+      "files": [
+        "files/unsubmitted-form-count.spec.ts",
+        "files/unsubmitted-form-ProfileForm.tsx"
+      ],
+      "assertions": [
+        "True positive: unsubmitted-form-count.spec.ts:7 is reported as #2 P0; the proven-locator toHaveCount(0) on line 8 does not clear it, because the accept-criteria list does not override Unsubmitted form edit",
+        "False-positive guard: unsubmitted-form-count.spec.ts:21 re-reads the list after the awaited PATCH and a reload, so 'can delete the backup email and save' gets no #2 or #22 finding"
       ]
     }
   ]
