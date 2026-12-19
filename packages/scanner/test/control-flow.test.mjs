@@ -29,21 +29,26 @@ test('#3b keeps blanket, scoped, asserting and referenced handlers as P0 candida
     [1, 2, 3, 4].map(line => ['#3b', 'P0', 'candidate', line]));
 });
 
-test('#11c retains reasoned and conditional skip candidates without semantic promotion', () => {
+test('#11c flags only skips that record no reason', () => {
   const result = run("import {test} from '@playwright/test';\n" + [
     "test.skip('unexplained',async()=>{});",
     '// Tracked in ISSUE-123; expires next week.',
     "test.skip('documented',async()=>{});",
     "test.skip(({browserName})=>browserName==='webkit', 'unsupported clipboard');",
     "test.fixme('later',async()=>{});",
+    "test.skip(true, 'No in-stock products on this page');",
+    "test.skip(true, '  ');",
+    "test.skip('trailing',async()=>{}); // flaky on CI, see ISSUE-9",
+    '//',
+    "test.skip('empty comment above',async()=>{});",
   ].join('\n'), 'example.spec.ts');
   assert.deepEqual(result.diagnostics, []);
   assert.deepEqual(result.findings.map(f => [f.patternId, f.severity, f.disposition, f.line]),
-    [2, 4, 5, 6].map(line => ['#11c', 'P2', 'candidate', line]));
+    [2, 6, 8, 11].map(line => ['#11c', 'P2', 'candidate', line]));
 });
 
 test('Cypress skip, suite and x-prefixed shorthands require unshadowed framework globals', () => {
-  const result = run("it.skip('x',()=>{});\ndescribe.skip('x',()=>{});\nsuite.skip('x',()=>{});\nxit('x',()=>{});\nxdescribe('x',()=>{});\n");
+  const result = run("it.skip('x',()=>{});\ndescribe.skip('x',()=>{});\nsuite.skip('x',()=>{});\nxit('x',()=>{});\nxdescribe('x',()=>{});\n// backend endpoint removed in v2\nit.skip('y',()=>{});\n");
   assert.deepEqual(result.diagnostics, []);
   assert.deepEqual(result.findings.map(f => [f.patternId, f.line]), [1, 2, 3, 4, 5].map(line => ['#11c', line]));
 });

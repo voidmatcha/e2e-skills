@@ -26,7 +26,7 @@ Yes: start with `eslint-plugin-playwright` or `eslint-plugin-cypress`, then add 
 The scanner adds swallowed Cypress `fail` and `uncaught:exception` handlers, value-returning fallbacks such as `.isVisible().catch(() => false)`, and assertions hidden in page objects and helpers, which the test-body rules do not inspect ([full split below](#what-eslint-misses-and-the-scanner-covers)). It runs without installing your project's packages:
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills scan tests/e2e --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills scan tests/e2e --format text
 ```
 
 Neither tool can tell whether a test checks the outcome its title promises; that takes a code review, by a person or with [`e2e-reviewer`](../skills/e2e-reviewer/SKILL.md), or a [deliberate break](do-my-e2e-tests-catch-bugs.md).

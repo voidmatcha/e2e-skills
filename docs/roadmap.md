@@ -96,6 +96,10 @@ Queue entries must be re-verified against upstream `main` before submission.
 | Superset | ★73.5k | Cypress | P0/P1 | Blanket exception suppression and one-shot URL reads. |
 | freeCodeCamp | ★450k+ | Playwright | P0/P1 | Weak assertions and guarded checks. |
 
+## Deferred
+
+Rust and C# server markers for the V3 probe are deferred until users ask for them.
+
 ## Operating rules
 
 - Prefer high-signal merged case evidence over volume: one clear P0 fix is better than several subjective cleanups.

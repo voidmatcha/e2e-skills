@@ -167,8 +167,10 @@ def verified_counts(result: subprocess.CompletedProcess) -> tuple[int, ...]:
     for line in output.splitlines():
         if not line.startswith("["):
             continue
-        header = re.fullmatch(r"\[(P[012])(\?)?\]\[(CONFIRMED|LLM-TRIAGE|JUSTIFIED-REVIEW)\] "
-                              r"#\S+ Static (?:candidate|finding) \(([1-9]\d*) hits?\)", line)
+        header = (re.fullmatch(r"\[(P[012])(\?)?\]\[(CONFIRMED|LLM-TRIAGE|JUSTIFIED-REVIEW)\] "
+                               r"#\S+ Static (?:candidate|finding) \(([1-9]\d*) hits?\)", line)
+                  or re.fullmatch(r"\[(P[12])(\?)\]\[(REVIEW-HINT)\] "
+                                  r"#\S+ Review hint, not a P0 candidate \(([1-9]\d*) hits?\)", line))
         if not header or bool(header[2]) != (header[3] != "CONFIRMED"):
             raise ViewError("invalid canonical finding group")
         count, candidate = int(header[4]), header[3] != "CONFIRMED"
@@ -320,7 +322,7 @@ def verify_original_candidates(source: Path, result: subprocess.CompletedProcess
     # JSON equality is type-exact (unlike Python's True == 1).
     if (json.dumps({key: report.get(key) for key in expected}, sort_keys=True) !=
             json.dumps(expected, sort_keys=True) or
-            set(report) - set(expected) - {"coverage", "project", "configurationAnalysis", "incompleteSummary"} or
+            set(report) - set(expected) - {"coverage", "project", "configurationAnalysis", "incompleteSummary", "runLevel"} or
             not isinstance(report.get("coverage"), dict) or report["coverage"].get("complete") is not False):
         raise ViewError("frozen-control candidates, diagnostics or incomplete accounting changed")
     if describe_file(target) != identity:

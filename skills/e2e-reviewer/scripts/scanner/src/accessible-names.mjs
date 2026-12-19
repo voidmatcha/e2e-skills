@@ -7,6 +7,7 @@
 // Cypress regex slice excludes any leading ^, not only fully anchored regexes.
 import {createReceivers} from './receivers.mjs';
 import {unwrap, walk, ts} from './source.mjs';
+import {demoteToReviewHint} from './review-hints.mjs';
 const PW_METHODS = new Set(['getByRole','getByLabel','getByPlaceholder']);
 export function accessibleNames(bytes, filename, {scope} = {}) {
   const receivers=createReceivers(bytes,filename,{scope}),{source}=receivers;
@@ -14,6 +15,16 @@ export function accessibleNames(bytes, filename, {scope} = {}) {
   if(diagnostics.length)return {findings,diagnostics};
   if(!scope)return {findings,diagnostics:[{message:'pinned scope is required for accessible-name provenance'}]};
   function diagnostic(node,message){const start=node.getStart(source);diagnostics.push({start,length:node.end-start,message});}
+  // Every literal `name:` value in the file, normalized the way Playwright
+  // matches an inexact name (case-insensitive, whitespace collapsed).
+  const norm=text=>text.trim().replace(/\s+/g,' ').toLowerCase();
+  const literalNames=new Set();
+  walk(source,node=>{
+    if(ts.isPropertyAssignment(node)&&node.name&&!ts.isComputedPropertyName(node.name)&&node.name.text==='name'){
+      const value=unwrap(node.initializer);
+      if(ts.isStringLiteral(value)||ts.isNoSubstitutionTemplateLiteral(value))literalNames.add(norm(value.text));
+    }
+  });
   walk(source,node=>{
     if(!ts.isCallExpression(node)||node.questionDotToken)return;
     const callee=unwrap(node.expression);
@@ -52,8 +63,18 @@ export function accessibleNames(bytes, filename, {scope} = {}) {
     // Playwright matches any string or RegExp name inexactly unless exact is
     // set, so the candidate needs no literal value or specific line layout.
     if(pw){
-      if(!findings.some(f=>f.line===position.line+1))findings.push({patternId:'#10c',severity:'P1',disposition:'candidate',
-        origin:'ast',file:filename,line:position.line+1,column:position.character+1,start,end:node.end});
+      if(!findings.some(f=>f.line===position.line+1)){
+        findings.push({patternId:'#10c',severity:'P1',disposition:'candidate',
+          origin:'ast',file:filename,line:position.line+1,column:position.character+1,start,end:node.end});
+        // A literal name of two or more words rarely collides as a substring
+        // of another control's name: a P2 review hint, unless another
+        // literal name in the file contains it ('Create VPC' and 'Create VPC
+        // subnet'). Regex, dynamic and one-word names stay P1 candidates.
+        const literal=ts.isPropertyAssignment(names[0])&&unwrap(names[0].initializer);
+        const text=literal&&(ts.isStringLiteral(literal)||ts.isNoSubstitutionTemplateLiteral(literal))?norm(literal.text):null;
+        if(text&&text.split(' ').length>1&&![...literalNames].some(other=>other!==text&&other.includes(text)))
+          demoteToReviewHint(findings.at(-1),'multi-word-name');
+      }
       return;
     }
     const name=ts.isShorthandPropertyAssignment(names[0])?names[0].name:unwrap(names[0].initializer);

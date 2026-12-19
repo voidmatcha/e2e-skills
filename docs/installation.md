@@ -5,8 +5,8 @@ This guide installs the three `e2e-skills` agent skills for Playwright and Cypre
 
 ## Recommended setup
 
-- **Install the skills.** Run the [skills CLI command](../README.md#install-the-skills) for your agent: `npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 --skill '*' -g -a claude-code` (Claude Code), `-a codex` (Codex) or `-a <agent>` for another agent. The skills CLI installs into 50+ agents; `e2e-skills` is tested on Claude Code and Codex. It needs Node.js 22.20+.
-- **Why the tag.** The `#v3.10.6` ref installs that release tag rather than the moving `main` branch, so the copies match the pinned scanner and `e2e-skills doctor` reports them as current. When you update, change the tag and the scanner version together.
+- **Install the skills.** Run the [skills CLI command](../README.md#install-the-skills) for your agent: `npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.11.0 --skill '*' -g -a claude-code` (Claude Code), `-a codex` (Codex) or `-a <agent>` for another agent. The skills CLI installs into 50+ agents; `e2e-skills` is tested on Claude Code and Codex. It needs Node.js 22.20+.
+- **Why the tag.** The `#v3.11.0` ref installs that release tag rather than the moving `main` branch, so the copies match the pinned scanner and `e2e-skills doctor` reports them as current. When you update, change the tag and the scanner version together.
 - **Existing copies.** The skills CLI may replace an existing skill folder of the same name. If you have a copy you changed, run `e2e-skills doctor` first (see [CLI installer](#cli-installer)), or use the installer, which refuses to overwrite a differing copy.
 - **All agents at once.** `-g --all` installs for every supported agent, but it creates a dot-directory in your home folder for each of the 50+ agents and reports failures for agents without global installs.
 - **What works where.** Reviewing tests (`e2e-reviewer`) and fixing a failing test (`e2e-debugger`) work in any agent the CLI installs into. Test generation needs Claude Code or Codex plus a one-time project setup: run `npx --no-install playwright init-agents --loop=claude` (or `--loop=codex`) in your Playwright project and approve its MCP server, as [Manual generator setup](#manual-generator-setup) below describes.
@@ -53,7 +53,7 @@ Pick one method per host. Plugin skills are namespaced, so a plugin install plus
 ## Direct installer commands
 
 ```bash
-git clone --branch v3.10.6 --depth 1 https://github.com/voidmatcha/e2e-skills.git
+git clone --branch v3.11.0 --depth 1 https://github.com/voidmatcha/e2e-skills.git
 cd e2e-skills
 bash install.sh --host codex --project /path/to/playwright-project
 ```
@@ -65,9 +65,9 @@ Use `--host claude` for Claude Code. `--project` names the directory containing 
 The npm CLI installs the same skills without a repository clone. Preview the changes, then install and diagnose the selected host:
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills install --host codex --project /path/to/playwright-project --dry-run
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills install --host codex --project /path/to/playwright-project
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills doctor --host codex --project /path/to/playwright-project
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills install --host codex --project /path/to/playwright-project --dry-run
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills install --host codex --project /path/to/playwright-project
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills doctor --host codex --project /path/to/playwright-project
 ```
 
 Use `--host claude` for Claude Code. Installation reuses the host installer described above; it does not create a project or install its dependencies or browsers. The default `doctor` checks project and user agent registrations and MCP configuration, returning candidate paths, missing requirements and next steps without executing project code. With `--project`, it also lists the `playwright.config.*` files it finds (in a monorepo, candidates in subdirectories) with their owning package, names a missing `e2e-reviewer` as the step the generator's scanner gate needs, and reports whether `eslint-plugin-playwright` is listed as an optional recommendation; it reads these files as data and never loads the config. A discovered registration is `PRESENT_UNVERIFIED`: active-session tools and approvals remain unknown.
@@ -93,14 +93,14 @@ The [test-authoring memo](test-authoring-memo.md) and the [test-failure policy](
 **Adding it yourself.** To add the memo, copy the [memo block](test-authoring-memo.md#the-memo) into your project's `AGENTS.md` (Codex) or `CLAUDE.md` (Claude Code), keeping existing instructions, or insert it from the project directory (Node.js 22+). Use `--host claude` for `CLAUDE.md` and `--dry-run` to preview; the command writes the memo, not skills:
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills guidance --host codex --project . --memo
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills guidance --host codex --project . --memo
 ```
 
 The full options are below. To write them into a project's `CLAUDE.md` or `AGENTS.md` without pasting by hand, ask for them explicitly:
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills guidance --host claude --project /path/to/project --memo --policy --dry-run
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills guidance --host claude --project /path/to/project --memo --policy
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills guidance --host claude --project /path/to/project --memo --policy --dry-run
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills guidance --host claude --project /path/to/project --memo --policy
 ```
 
 `--memo`, `--policy` or both are required. `--host claude` writes `CLAUDE.md` and `--host codex` writes `AGENTS.md` in the `--project` directory, creating the file if it is missing. Each text is inserted unchanged between two HTML comments, such as `<!-- e2e-skills:test-authoring-memo sha256=... -->` and `<!-- /e2e-skills:test-authoring-memo -->`. A new instruction file and its blocks are `CREATED`; a new block in an existing file is `ADDED`. A rerun leaves a matching block alone (`CURRENT`) or replaces the owned block, including its opening hash marker, when it differs (`UPDATED`). Content outside the owned block is preserved. The command refuses a symlinked, hard-linked or non-regular instruction file and malformed markers, and writes nothing in that case. `--dry-run` prints the JSON report, including the text it would insert, and writes nothing; the statuses in a dry-run report describe what a real run would do. After the JSON, one line on stderr says in plain words whether the file was created, updated, left unchanged or, in a dry run, not written.
@@ -171,7 +171,7 @@ Keep the checkout outside `~/.claude/skills/`, then link each public skill direc
 
 ```bash
 (
-git clone --branch v3.10.6 --depth 1 https://github.com/voidmatcha/e2e-skills.git "$HOME/.claude/e2e-skills" || exit 1
+git clone --branch v3.11.0 --depth 1 https://github.com/voidmatcha/e2e-skills.git "$HOME/.claude/e2e-skills" || exit 1
 mkdir -p "$HOME/.claude/skills" || exit 1
 
 skip_link=

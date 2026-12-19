@@ -56,6 +56,82 @@ run both automatically for every review.
   page origin) are supplementary: they let a server-side fault the observer's
   browser binding cannot see reach a verdict (`fault_reach:
   "test-run-marker-unbounded"`), but they do not prove survival.
+- **Server coverage (opt-in).** With `"server_coverage": true` in
+  `reachability`, every service started through `withServices()` in the fault
+  phase runs with a loopback inspector on a random port
+  (`NODE_OPTIONS=--inspect=127.0.0.1:0`). Once all services are ready, the
+  executor starts V8 precise call-count coverage on each inspector the service
+  printed, resets it (startup and readiness work drop out), and samples it
+  every 100 ms until the wrapper's callback ends, counting calls to a marker
+  function injected at each edit (`phases.fault.server_coverage`). Each sample's
+  calls ran between the previous sample's request and this sample's answer, so
+  a sample counts as test-body reach only when that whole span lies inside the
+  Playwright body window; a sample that straddles the start or end of the body
+  is dropped. In-body coverage of every behavioral edit proves survival like an
+  in-body page hit (`survival_reach: "server-v8-coverage"`); coverage outside
+  the body (global setup, fixtures, teardown) only passes the fault gate
+  (`fault_reach: "server-v8-coverage"`). Server work that the test does not
+  cause but that runs during the body (a timer or poller calling the edited
+  code) also counts, so check the edit is on the tested request path. It
+  covers Node services the probe starts, including TypeScript or bundled code
+  when the marker function keeps its name; Debugger script events and source
+  maps record whether the edited file loaded, and if it did not, the channel is
+  `unavailable`, not a miss. It does not cover Python, Go, Java or other
+  non-Node services, services in Docker, remote or already-running backends,
+  worker threads, processes started after readiness, Cypress or custom runners
+  (no body window: gate only), or services whose stderr is `inherit` or a file
+  descriptor (the inspector URL is read from stderr). A server call in the
+  first or last 100 ms of the body can be missed. The inspector accepts local
+  connections while the run lasts, so use it only on a disposable local copy.
+- **Server marker (opt-in).** For a behavior fault in a server file that is
+  not JavaScript or TypeScript, `"server_marker": true` in `reachability`
+  replaces the browser binding. Python is the evidence path; PHP, Ruby, Go,
+  Java and Kotlin are experimental (fixture-tested only). In the fault phase
+  the executor inserts one self-contained line before each edited statement,
+  at its indentation, that appends `<nonce>:<edit index>:<time_ns>` to
+  `fault/server-marker/marks.log` in append mode with one write per line, so
+  concurrent workers do not interleave, and ignores write errors, so a marker
+  that cannot write never raises into the app. The line needs no new imports
+  (Go adds three `__e2eprobe_`-aliased standard imports, and a file that
+  already uses that prefix is refused). One more line records that the file's
+  code loaded: after any Python docstring and `__future__` imports, after a PHP
+  open tag and its `declare`/`namespace` statements, after Ruby's leading
+  comments, at the end of a Go file, as a static block in the first top-level Java class,
+  record or enum, or as an `init` block in the first top-level Kotlin class or
+  object (comments, strings and text blocks are skipped, interfaces are passed
+  over, an enum takes the line after the `;` that ends its constants, and a
+  file without such a body is refused). An edit
+  must start and end on whole statement lines; a line that cannot take a
+  statement in front of it (`elif`, `else`, `case`, `catch`) fails the check
+  below. The time is taken when the edited statement runs, so a line counts as
+  test-body reach only when its own time lies inside the Playwright body
+  window, at least 50 ms from either edge (`phases.fault.server_marker`). The
+  file is read when the native command ends, so lines from the observer, which
+  may run the same server code afterwards, are not counted. In-body lines for
+  every behavioral edit prove survival (`survival_reach:
+  "server-timestamp-marker"`); lines outside the body (global setup, fixtures,
+  teardown, service startup) only pass the fault gate (`fault_reach:
+  "server-timestamp-marker"`).
+  - Checks: Python (`compile()`), PHP (`php -l`), Ruby (`ruby -c`) and Go
+    (`gofmt -e`) are syntax-checked in preview without running project code,
+    and a failure refuses the plan. Java and Kotlin have no preview check; the
+    build after approval checks them.
+  - Compiled languages (Go, Java, Kotlin) need `"server_build": {"argv":
+    [...], "timeout_seconds": N}` (bound into the approval digest). The
+    executor runs it in the phase copy in every phase, after the source is
+    written and before the native command, never in preview; a failed build
+    refuses the phase. The native command must start the service from that
+    build's output. Without `server_build` the edit is made without a marker
+    and the channel is `unavailable`; with it, a fault run without a load line
+    reports `server not rebuilt from edited source`. Prebuilt images and
+    binaries cannot be probed.
+  - The channel is `unavailable`, never a miss, when the edited file's
+    language has no marker (Rust, C# and others) or the file's code never
+    loaded where the marker could write. The server must run on the same
+    machine clock as the Playwright worker and see the marker path, so
+    services in Docker (even with a bind mount, the Mac VM clock can drift
+    from the host's), remote or already-running backends stay `unavailable`.
+    Processes that reload or fork still write to the same file.
 - **Reachability control.** For each behavioral edit without an admitted hit,
   the executor runs the unchanged test once more with only that edit made to
   throw an error carrying a per-run tag (`survival_reach: "throw-control"`, per
@@ -259,7 +335,7 @@ Write JSON version 1 with these fields:
 | `report` | `{ "format": "playwright-json" or "cypress-json", "path": "fresh/relative/report.json" }` |
 | `expected_failure` | Before preview, declare `{ "spec", "title", "locator", "kind", "values" }`. `spec` is the selected `test_paths` entry; `title` equals `test_selector`. `locator` has exactly one of `location: "selected/spec.ts:12:5"`, `assertion: { "path": "selected/spec.ts", "quote": "complete assertion statement;" }`, or `matcher: "exact native matcher text"`. `kind` is `assertion`, `visibility`, `count`, `text`, or `url`. `values.expected` pins `{ "type": "string|number|boolean", "value": ... }`; `values.actual` pins the same `type` and either `{ "relation": "different" }` or `{ "relation": "exact", "value": ... }`. |
 | `playwright` | Playwright: `{ "cli": "node_modules/@playwright/test/cli.js", "file": "relative/spec.ts", "line": 12, "project": "chromium" }`; use either the declaration `line` or `full_title`, never both. Optional `config` is an included relative file. In a workspace monorepo where Playwright is installed in a package folder, `cli` may point inside it (`"tests/node_modules/@playwright/test/cli.js"`) and optional `cwd` (`"tests"`) runs the CLI from that folder; `file` and `config` stay relative to the project root. |
-| `reachability` | V3: `{ "kind": "browser-binding", "edit_path": "relative/source.ts" }`, naming the one edited source file. Each edit stays inside one parsed function body, replaces one JSX attribute/value expression, inserts one attribute on one JSX element, or removes one named import specifier in a same-file edit set that also removes its use. A JSX event handler receives its marker when invoked. Every edit index must be reached. The import marker establishes module evaluation only; the other edited behavior still needs a hit and the separate observer. Optional `"test_run_marker": false` (bound into the approval digest) injects no loopback fetch; survival then needs the reachability control. Unbraced if/loop bodies, arbitrary expression fragments and whole functions/modules are refused by the pinned parser. |
+| `reachability` | V3: `{ "kind": "browser-binding", "edit_path": "relative/source.ts" }`, naming the one edited source file. Each edit stays inside one parsed function body, replaces one JSX attribute/value expression, inserts one attribute on one JSX element, or removes one named import specifier in a same-file edit set that also removes its use. A JSX event handler receives its marker when invoked. Every edit index must be reached. The import marker establishes module evaluation only; the other edited behavior still needs a hit and the separate observer. Optional `"test_run_marker": false` (bound into the approval digest) injects no loopback fetch; survival then needs the reachability control. Optional `"server_coverage": true` (also bound) measures Node service reach with V8 coverage; inside the Playwright test body it proves reach for survival, outside it only for the fault gate. Optional `"server_marker": true` (also bound) allows a server edit in Python, or experimentally PHP, Ruby, Go, Java or Kotlin, and measures its reach with a timestamped marker line, with the same body-window rule; Go, Java and Kotlin also need `"server_build"` (bound), which the executor runs in every phase after approval. Other non-JavaScript edits run without a marker and report the channel `unavailable`. Unbraced if/loop bodies, arbitrary expression fragments and whole functions/modules are refused by the pinned parser. |
 | `mutable_runtime_files` | Explicit exact data files, e.g. `["mocked-db.json"]`. These may change only in phase copies; original bytes remain part of approval and source-integrity checks. Never declare code, tests, wrappers, promises or config. |
 | `dependency_dirs` | Optional explicit `{ "path", "target" }` dependency links |
 | `cypress_command_evidence` | Optional Cypress 15.0.0 ordinary-click adapter: `{ "path": "fresh/command.json", "spec": "selected/spec.cy.ts", "title": ["suite", "selected leaf title"], "command": { "name": "click", "args": [] } }`. Pin the support/config adapter bytes in the approved snapshot. |
@@ -322,7 +398,7 @@ paths; V2 cannot edit application paths. Include all relevant test helpers in
 
 For Playwright, select the source-confirmed test declaration with `relative/spec.ts:line` and the intended project where needed. The manifest's `test_selector` remains the native report's leaf title. If using `--grep`, escape regex metacharacters and match Playwright's full title (project, file, describe, test and tags), not `^<leaf title>$`; that pattern normally selects zero tests. A file/line may still select multiple parameterized cases: require exactly one native reported test. Any `--list` preflight also loads project code and belongs inside the approved packet. Never use `--pass-with-no-tests` or treat an empty selection as a passing baseline. See [Playwright's grep contract](https://playwright.dev/docs/api/class-testconfig#test-config-grep).
 
-For Playwright, declare `playwright` and use the executor's `runPlaywright()` helper; do not build a grep command in the wrapper. It runs approved `--list`, refuses zero or multiple selections, pins the declaration/project identity, then runs and checks the same test with one worker, retry zero, repeat one and a JSON reporter. Project dependencies are disabled (`--no-deps`); prepare required local state in the approved wrapper. An ambiguous parameterized declaration needs its exact full title, including project, file, describe titles, test and tags. Retain selection/run logs. No selection command runs during preview.
+For Playwright, declare `playwright` and use the executor's `runPlaywright()` helper; do not build a grep command in the wrapper. It runs approved `--list`, refuses zero or multiple selections, pins the declaration/project identity, then runs and checks the same test with one worker, retry zero, repeat one and a JSON reporter. Project dependencies are disabled (`--no-deps`) and a configured `maxFailures` is lifted (`--max-failures=0`), so its early-stop notice does not turn one expected failure into a selection error; prepare required local state in the approved wrapper. An ambiguous parameterized declaration needs its exact full title, including project, file, describe titles, test and tags. Retain selection/run logs. No selection command runs during preview.
 
 Verify selection identity from native collection in the exact prepared snapshot.
 Project transforms can report a declaration line different from the raw source

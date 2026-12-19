@@ -67,7 +67,7 @@ A test timeout is not counted as a kill: the test failed because a wait without 
 Prove that my "delete project" Playwright test catches a delete that never reaches the database.
 ```
 
-Install with `npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 --skill '*' -g -a claude-code` (or `-a codex`); see the [installation guide](installation.md) for other agents.
+Install with `npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.11.0 --skill '*' -g -a claude-code` (or `-a codex`); see the [installation guide](installation.md) for other agents.
 
 ## Limits
 

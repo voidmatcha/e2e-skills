@@ -1454,6 +1454,57 @@ export function catchHandlers(bytes, filename, { scope, waitTimeouts } = {}) {
     })(fn.body);
     return !other;
   }
+  // `if (await l.isVisible().catch(() => false)) { await l.click(); }`, or
+  // the same through one const read only by that `if`: the swallowed read
+  // decides only whether an optional control (the same Locator or one inside
+  // it) is clicked. The `if` has no else, its condition is the read alone
+  // and not negated, and every branch statement is a click on that Locator
+  // or a fixed sleep: no exit, assertion, navigation or helper call.
+  const CLICKS = new Set(['click', 'dblclick', 'tap']);
+  const prop = node => {
+    node = unwrap(node);
+    return ts.isPropertyAccessExpression(node) && !node.questionDotToken ? { object: node.expression, name: node.name.text } : null;
+  };
+  const squash = node => node.getText(source).replace(/\s+/g, '');
+  function optionalClick(call) {
+    const read = unwrap(call.expression.expression);
+    const access = ts.isCallExpression(read) && !read.questionDotToken && !read.arguments.length && prop(read.expression);
+    if (access?.name !== 'isVisible' || quietKind(access.object) !== 'locator') return false;
+    const callback = unwrap(call.arguments[0]);
+    if (!(ts.isArrowFunction(callback) || ts.isFunctionExpression(callback)) || callback.parameters.length ||
+        unwrap(callback.body).kind !== ts.SyntaxKind.FalseKeyword) return false;
+    let awaited = skipParens(call);
+    if (!ts.isAwaitExpression(awaited.parent)) return false;
+    awaited = skipParens(awaited.parent);
+    let gate = awaited.parent;
+    if (ts.isVariableDeclaration(gate) && gate.initializer === awaited && ts.isIdentifier(gate.name) &&
+        gate.parent.flags & ts.NodeFlags.Const) {
+      const symbol = receivers.checker.getSymbolAtLocation(gate.name), uses = [];
+      walk(source, node => {
+        if (ts.isIdentifier(node) && node !== gate.name && receivers.checker.getSymbolAtLocation(node) === symbol) uses.push(node);
+      });
+      if (uses.length !== 1) return false;
+      awaited = skipParens(uses[0]);
+      gate = awaited.parent;
+    }
+    if (!ts.isIfStatement(gate) || gate.expression !== awaited || gate.elseStatement) return false;
+    const target = squash(unwrap(access.object));
+    const statements = ts.isBlock(gate.thenStatement) ? gate.thenStatement.statements : [gate.thenStatement];
+    let clicks = 0;
+    const ok = statements.every(statement => {
+      if (!ts.isExpressionStatement(statement)) return false;
+      let step = unwrap(statement.expression);
+      if (ts.isAwaitExpression(step)) step = unwrap(step.expression);
+      const action = ts.isCallExpression(step) && !step.questionDotToken && prop(step.expression);
+      if (!action) return false;
+      const receiver = unwrap(action.object), text = squash(receiver);
+      if (action.name === 'waitForTimeout') return quietKind(receiver) === 'page';
+      if (!CLICKS.has(action.name) || !(text === target || text.startsWith(target + '.')) || quietKind(receiver) !== 'locator') return false;
+      clicks++;
+      return true;
+    });
+    return ok && clicks > 0;
+  }
   function outcomeNeutralCatch(call) {
     if (checkingChain(call)) return null;
     const fns = contexts.functions(call);
@@ -1461,6 +1512,7 @@ export function catchHandlers(bytes, filename, { scope, waitTimeouts } = {}) {
     if (fns.some(fn => contexts.routeHandler(fn))) return 'mock-handler';
     const wrapper = fns.length ? contexts.retryWrapper(fns[0]) : null;
     if (wrapper && retryChecked(call, fns[0], wrapper)) return 'retry-wrapper';
+    if (optionalClick(call)) return 'optional-click';
     return null;
   }
   function abruptFinally(block) {

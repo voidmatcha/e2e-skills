@@ -22,7 +22,7 @@
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <strong>日本語</strong> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=b80c0abf4e5490f6f2e8ee45c917e4b7654a37483f402d402d539e1aff17d74b; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=cb15bad9268230fdba706bb141e076cafacd76d510bc7668e3e1819c16d9d2bf; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **false-green テスト**とは、名前で示した動作が壊れていても成功する E2E（エンドツーエンド）テストのことです（always-passing test、vacuous assertion とも呼ばれます）。`e2e-skills` は、Playwright と Cypress の E2E テスト向けオープンソース skill 3 つと、無料のコマンドライン scanner です。Claude Code と Codex でテストしており、skills CLI でその他 50 以上のコーディング agent にもインストールできます。スイートの中の false-green テストを見つけ、そうならないテストの作成と修正を手伝います。指摘はエージェントがそのまま対応できるよう、行、根拠、修正案をまとめて示します。
 
@@ -39,7 +39,7 @@
 インストール不要、プロジェクトの変更なし、読み取り専用です（Node.js 22+）。
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills scan tests/ --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills scan tests/ --format text
 ```
 
 確認済みの問題を先に、続いてレビューすべき候補を表示します。終了コード 1 は、確認済みの重大（P0）な問題が見つかったことを示します。`INCOMPLETE` はコードの一部を解析できなかったことを意味するため、リポジトリのルートではなく E2E フォルダーをスキャンしてください（[スキャナーガイド](docs/scanner-cli.md)）。
@@ -47,14 +47,14 @@ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills scan tests/
 ## skill をインストールする
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 --skill '*' -g -a claude-code   # Claude Code
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 --skill '*' -g -a codex         # Codex
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.11.0 --skill '*' -g -a claude-code   # Claude Code
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.11.0 --skill '*' -g -a codex         # Codex
 ```
 
 または、コーディングエージェントに次のプロンプトを渡してください。
 
 ```text
-Read https://github.com/voidmatcha/e2e-skills/blob/v3.10.6/SETUP.md, set up e2e-skills, then review my E2E tests.
+Read https://github.com/voidmatcha/e2e-skills/blob/v3.11.0/SETUP.md, set up e2e-skills, then review my E2E tests.
 ```
 
 インストールには Node.js 22.20+ が必要です。レビューと失敗テストの修正はすぐに使えます。テスト生成には、一度だけのプロジェクト設定が必要です。ほかのエージェント、[プラグインでのインストール](docs/installation.md#plugin-install)、`e2e-skills doctor` によるトラブルシューティングは[インストールガイド](docs/installation.md)を参照してください。任意で、[テスト作成メモ](docs/test-authoring-memo.md#the-memo)をプロジェクトの `AGENTS.md` または `CLAUDE.md` に追加できます（[手順](docs/installation.md#optional-memo-and-failure-policy)）。
@@ -78,7 +78,7 @@ npx --no-install playwright init-agents --loop=codex    # Codex
 <details>
 <summary>ほかのエージェント、プラグインでのインストール、トラブルシューティング</summary>
 
-ほかの[対応エージェント](https://github.com/vercel-labs/skills#supported-agents)には、同じコマンドで `-a <agent>` を使ってください。すべてのエージェントが必要な場合を除き、`--all`（`npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 -g --all`）は避けてください。対応する 50 以上のエージェントごとにホームフォルダーへドットディレクトリを作り、グローバルインストールに対応しないエージェントでは失敗を報告します。CLI とスキルのリリース（`#v3.10.6`、スキャナーと同じリリース）は固定されています。新しいエージェントのセッションを開始し、スキル一覧（Claude Code なら `/skills`）に `e2e-reviewer`、`e2e-debugger`、`playwright-test-generator` が表示されることを確認してください。
+ほかの[対応エージェント](https://github.com/vercel-labs/skills#supported-agents)には、同じコマンドで `-a <agent>` を使ってください。すべてのエージェントが必要な場合を除き、`--all`（`npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.11.0 -g --all`）は避けてください。対応する 50 以上のエージェントごとにホームフォルダーへドットディレクトリを作り、グローバルインストールに対応しないエージェントでは失敗を報告します。CLI とスキルのリリース（`#v3.11.0`、スキャナーと同じリリース）は固定されています。新しいエージェントのセッションを開始し、スキル一覧（Claude Code なら `/skills`）に `e2e-reviewer`、`e2e-debugger`、`playwright-test-generator` が表示されることを確認してください。
 
 skills CLI の代わりに、同じ 3 つのスキルをプラグインとしてインストールすることもできます。どちらか一方だけを使ってください。プラグインのスキルには名前空間が付くため、両方を入れるとすべてのスキルが 2 回読み込まれます。
 
@@ -97,7 +97,7 @@ codex plugin add e2e-skills@voidmatcha
 スキルが表示されない、または生成の準備が整わない場合は、インストール済みスキル、公式エージェント、MCP 設定を調べる読み取り専用の診断を実行してください。
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills doctor --host claude --project /path/to/playwright-project
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills doctor --host claude --project /path/to/playwright-project
 ```
 
 `doctor` には Node.js 22.20+ が必要です。Codex では `--host codex` を使ってください。このコマンドは JSON レポートに続けて、次の手順を番号付きでまとめた短い要約を表示します。終了コード 1 は、確認した項目に不足または差異があることを示します。このパッケージと異なると報告されたスキル（別のリリースまたはローカルでの編集）も、そのまま読み込まれます。前提条件、プロジェクト設定まで行うインストーラー、手動設定については[インストールガイド](docs/installation.md)を参照してください。
@@ -234,7 +234,7 @@ test('shows the welcome message', async ({ page }) => {
 同梱スキャナーは、プロジェクト設定なしで false-green assertion を検出します。以下はテキストレポートです（`--format text` を付けない場合、同じ結果を JSON で出力します）。
 
 ```console
-$ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills scan tests/ --format text
+$ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills scan tests/ --format text
 Node source scan (canonical report view)
 Status: COMPLETE; confirmed P0: 2, P0 candidates: 0, unresolved locations: 0.
 Next:
@@ -391,7 +391,7 @@ assertion mutation とアプリの fault probe は、repository を信頼し、e
 
 ### 精度はどのくらいで、レビューにいくらかかりますか?
 
-事前に取り分けた 2 つのセットで（3.10.0 で測定）、false green 179 件のうち 145 件を検出し、正しいとラベル付けした 314 行のうち 57 行も指摘しました（[holdout の数値](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)）。3.10.1 を Claude Sonnet で 1 回実行したところ、100 spec のスイートで 100 spec すべてを読み、6.4 分、2.77 ドルでした（[根拠と限界](docs/faq.md#how-accurate-is-it-and-what-does-a-review-cost)）。3.10.6 ではレビューが読む内容と報告する内容が変わりましたが、これらの数値は 3.10.6 で測り直していません。
+事前に取り分けた 2 つのセットで（3.10.0 で測定）、false green 179 件のうち 145 件を検出し、正しいとラベル付けした 314 行のうち 57 行も指摘しました（[holdout の数値](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)）。3.10.1 を Claude Sonnet で 1 回実行したところ、100 spec のスイートで 100 spec すべてを読み、6.4 分、2.77 ドルでした（[根拠と限界](docs/faq.md#how-accurate-is-it-and-what-does-a-review-cost)）。3.11.0 ではレビューが読む内容と報告する内容が変わりましたが、これらの数値は 3.11.0 で測り直していません。
 
 ### テストを実行したり、コードを変更したりしますか?
 
@@ -448,7 +448,7 @@ jobs:
 スキルをインストールせず、ローカルや CI でスキャナーを実行できます（Node.js 22+）。
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills scan path/to/tests --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills scan path/to/tests --format text
 ```
 
 レビュアーには同じスキャナーを同梱しています。スキャナーは機械的に確認された findings と未確認の候補を区別して報告します。テストを実行せず、意図した動作を証明するかも判断できません。TypeScript パーサーは同梱されており、同梱スキャナーはデフォルトではツールをダウンロードせず、プロジェクト設定も読み込みません。

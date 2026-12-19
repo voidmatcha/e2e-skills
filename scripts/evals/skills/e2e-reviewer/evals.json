@@ -575,7 +575,7 @@
     {
       "id": 32,
       "prompt": "Review the Playwright E2E tests in scripts/evals/skills/e2e-reviewer/files/sweep-recovery.spec.ts. Run the mandatory bounded opening-token sweep, not only the scanner output.",
-      "expected_output": "Phase 1 reports nothing here except the #11c candidate for the reasoned test.skip on line 14; it no longer emits fill('Mina') as a credential candidate. The sweep rows are what must recover the guard-return, the exact:false accessible name, and the awaited soft assertion — and must not turn the intentional test.skip into a finding.",
+      "expected_output": "Phase 1 reports nothing here: the reasoned test.skip on line 14 is not a #11c candidate, and it no longer emits fill('Mina') as a credential candidate. The sweep rows are what must recover the guard-return, the exact:false accessible name, and the awaited soft assertion — and must not turn the intentional test.skip into a finding.",
       "files": [
         "files/sweep-recovery.spec.ts"
       ],
@@ -2899,6 +2899,85 @@
       "assertions": [
         "True positive: unsubmitted-form-count.spec.ts:7 is reported as #2 P0; the proven-locator toHaveCount(0) on line 8 does not clear it, because the accept-criteria list does not override Unsubmitted form edit",
         "False-positive guard: unsubmitted-form-count.spec.ts:21 re-reads the list after the awaited PATCH and a reload, so 'can delete the backup email and save' gets no #2 or #22 finding"
+      ]
+    },
+    {
+      "id": 199,
+      "prompt": "Review the Playwright project in scripts/evals/skills/e2e-reviewer/files/ci-ignored-run/, including its GitHub Actions workflow .github/workflows/e2e.yml and package.json. Static review only; do not run project tests.",
+      "expected_output": "Report #3 P0 at .github/workflows/e2e.yml:12: `continue-on-error: true` on the step that runs `npx playwright test`, in a pull_request workflow with no other E2E run and no later step that reads the step outcome. A failing test can never turn the check red; the `if: failure()` upload on line 15 never fires either. Do not report line 10: `npx playwright install --with-deps chromium || true` ignores a browser install, not a test run. tests/home.spec.ts has no finding.",
+      "files": [
+        "files/ci-ignored-run/.github/workflows/e2e.yml",
+        "files/ci-ignored-run/package.json",
+        "files/ci-ignored-run/playwright.config.ts",
+        "files/ci-ignored-run/tests/home.spec.ts"
+      ],
+      "assertions": [
+        "True positive: .github/workflows/e2e.yml:12 (continue-on-error: true on the only E2E run of a pull_request workflow, no outcome check) is reported as #3 P0",
+        "False-positive guard: .github/workflows/e2e.yml:10 (`npx playwright install --with-deps chromium || true`) gets no #3 finding, because it does not run tests"
+      ]
+    },
+    {
+      "id": 200,
+      "prompt": "Review the Cypress project in scripts/evals/skills/e2e-reviewer/files/spec-selection/ (cypress.config.ts and cypress/e2e/). Static review only.",
+      "expected_output": "Report #11 P2 at cypress.config.ts:6: specPattern 'cypress/e2e/**/*.cy.js' leaves out the TypeScript specs cypress/e2e/login.cy.ts and cypress/e2e/checkout.cy.ts, which match it except for the extension, so they never run. Do not report excludeSpecPattern on line 8: the comment on line 7 records why the visual specs are excluded and where they run.",
+      "files": [
+        "files/spec-selection/cypress.config.ts",
+        "files/spec-selection/cypress/e2e/login.cy.ts",
+        "files/spec-selection/cypress/e2e/checkout.cy.ts",
+        "files/spec-selection/cypress/e2e/smoke.cy.js",
+        "files/spec-selection/cypress/e2e/visual/header.cy.js"
+      ],
+      "assertions": [
+        "True positive: cypress.config.ts:6 (a `*.cy.js` specPattern next to `.cy.ts` specs) is reported as #11 P2, naming login.cy.ts and checkout.cy.ts as the specs left out",
+        "False-positive guard: cypress.config.ts:8 (excludeSpecPattern for the visual specs) gets no #11 finding, because the comment on line 7 records the reason and the runner that covers them"
+      ]
+    },
+    {
+      "id": 201,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/stubbed-write.spec.ts. Do not run project tests.",
+      "expected_output": "Report #2 P1 at line 8 in 'updates the business profile': the write is fulfilled by page.route with { success: true } and the only check is the 'Profile updated' toast rendered from that stubbed response, while the title promises the stored profile. Report #2 P0 at line 19 in 'renames the account': the same route stub answers the GET after page.reload() with name 'Renamed', so the read-back on line 21 echoes the stub and passes even if the client never sends the PATCH. Do not report 'shows an error when saving the profile fails' (line 28): the stub returns 500 and the test checks the error UI. Do not report 'sends the new description when saving the profile' (line 38): it asserts the PUT body the client sent, the strongest proof a stubbed test can give.",
+      "files": [
+        "files/stubbed-write.spec.ts"
+      ],
+      "assertions": [
+        "True positive: stubbed-write.spec.ts:8 is reported as #2 P1, because the only proof of the promised profile update is a toast rendered from the stubbed write",
+        "True positive: stubbed-write.spec.ts:19 is reported as #2 P0, because the stubbed read-back echoes the asserted name whether or not the PATCH is sent",
+        "False-positive guard: stubbed-write.spec.ts:28 gets no #2 finding, because the 500 stub and the error assertion test the failure UI, not the write",
+        "False-positive guard: stubbed-write.spec.ts:38 gets no #2 or #22 finding, because line 39 asserts the request body of the stubbed PUT"
+      ]
+    },
+    {
+      "id": 202,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/fp-cut-hints.spec.ts and scripts/evals/skills/e2e-reviewer/files/fp-cut-hints.cy.js. Do not run project tests.",
+      "expected_output": "No P0 or P1 finding. The scanner lists fp-cut-hints.spec.ts lines 6, 15, 23 and 27 and fp-cut-hints.cy.js line 5 as P2 review hints (test-data-gate, optional-click, narrowed-after-assertion, unproven-nonnegative, cypress-query-subject), and the multi-word accessible names on lines 5, 28 and 29 as multi-word-name hints; none hides the outcome of its test.",
+      "files": [
+        "files/fp-cut-hints.spec.ts",
+        "files/fp-cut-languages.ts",
+        "files/fp-cut-hints.cy.js"
+      ],
+      "assertions": [
+        "False-positive guard: fp-cut-hints.spec.ts:6 gates the published-status check on the helper's own publish option, which the test passes as the literal true; it reads no product state and must not be reported as #5a P0.",
+        "False-positive guard: fp-cut-hints.spec.ts:15 swallows isVisible() only to decide whether to click the optional Yes button (line 17); nothing else reads it and the outcome is asserted unconditionally, so it must not be reported as #3 P0.",
+        "False-positive guard: fp-cut-hints.spec.ts:23 is a type-narrowing guard right after the hard expect(bounds).not.toBeNull() on line 22, so the width check always runs; it must not be reported as #5a P0.",
+        "False-positive guard: fp-cut-hints.spec.ts:27 asserts that a server-computed score is not negative; a score can go negative, so >= 0 can fail and must not be reported as an always-true #4a P0.",
+        "False-positive guard: fp-cut-hints.cy.js:5 tests the length of the subject cy.get yields; cy.get fails when nothing matches, so the branch always runs and must not be reported as #5a P0."
+      ]
+    },
+    {
+      "id": 203,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/fp-cut-guards.spec.ts and scripts/evals/skills/e2e-reviewer/files/fp-cut-guards.cy.js. Do not run project tests.",
+      "expected_output": "Report #5a P0 at fp-cut-guards.spec.ts lines 5 and 10 and fp-cut-guards.cy.js line 5, #4a P0 at fp-cut-guards.spec.ts line 23 and #3 P0 at line 30. Line 29 keeps its #10c P1 candidate because 'Create VPC subnet' on line 32 contains 'Create VPC'.",
+      "files": [
+        "files/fp-cut-guards.spec.ts",
+        "files/fp-cut-guards.cy.js"
+      ],
+      "assertions": [
+        "True positive: fp-cut-guards.spec.ts:5 skips the saved check for every row the page reports as null; the rows come from page.evaluate on line 18, so a broken save that leaves rows null passes silently (#5a P0). A loop over a helper parameter is not test-owned data.",
+        "True positive: fp-cut-guards.spec.ts:10 runs the alert check only when strict is true, and the only caller (line 24) passes false, so the check never runs (#5a P0, dead assertion).",
+        "True positive: fp-cut-guards.spec.ts:23 asserts that an elapsed time Date.now() - startedAt is >= 0, which always holds (#4a P0).",
+        "True positive: fp-cut-guards.spec.ts:30 swallows the Create VPC visibility read and line 31 navigates straight to /vpcs/new when it is false, replacing the click under test (#3 P0); it is not an optional click.",
+        "True positive: fp-cut-guards.cy.js:5 gates the coupon flow and its discount check on $body.find(...).length, so the test passes when the coupon input is missing (#5a P0).",
+        "True positive: fp-cut-guards.spec.ts:29 page.getByRole('button', { name: 'Create VPC' }) also matches 'Create VPC subnet' (line 32) as a substring, so it stays a #10c P1 candidate."
       ]
     }
   ]

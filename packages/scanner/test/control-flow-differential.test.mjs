@@ -55,11 +55,16 @@ test('legacy fixture candidates match; unrelated and dynamic event differences s
   const dynamic = '#3b:event-boundaries.cy.ts:2:P0:candidate';
   assert.ok(observed.includes(unrelated), output);
   assert.ok(observed.includes(dynamic), output);
-  const parity = [...new Set(observed.filter(item => item !== unrelated && item !== dynamic))].sort();
-  assert.equal(parity.length, 6, output);
+  // The legacy grep also flags skips that record a reason; the contract clears them.
+  const reasonedSkips = [9, 14, 17].map(line => `#11c:reasonless-skip.spec.ts:${line}:P2:candidate`);
+  for (const item of reasonedSkips) assert.ok(observed.includes(item), output);
+  const parity = [...new Set(observed.filter(item => item !== unrelated && item !== dynamic && !reasonedSkips.includes(item)))].sort();
+  assert.equal(parity.length, 3, output);
   assert.deepEqual(parity, expected.sort(), output);
   t.diagnostic(JSON.stringify({ status: 'KNOWN_LEGACY_FALSE_POSITIVE', source: differenceSource.split('\n')[0],
     legacyFinding: unrelated, nodeFinding: null, reason: 'a window lifecycle listener is not uncaught:exception suppression' }));
+  t.diagnostic(JSON.stringify({ status: 'KNOWN_LEGACY_FALSE_POSITIVE', legacyFinding: reasonedSkips, nodeFinding: null,
+    reason: 'a skip with a reason argument or comment is cleared by the #11c contract' }));
   t.diagnostic(JSON.stringify({ status: 'EXPLICIT_UNRESOLVED_EVENT', source: differenceSource.split('\n')[1],
     legacyFinding: dynamic, nodeFinding: null, nodeDiagnostic: 'Cypress event name is not statically known' }));
 });

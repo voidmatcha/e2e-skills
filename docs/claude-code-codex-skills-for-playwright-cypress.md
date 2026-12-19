@@ -56,8 +56,8 @@ On two sets of real bugs set aside before testing, measured on 3.10.0 and not re
 ## Install
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 --skill '*' -g -a claude-code   # Claude Code
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 --skill '*' -g -a codex         # Codex
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.11.0 --skill '*' -g -a claude-code   # Claude Code
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.11.0 --skill '*' -g -a codex         # Codex
 ```
 
 See the [installation guide](installation.md) for other agents, the plugin route and the one-time generator setup.

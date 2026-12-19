@@ -77,6 +77,28 @@ jobs:
       - name: Install ripgrep
         run: sudo apt-get update && sudo apt-get install -y ripgrep
 
+      # The scanner tests run with a fixed PATH; bind Go there so the real
+      # Go server-marker test runs instead of skipping.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        id: go
+        with:
+          go-version: '1.27.x'
+          cache: false
+      - name: Bind hosted Go to trusted paths
+        shell: /bin/bash --noprofile --norc -p -e -o pipefail {0}
+        env:
+          GO_ROOT: ${{ steps.go.outputs.GOROOT }}
+        run: |
+          go_root="$(realpath "$GO_ROOT")"
+          case "$go_root" in
+            "$GITHUB_WORKSPACE"|"$GITHUB_WORKSPACE"/*) echo "Refusing a project-local Go: $go_root" >&2; exit 1 ;;
+          esac
+          for name in go gofmt; do
+            test -f "$go_root/bin/$name" && test -x "$go_root/bin/$name"
+            sudo ln -sfn -- "$go_root/bin/$name" "/usr/local/bin/$name"
+          done
+          /usr/local/bin/go version
+
       - name: Run convention and security checks
         shell: /bin/bash --noprofile --norc -p -e -o pipefail {0}
         env:

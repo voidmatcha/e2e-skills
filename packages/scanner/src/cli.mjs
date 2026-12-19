@@ -40,6 +40,7 @@ import { SCAN_HELP, SCAN_USAGE } from './scan-usage.mjs';
 import { escaped, formatLegacyReport, incompleteWarning, writeLegacyReportFile } from './compat-report.mjs';
 import { reviewCandidates } from './review-candidates.mjs';
 import { runnerExits } from './runner-exits.mjs';
+import { runLevel } from './run-level.mjs';
 import { handoffDiagnostics } from './review-obligations.mjs';
 import { prepareImportSnapshot } from './import-snapshot.mjs';
 import { checkReportMain } from './check-report.mjs';
@@ -282,6 +283,7 @@ if (process.argv.slice(2).includes('--check-report')) {
     let importSnapshotView = [];
     const outOfScope = [];
     let eslintResult = { requested: args.projectEslintEnabled, executed: false };
+    let runLevelReport = null;
     const incomplete = bounded ? [] : ['development preview: full scanner rules, provenance and suppression parity are not implemented'];
     const failed = (detector, file) => {
       incomplete.push(`detector failed: ${detector}: ${file}`);
@@ -324,6 +326,12 @@ if (process.argv.slice(2).includes('--check-report')) {
           findings.push(...processed.findings);
           suppressed.push(...processed.suppressed);
         }
+        const level = isolated('runLevel', baseline.root.canonical,
+          () => runLevel({ projectRoot: baseline.projectContext?.complete ? baseline.projectContext.projectRoot : null,
+            configurationAnalysis, sources }), { findings: [], suppressed: [], report: null });
+        findings.push(...level.findings);
+        suppressed.push(...level.suppressed);
+        runLevelReport = level.report;
         for (const diagnostic of lifecycle.diagnostics) {
           incomplete.push(`analysis incomplete: ${diagnostic.file}: runnerExits could not establish its contract`);
           if (bounded) diagnostics.push(analysisDiagnostic(diagnostic, 'runnerExits', diagnostic.file, sources.get(diagnostic.file)));
@@ -501,6 +509,8 @@ if (process.argv.slice(2).includes('--check-report')) {
       }) },
       projectEslint: eslintResult,
       configurationAnalysis,
+      // Only when a selection could not be read: an empty block would change every report.
+      ...(runLevelReport?.unresolved?.length ? { runLevel: runLevelReport } : {}),
       counts: summary.counts, failOn: summary.failOn,
     } : { schema: 'e2e-skills-node-preview-v1',
       scope: staticMode ? 'bounded-static-preview' : 'raw-focused-test-preview',

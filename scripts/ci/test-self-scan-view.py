@@ -407,6 +407,19 @@ class ViewTests(unittest.TestCase):
                 with self.assertRaises(HELPER.ViewError):
                     HELPER.verified_counts(subprocess.CompletedProcess([], code, output))
 
+    def test_review_hint_groups_count_as_triage_never_as_p0_candidates(self):
+        hint = ("Node source scan (canonical report view)\n"
+                "Coverage: BOUNDED; discovery: COMPLETE.\n"
+                "[P2?][REVIEW-HINT] #10c Review hint, not a P0 candidate (2 hits)\n"
+                "AST-origin total: 2 hit(s); retained findings, not ast-grep execution.\n"
+                "Summary: 2 total hit(s), 0 P0, 0 P1/P2 heuristic, 2 LLM-triage, 0 P0 candidate; 2 AST-origin hit(s), canonical retained findings.\n")
+        self.assertEqual(HELPER.verified_counts(subprocess.CompletedProcess([], 0, hint)), (2, 0, 0, 2, 0, 2))
+        for bad in (hint.replace("[P2?]", "[P0?]"), hint.replace("[P2?]", "[P2]"),
+                    hint.replace("Review hint, not a P0 candidate", "Static candidate")):
+            with self.subTest(output=bad):
+                with self.assertRaises(HELPER.ViewError):
+                    HELPER.verified_counts(subprocess.CompletedProcess([], 0, bad))
+
     def test_actual_scanner_keeps_original_candidates_other_path_and_new_same_parent_p0(self):
         # Exercise actual product scanner, not a stub. Root Git-boundary identity
         # must also preserve its existing intentional-fixture exclusions.

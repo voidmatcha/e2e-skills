@@ -2,21 +2,21 @@
 
 Static Playwright and Cypress test review with configuration context. The scanner reports mechanically confirmed findings and unconfirmed candidates; an LLM checks intent and context before its final semantic verdict. Runtime proof is EXPERIMENTAL, requires an explicit user request and approval, and is never offered during an ordinary review. Scanning never starts a probe.
 
-The commands below pin `3.10.6` and work after that version is published.
+The commands below pin `3.11.0` and work after that version is published.
 
 Requires Node.js 22+. The scan, check and unified CLIs do not require Python. Probe execution additionally requires a trusted, prepared project.
 
 ## Run with npx
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills-scan --scan /absolute/project/tests --format text
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills-check discover --explain assertion /absolute/project tests/example.spec.ts
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills-scan --scan /absolute/project/tests --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills-check discover --explain assertion /absolute/project tests/example.spec.ts
 ```
 
 Or install locally:
 
 ```bash
-npm install --save-dev @voidmatcha/e2e-skills-scanner@3.10.6
+npm install --save-dev @voidmatcha/e2e-skills-scanner@3.11.0
 npx e2e-skills-scan --scan ./tests --format json
 npx e2e-skills-check --help
 ```
@@ -32,12 +32,12 @@ The reviewer skill includes its own scanner, so reviewing an existing project do
 The unified CLI provides `e2e-skills install`, `doctor`, `guidance`, `scan` and `check`:
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills install --host codex --project /absolute/playwright-project --dry-run
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills install --host codex --project /absolute/playwright-project
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills doctor --host codex --project /absolute/playwright-project
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills guidance --host codex --project /absolute/playwright-project --memo --policy --dry-run
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills scan /absolute/playwright-project/tests --format json
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills check --help
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills install --host codex --project /absolute/playwright-project --dry-run
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills install --host codex --project /absolute/playwright-project
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills doctor --host codex --project /absolute/playwright-project
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills guidance --host codex --project /absolute/playwright-project --memo --policy --dry-run
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills scan /absolute/playwright-project/tests --format json
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills check --help
 ```
 
 Command and option parsing for `install`, `doctor` and `guidance` uses the pinned MIT-licensed [Commander.js](https://github.com/tj/commander.js) package. Scanner and check arguments are passed through to their existing CLIs.
@@ -158,6 +158,8 @@ The frozen shell oracle can omit calls under native Linux tools. Differential te
 
 `--scan` and `--bounded-static` include `configurationAnalysis`. The bundled parser reads pinned root and already discovered ancestor-scope Playwright, Cypress and ESLint configuration (including `eslint.config.ts`, `.mts` and `.cts`) without executing it. Literal declarations include test selection, retries, timeouts and the six mapped ESLint rules below, with source locations and declared override scopes. Single-use top-level `const` references are followed only when initialized before use and not otherwise referenced, passed, captured or modified. Nested declarations retain their own `baseDirectory` and `NESTED_DECLARATION_ONLY` scope; they are not selected or merged into root settings. Discovery follows only the requested source scope’s ancestor markers, not every nested directory. Dynamic expressions, imported presets, spreads, nested project arrays and unsupported configuration produce structured unknowns. Configuration files are limited to 1 MiB each. These are static observations, not effective runtime settings: scanning still covers the requested source files, including runner-ignored files.
 
+`--scan` also includes `runLevel`, from two run-level checks that read files no spec shows and execute none of them. #3 `ci-ignored-e2e-failure` reads `.github/workflows/*.yml` and the project `package.json` scripts and lists an E2E run (`playwright test`, `cypress run`, the `cypress-io/github-action` step, or a package script that reaches one) whose failure `continue-on-error: true`, `|| true`, `|| exit 0`, `|| echo` or a `; exit 0` the shell reaches discards, unless a later step reads `steps.<id>.outcome` or another job reads `needs.<job>.result`. It is a P0 candidate only when the ignore is unconditional and every E2E run in the `push`, `pull_request`, `pull_request_target`, `merge_group` and `schedule` workflows ignores its failure; otherwise it is a review hint. A `# JUSTIFIED: <reason>` comment on the line above the reported line applies as in source files. #11 `spec-pattern-extension-mismatch`, `spec-pattern-matches-nothing` and `spec-pattern-ignores-spec` compare literal `testDir`/`testMatch`/`testIgnore` or `e2e.specPattern`/`e2e.excludeSpecPattern` values with the files under the config directory and list, at P2, spec files the selection leaves out. A selection key that is computed, named more than once, set in a project built from a spread or import, or written with glob syntax the scanner does not model is listed in `runLevel.unresolved` and is never a finding.
+
 | Existing ESLint rule | Overlapping scanner slice |
 | --- | --- |
 | `playwright/no-focused-test`, `mocha/no-exclusive-tests` | `#7` |
@@ -202,7 +204,7 @@ Terms used in the text report, one line each:
 
 - **P0 candidate** (`[P0?]`): an unconfirmed candidate that would be P0 if confirmed; it fails the run only with `--fail-on p0-candidate`.
 - **LLM-TRIAGE**: a candidate the scanner could not confirm mechanically; confirm or reject it with the `e2e-reviewer` skill or by hand.
-- **REVIEW-HINT** (`[P2?][REVIEW-HINT]`): a candidate shape that source review showed is rarely the defect its pattern names, such as `>= 0` on a coordinate or difference, a discarded `undefined` catch fallback on a supported action, an assertion gate based only on run configuration, a catch or self-checking cleanup gate in an after-hook, mock dispatch or plumbing inside a `page.route`/`cy.intercept` handler, a catch inside a `toPass`/`expect.poll` retry whose own check still has to pass, a recovery or optional-prompt gate followed by an unconditional assertion, or a file outside every Playwright `testDir` that neither framework uses and no E2E file imports. A verify/assert helper parameter the helper never reads (`unused-expected-parameter`, #8) is listed the same way, because the defect it points to sits at each call site, which the scanner does not judge. A presence check narrowed only by `filter({ hasNotText })` or `filter({ hasNot })` (`negative-filter-oracle`, #2) is listed the same way, because whether it is the test's only proof of the outcome needs review. It stays listed under its pattern ID with the reason, but at P2, outside the P0 candidate count and all `--fail-on` gates, including `any`, which counts only confirmed findings. JSON marks it with `reviewHint: { rule, reason }`.
+- **REVIEW-HINT** (`[P2?][REVIEW-HINT]`): a candidate shape that source review showed is rarely the defect its pattern names, such as `>= 0` on a coordinate or difference, a discarded `undefined` catch fallback on a supported action, an assertion gate based only on run configuration, a catch or self-checking cleanup gate in an after-hook, mock dispatch or plumbing inside a `page.route`/`cy.intercept` handler, a catch inside a `toPass`/`expect.poll` retry whose own check still has to pass, a recovery or optional-prompt gate followed by an unconditional assertion, or a file outside every Playwright `testDir` that neither framework uses and no E2E file imports. A verify/assert helper parameter the helper never reads (`unused-expected-parameter`, #8) is listed the same way, because the defect it points to sits at each call site, which the scanner does not judge. A presence check narrowed only by `filter({ hasNotText })` or `filter({ hasNot })` (`negative-filter-oracle`, #2) is listed the same way, because whether it is the test's only proof of the outcome needs review. A CI step that ignores an E2E failure while another E2E run still gates, or that runs only on a manual or reusable trigger or through a `continue-on-error` expression (`ci-ignore-not-sole-gate`, #3), and an E2E command with `--pass-with-no-tests` (`pass-with-no-tests`, #3) are listed the same way. A swallowed `isVisible()` that only decides whether to click an optional control (`optional-click`, #3), `>= 0` on a value whose source can go negative (`unproven-nonnegative`, #4a), a #5a gate that narrows a value an earlier hard assertion proved present (`narrowed-after-assertion`), tests `.length` of the subject `cy.get` yields (`cypress-query-subject`) or reads only values the test owns, such as helper options or rows of a literal table (`test-data-gate`), and a multi-word literal Playwright accessible name that no other name in the file contains (`multi-word-name`, #10c, from P1) are listed the same way. It stays listed under its pattern ID with the reason, but at P2, outside the P0 candidate count and all `--fail-on` gates, including `any`, which counts only confirmed findings. JSON marks it with `reviewHint: { rule, reason }`.
 - **Coverage: BOUNDED**: the scan runs a fixed set of rule checks, not the full 24-pattern taxonomy; `discovery` says whether those checks finished on all requested code.
 - **INCOMPLETE**: some locations were not analysed, so they were not checked; exit 0 with `--allow-incomplete` is not a clean result for them.
 - **analysis-unknown**: the analyser met a source shape it does not support, so that location was not analysed.

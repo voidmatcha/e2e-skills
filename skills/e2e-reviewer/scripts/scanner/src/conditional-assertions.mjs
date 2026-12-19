@@ -814,7 +814,9 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
   // `includes` / `startsWith` / `endsWith` evaluated on literal strings and
   // arrays only; any other call keeps the condition unsupported.
   const STATIC_CALLS = new Set(['includes', 'startsWith', 'endsWith']);
-  function reachableStaticCondition(condition, fixed = null) {
+  // 'reachable', 'unreachable' or 'unknown' for the same static evaluation.
+  function staticVerdict(condition) { return reachableStaticCondition(condition, null, true); }
+  function reachableStaticCondition(condition, fixed = null, verdict = false) {
     const statement = condition.parent, names = new Map();
     let supported = true;
     (function collect(node) {
@@ -848,17 +850,17 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
       }
       supported = false;
     })(condition);
-    if (!supported || !names.size) return false;
+    if (!supported || !names.size) return verdict ? 'unknown' : false;
     // Identifiers bound by one loop take their values from the same iteration.
     const groups = new Map();
     for (const [symbol, domain] of names) {
       if (!groups.has(domain.group)) groups.set(domain.group, { size: domain.values.length, symbols: [] });
       const group = groups.get(domain.group);
-      if (group.size !== domain.values.length) return false;
+      if (group.size !== domain.values.length) return verdict ? 'unknown' : false;
       group.symbols.push(symbol);
     }
     const order = [...groups.values()];
-    if (order.reduce((total, group) => total * group.size, 1) > 256) return false;
+    if (order.reduce((total, group) => total * group.size, 1) > 256) return verdict ? 'unknown' : false;
     function evaluate(node, values) {
       const value = evaluateInner(node, values);
       if (value === OPAQUE) throw new Error('opaque static value');
@@ -917,7 +919,10 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
       }
       return false;
     }
-    try { return some(0, new Map()); } catch { return false; }
+    try {
+      const reachable = some(0, new Map());
+      return verdict ? (reachable ? 'reachable' : 'unreachable') : reachable;
+    } catch { return verdict ? 'unknown' : false; }
   }
   // G: a gate on the `browserName`/`isMobile` fixtures or `testInfo.project.name`
   // of the test callback that holds it. Every statically parsed Playwright
@@ -1736,9 +1741,39 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
     if (!subject || !ts.isIdentifier(subject)) return false;
     const symbol = checker.getSymbolAtLocation(subject);
     if (!symbol) return false;
+    const names = presenceAssertions(statement, symbol);
+    return names.some(name => ['toBeDefined', 'toBeTruthy', 'not.toBeNull', 'not.toBeUndefined',
+      'to.exist', 'to.be.ok', 'to.not.be.null', 'not.to.be.null', 'to.not.be.undefined'].includes(name));
+  }
+  // `expect(box).not.toBeNull(); if (box) { ... }` and `if (a && b) ...`
+  // after a hard presence assertion on each operand: the positive form of
+  // the narrowing guard above. Each operand is a never-written const, and a
+  // null-only assertion counts only for a `boundingBox()` result, which is
+  // an object or null (a falsy 0 or '' would still skip the branch).
+  function positiveNarrowingGuard(statement) {
+    if (statement.elseStatement || !ts.isBlock(statement.parent)) return false;
+    const operands = [], K = ts.SyntaxKind;
+    (function split(node) {
+      node = unwrap(node);
+      if (ts.isBinaryExpression(node) && node.operatorToken.kind === K.AmpersandAmpersandToken) { split(node.left); split(node.right); }
+      else operands.push(node);
+    })(statement.expression);
+    return operands.every(operand => {
+      if (!ts.isIdentifier(operand)) return false;
+      const symbol = checker.getSymbolAtLocation(operand), initial = localConst(operand);
+      if (!symbol || !initial) return false;
+      const awaited = unwrap(initial), call = ts.isAwaitExpression(awaited) && unwrap(awaited.expression);
+      const box = Boolean(call && ts.isCallExpression(call) && !call.arguments.length && dot(call.expression)?.name === 'boundingBox');
+      return presenceAssertions(statement, symbol).some(name => ['toBeTruthy', 'to.be.ok'].includes(name) ||
+        box && ['not.toBeNull', 'to.exist', 'to.not.be.null', 'not.to.be.null'].includes(name));
+    });
+  }
+  // Matcher chains (`not.toBeNull`, `to.exist`) of hard, argument-free
+  // expect statements on exactly `symbol` before `statement` in its block.
+  function presenceAssertions(statement, symbol) {
     const block = statement.parent.statements;
-    return block.slice(0, block.indexOf(statement)).some(item => {
-      if (!ts.isExpressionStatement(item)) return false;
+    return block.slice(0, block.indexOf(statement)).map(item => {
+      if (!ts.isExpressionStatement(item)) return null;
       let call = unwrap(item.expression);
       if (ts.isAwaitExpression(call)) call = unwrap(call.expression);
       const chain = [];
@@ -1753,8 +1788,8 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
       if (!ts.isIdentifier(callee) || !(kind(callee) === 'expect' || ambientExpect(callee))) return false;
       const name = chain.join('.');
       return ts.isCallExpression(call) && ['toBeDefined', 'toBeTruthy', 'not.toBeNull', 'not.toBeUndefined'].includes(name) ||
-        !ts.isCallExpression(call) && ['to.exist', 'to.be.ok', 'to.not.be.null', 'not.to.be.null', 'to.not.be.undefined'].includes(name);
-    });
+        !ts.isCallExpression(call) && ['to.exist', 'to.be.ok', 'to.not.be.null', 'not.to.be.null', 'to.not.be.undefined'].includes(name) ? name : null;
+    }).filter(Boolean);
   }
   function earlyReturnGate(statement) {
     if (statement.elseStatement || !onlyReturns(statement.thenStatement) || !ts.isBlock(statement.parent)) return;
@@ -2047,6 +2082,241 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
     if (later.some(subject => targets.includes(subject))) return 'gate-rechecked';
     return promptStep(statement.thenStatement, targets) ? 'optional-prompt' : null;
   }
+  // `cy.get(sel).then($x => { if ($x.length > 0) ... })`, optionally with
+  // `.first()` or `.last()` before `.then`: `cy.get` retries until something
+  // matches and fails otherwise, so the yielded subject is never empty.
+  function cypressQuerySubject(statement) {
+    const condition = unwrap(statement.expression), K = ts.SyntaxKind;
+    const lengthOf = node => {
+      node = unwrap(node);
+      return ts.isPropertyAccessExpression(node) && !node.questionDotToken && node.name.text === 'length' && ts.isIdentifier(unwrap(node.expression)) ?
+        unwrap(node.expression) : null;
+    };
+    const number = node => ts.isNumericLiteral(unwrap(node)) ? Number(unwrap(node).text) : null;
+    let subject = lengthOf(condition);
+    if (!subject && ts.isBinaryExpression(condition)) {
+      const op = condition.operatorToken.kind, left = lengthOf(condition.left), right = lengthOf(condition.right);
+      if (left && (op === K.GreaterThanToken && number(condition.right) === 0 || op === K.GreaterThanEqualsToken && number(condition.right) === 1 ||
+          [K.ExclamationEqualsToken, K.ExclamationEqualsEqualsToken].includes(op) && number(condition.right) === 0)) subject = left;
+      else if (right && op === K.LessThanToken && number(condition.left) === 0) subject = right;
+    }
+    if (!subject) return false;
+    const symbol = checker.getSymbolAtLocation(subject), declaration = symbol?.declarations?.length === 1 ? symbol.declarations[0] : null;
+    if (!declaration || !ts.isParameter(declaration) || !ts.isIdentifier(declaration.name) || declaration.dotDotDotToken ||
+        isWritten(source, checker, symbol)) return false;
+    const fn = declaration.parent;
+    if (!(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) || fn.parameters[0] !== declaration) return false;
+    const call = fn.parent;
+    if (!ts.isCallExpression(call) || call.questionDotToken || call.arguments.length !== 1 || call.arguments[0] !== fn) return false;
+    const then = dot(call.expression);
+    if (then?.name !== 'then') return false;
+    let query = unwrap(then.object);
+    const position = ts.isCallExpression(query) && !query.arguments.length && dot(query.expression);
+    if (position && ['first', 'last'].includes(position.name)) query = unwrap(position.object);
+    const get = ts.isCallExpression(query) && dot(query.expression);
+    if (get?.name !== 'get' || !query.arguments.length || !ts.isIdentifier(unwrap(get.object))) return false;
+    return cyChain(then.object);
+  }
+  // Stage of #5a provenance: a condition built only from values the test
+  // owns (literals, helper or custom-command parameters, rows of a literal
+  // table, imported or module-level constants, literal flags) cannot react
+  // to the product, so it cannot hide a product break. Any await, any
+  // parameter of a test, hook, `.then`/`.each`/route/evaluate callback, any
+  // `this`, page, cy, DOM or Cypress.$ read makes the value product state.
+  // Dependencies are followed through at most three declarations.
+  const OWNED_GLOBALS = new Set(['undefined', 'NaN', 'Infinity', 'Math', 'Number', 'String', 'Boolean', 'JSON', 'Object', 'Array',
+    'RegExp', 'parseInt', 'parseFloat', 'encodeURIComponent', 'decodeURIComponent']);
+  const DOM_GLOBALS = new Set(['window', 'document', 'localStorage', 'sessionStorage', 'navigator', 'location', 'globalThis', 'cy', '$', 'jQuery']);
+  const VALUE_METHODS = new Set(['toLowerCase', 'toUpperCase', 'trim', 'includes', 'startsWith', 'endsWith', 'find', 'findIndex', 'some', 'every',
+    'filter', 'map', 'indexOf', 'has', 'toString', 'split', 'join', 'slice', 'at', 'keys', 'values', 'entries', 'replace', 'match', 'test',
+    'concat', 'padStart', 'isArray', 'isInteger', 'parse', 'stringify', 'max', 'min', 'abs', 'round', 'floor', 'ceil']);
+  const CYPRESS_CONFIG = new Set(['env', 'config', 'browser', 'platform', 'arch', 'version']);
+  function ownedCommand(fn) {
+    const call = fn.parent;
+    if (!ts.isCallExpression(call) || call.arguments.at(-1) !== fn) return false;
+    const add = dot(call.expression), commands = add && dot(add.object);
+    return add?.name === 'add' && commands?.name === 'Commands' && ts.isIdentifier(unwrap(commands.object)) && unwrap(commands.object).text === 'Cypress';
+  }
+  function ownedParameter(declaration, depth, bound) {
+    const fn = declaration.parent;
+    if (!ts.isFunctionLike(fn) || !fn.body) return false;
+    const call = fn.parent;
+    if (ts.isCallExpression(call) && call.arguments.includes(fn)) {
+      if (ownedCommand(fn)) return true;
+      // `rows.forEach(row => ...)` over a literal table.
+      const iterate = dot(call.expression);
+      return Boolean(iterate && ['forEach', 'map'].includes(iterate.name) && call.arguments[0] === fn && fn.parameters[0] === declaration &&
+        ownedTable(iterate.object, depth + 1, bound));
+    }
+    // A named helper: a function declaration, a function bound to a name or
+    // property, or a class method.
+    return ts.isFunctionDeclaration(fn) || ts.isMethodDeclaration(fn) ||
+      (ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) && (ts.isVariableDeclaration(call) || ts.isPropertyAssignment(call) ||
+        ts.isPropertyDeclaration(call) || ts.isBinaryExpression(call) && call.operatorToken.kind === ts.SyntaxKind.EqualsToken);
+  }
+  function literalOnly(node) {
+    node = unwrap(node);
+    return ts.isStringLiteralLike(node) || ts.isNumericLiteral(node) || [ts.SyntaxKind.TrueKeyword, ts.SyntaxKind.FalseKeyword, ts.SyntaxKind.NullKeyword].includes(node.kind) ||
+      ts.isPrefixUnaryExpression(node) && ts.isNumericLiteral(unwrap(node.operand)) || ts.isIdentifier(node) && node.text === 'undefined';
+  }
+  function ownedIdentifier(identifier, depth, bound) {
+    const symbol = checker.getSymbolAtLocation(identifier);
+    if (symbol && bound.has(symbol)) return true;
+    const declarations = symbol?.declarations ?? [];
+    if (!declarations.length || declarations.every(item => item.getSourceFile() !== source)) {
+      if (DOM_GLOBALS.has(identifier.text)) return false;
+      return OWNED_GLOBALS.has(identifier.text) && !localBinding(identifier, identifier.text);
+    }
+    if (declarations.length !== 1 || depth > 3) return false;
+    let declaration = declarations[0];
+    if (ts.isImportSpecifier(declaration) || ts.isImportClause(declaration) || ts.isNamespaceImport(declaration)) return !declaration.isTypeOnly;
+    if (ts.isFunctionDeclaration(declaration)) return true;
+    if (ts.isParameter(declaration)) return ts.isIdentifier(declaration.name) && !declaration.dotDotDotToken && ownedParameter(declaration, depth, bound);
+    // A destructured name: owned when its root binding is.
+    if (ts.isBindingElement(declaration)) {
+      let root = declaration;
+      while (ts.isBindingElement(root) || ts.isObjectBindingPattern(root) || ts.isArrayBindingPattern(root)) root = root.parent;
+      if (ts.isParameter(root)) return !root.dotDotDotToken && ownedParameter(root, depth, bound);
+      if (!ts.isVariableDeclaration(root)) return false;
+      if (declaration.initializer && !ownedValue(declaration.initializer, depth + 1, bound)) return false;
+      declaration = root;
+    }
+    if (!ts.isVariableDeclaration(declaration)) return false;
+    const list = declaration.parent, loop = list.parent;
+    if (ts.isForOfStatement(loop) && loop.initializer === list) return !loop.awaitModifier && ownedTable(loop.expression, depth + 1, bound);
+    if (ts.isForInStatement(loop) || ts.isForStatement(loop)) return false;
+    if (!declaration.initializer) return false;
+    // A `let` written later may record what the page did (a flag set in a
+    // route handler or under a visibility check): never owned.
+    if (!(list.flags & ts.NodeFlags.Const) && (!symbol || isWritten(source, checker, symbol))) return false;
+    return ownedValue(declaration.initializer, depth + 1, bound);
+  }
+  // `for (const row of TABLE)` over a never-written const array of object
+  // literals without spreads: the rows, so that `row.field` needs only that
+  // field to be owned in every row (other fields may hold page values).
+  function tableRows(identifier) {
+    const symbol = checker.getSymbolAtLocation(identifier), declaration = symbol?.declarations?.length === 1 ? symbol.declarations[0] : null;
+    if (!declaration || !ts.isVariableDeclaration(declaration) || !ts.isIdentifier(declaration.name) || isWritten(source, checker, symbol)) return null;
+    const list = declaration.parent, loop = list.parent;
+    if (!ts.isForOfStatement(loop) || loop.initializer !== list || loop.awaitModifier) return null;
+    let table = unwrap(loop.expression);
+    if (ts.isIdentifier(table)) {
+      const tableSymbol = checker.getSymbolAtLocation(table), tableDeclaration = tableSymbol?.declarations?.length === 1 ? tableSymbol.declarations[0] : null;
+      if (!tableDeclaration || !ts.isVariableDeclaration(tableDeclaration) || !tableDeclaration.initializer ||
+          !(tableDeclaration.parent.flags & ts.NodeFlags.Const) || isWritten(source, checker, tableSymbol, { properties: true })) return null;
+      table = unwrap(tableDeclaration.initializer);
+    }
+    if (!ts.isArrayLiteralExpression(table) || !table.elements.length) return null;
+    const rows = table.elements.map(unwrap);
+    return rows.every(row => ts.isObjectLiteralExpression(row) && row.properties.every(item => !ts.isSpreadAssignment(item))) ? rows : null;
+  }
+  function ownedValue(node, depth = 0, bound = new Set()) {
+    node = unwrap(node);
+    if (depth > 3) return false;
+    const owned = item => ownedValue(item, depth, bound);
+    if (literalOnly(node) || ts.isRegularExpressionLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return true;
+    if (ts.isIdentifier(node)) return ownedIdentifier(node, depth, bound);
+    if (ts.isTemplateExpression(node)) return node.templateSpans.every(span => owned(span.expression));
+    if (ts.isPropertyAccessExpression(node)) {
+      const root = unwrap(node.expression);
+      if (ts.isIdentifier(root) && root.text === 'Cypress' && !localBinding(root, 'Cypress')) return CYPRESS_CONFIG.has(node.name.text);
+      const rows = ts.isIdentifier(root) && tableRows(root);
+      if (rows) return rows.every(row => {
+        const field = row.properties.find(item => item.name && !ts.isComputedPropertyName(item.name) && item.name.text === node.name.text);
+        return !field || (ts.isPropertyAssignment(field) ? ownedValue(field.initializer, depth + 1, bound) :
+          ts.isShorthandPropertyAssignment(field) && ownedValue(field.name, depth + 1, bound));
+      });
+      return owned(node.expression);
+    }
+    if (ts.isElementAccessExpression(node)) return owned(node.expression) && owned(node.argumentExpression);
+    if (ts.isPrefixUnaryExpression(node)) return owned(node.operand);
+    if (ts.isTypeOfExpression(node)) return owned(node.expression);
+    if (ts.isBinaryExpression(node)) return node.operatorToken.kind < ts.SyntaxKind.FirstAssignment || node.operatorToken.kind > ts.SyntaxKind.LastAssignment ?
+      owned(node.left) && owned(node.right) : false;
+    if (ts.isConditionalExpression(node)) return owned(node.condition) && owned(node.whenTrue) && owned(node.whenFalse);
+    if (ts.isArrayLiteralExpression(node)) return node.elements.every(item => owned(ts.isSpreadElement(item) ? item.expression : item));
+    if (ts.isObjectLiteralExpression(node)) return node.properties.every(item =>
+      ts.isPropertyAssignment(item) ? !ts.isComputedPropertyName(item.name) && owned(item.initializer) :
+        ts.isShorthandPropertyAssignment(item) ? owned(item.name) : ts.isSpreadAssignment(item) && owned(item.expression));
+    // A callback inside the condition (`rows.find(row => row.id === id)`):
+    // its own parameters are owned, its body must be.
+    if (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) {
+      if (node.asteriskToken || node.modifiers?.some(item => item.kind === ts.SyntaxKind.AsyncKeyword)) return false;
+      const inner = new Set(bound);
+      for (const parameter of node.parameters) {
+        const names = [];
+        (function collect(name) {
+          if (ts.isIdentifier(name)) names.push(name);
+          else for (const element of name.elements) if (!ts.isOmittedExpression(element)) collect(element.name);
+        })(parameter.name);
+        for (const name of names) { const symbol = checker.getSymbolAtLocation(name); if (symbol) inner.add(symbol); }
+      }
+      if (ts.isBlock(node.body)) {
+        const returns = [];
+        let plain = true;
+        for (const statement of node.body.statements) {
+          if (ts.isReturnStatement(statement) && statement.expression) returns.push(statement.expression);
+          else plain = false;
+        }
+        return plain && returns.every(item => ownedValue(item, depth, inner));
+      }
+      return ownedValue(node.body, depth, inner);
+    }
+    if (ts.isCallExpression(node)) {
+      const callee = unwrap(node.expression);
+      if (!node.arguments.every(item => !ts.isSpreadElement(item) && owned(item))) return false;
+      if (ts.isIdentifier(callee)) {
+        if (callee.text === 'require') return node.arguments.length === 1 && ts.isStringLiteralLike(unwrap(node.arguments[0]));
+        const declaration = checker.getSymbolAtLocation(callee)?.declarations?.[0];
+        // A same-file helper must not read the page, the DOM or Cypress state.
+        if (declaration && declaration.getSourceFile() === source) {
+          const fn = ts.isFunctionDeclaration(declaration) ? declaration :
+            ts.isVariableDeclaration(declaration) && declaration.initializer && ts.isFunctionLike(unwrap(declaration.initializer)) ? unwrap(declaration.initializer) : null;
+          if (!fn?.body || fn.modifiers?.some(item => item.kind === ts.SyntaxKind.AsyncKeyword)) return false;
+          let reads = false;
+          walk(fn.body, item => {
+            if (ts.isAwaitExpression(item) || item.kind === ts.SyntaxKind.ThisKeyword ||
+                ts.isIdentifier(item) && (DOM_GLOBALS.has(item.text) || item.text === 'Cypress' || item.text === 'page')) reads = true;
+          });
+          return !reads && ownedIdentifier(callee, depth + 1, bound);
+        }
+        return ownedIdentifier(callee, depth + 1, bound);
+      }
+      // Only plain value methods: a page, Locator or POM method on a helper
+      // parameter is a product read.
+      const access = dot(callee), receiver = access && unwrap(access.object);
+      if (receiver && ts.isIdentifier(receiver) && receiver.text === 'Cypress' && !localBinding(receiver, 'Cypress')) return ['env', 'config'].includes(access.name);
+      return Boolean(access && VALUE_METHODS.has(access.name)) && owned(access.object);
+    }
+    return false;
+  }
+  // The rows a loop walks: an array handed to a helper is often data the
+  // test collected from the page, so a parameter (or a field of one) is
+  // never an owned table; a literal, imported or module-level one is.
+  function ownedTable(node, depth, bound) {
+    let root = unwrap(node);
+    while (ts.isPropertyAccessExpression(root) || ts.isElementAccessExpression(root) || ts.isCallExpression(root) && dot(root.expression))
+      root = unwrap(ts.isCallExpression(root) ? dot(root.expression).object : root.expression);
+    if (ts.isIdentifier(root)) {
+      const declaration = checker.getSymbolAtLocation(root)?.declarations?.[0];
+      let top = declaration;
+      while (top && (ts.isBindingElement(top) || ts.isObjectBindingPattern(top) || ts.isArrayBindingPattern(top))) top = top.parent;
+      if (top && ts.isParameter(top)) return false;
+    }
+    return ownedValue(node, depth, bound);
+  }
+  function testDataGate(statement) {
+    // A gate the static analysis decided can never open (every caller
+    // passes a falsy constant, or no literal row selects it) is a dead
+    // assertion: it keeps P0.
+    if (staticVerdict(statement.expression) === 'unreachable') return false;
+    let fn = statement.parent;
+    while (fn && !ts.isFunctionLike(fn)) fn = fn.parent;
+    if (fn && suppressedGate(fn, statement, localGates, true) === 'never') return false;
+    let names = 0;
+    walk(statement.expression, item => { if (ts.isIdentifier(item)) names++; });
+    return names > 0 && ownedValue(statement.expression);
+  }
   function outcomeNeutralGate(statement, branch) {
     const fns = contexts.functions(statement);
     if (branch && fns.some(fn => contexts.afterHook(fn)) && selfVerifyingBranch(branch)) return 'after-hook-cleanup';
@@ -2125,6 +2395,15 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
         for (const finding of findings.slice(recorded)) demoteToReviewHint(finding, 'run-configuration-gate');
       if (gated?.variant === 'conditional-assertion' && gated.start === node.getStart(source) && gated.disposition === 'candidate') {
         const rule = outcomeNeutralGate(node, node.thenStatement);
+        if (rule) for (const finding of findings.slice(recorded)) demoteToReviewHint(finding, rule);
+      }
+      if (gated?.variant === 'conditional-assertion' && gated.start === node.getStart(source) && gated.disposition === 'candidate' &&
+          gated.severity === 'P0') {
+        // Probes for a hint only: they never add open questions of their own.
+        const mark = diagnostics.length;
+        const rule = positiveNarrowingGuard(node) ? 'narrowed-after-assertion' : cypressQuerySubject(node) ? 'cypress-query-subject' :
+          testDataGate(node) ? 'test-data-gate' : null;
+        diagnostics.length = mark;
         if (rule) for (const finding of findings.slice(recorded)) demoteToReviewHint(finding, rule);
       }
       // A recorded IfStatement spans both branches, so its existing review

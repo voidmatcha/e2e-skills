@@ -21,7 +21,7 @@ Tell the user what you are about to run before each command. Do not treat every 
 Installing over an existing copy can replace it: the skills CLI may overwrite a skill folder of the same name without asking when it runs under an agent, so check first.
 
 - **Claude Code or Codex**: run the `doctor` command from step 4 now, before installing. It is read-only, and it exits 1 when skills are missing, which is expected here. In its JSON, look at the status of each `e2e-reviewer`, `e2e-debugger` and `playwright-test-generator` entry:
-  - `FOREIGN_OR_MODIFIED` for any of them: a copy from another release or with local edits is there. Stop, show the user its path and status, and do not run `skills add`. If the user wants to replace it, they move that folder away themselves first, or use the installer, which refuses to overwrite a differing copy: `npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills install --host <claude|codex> --dry-run`, then without `--dry-run`.
+  - `FOREIGN_OR_MODIFIED` for any of them: a copy from another release or with local edits is there. Stop, show the user its path and status, and do not run `skills add`. If the user wants to replace it, they move that folder away themselves first, or use the installer, which refuses to overwrite a differing copy: `npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills install --host <claude|codex> --dry-run`, then without `--dry-run`.
   - `CURRENT` for all three: this release is already installed; skip the install and continue with step 4.
   - Otherwise (`MISSING` or an optional skill absent, and none `FOREIGN_OR_MODIFIED`): nothing to protect; install below.
 - If `doctor` reports the skills as provided by the Claude Code plugin, do not install them again: Claude Code would load each skill twice.
@@ -30,8 +30,8 @@ Installing over an existing copy can replace it: the skills CLI may overwrite a 
 Then run the line for your host. It installs `e2e-reviewer`, `e2e-debugger` and `playwright-test-generator` into your user-level skill folder, from the pinned release tag.
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 --skill '*' -g -a claude-code   # Claude Code
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 --skill '*' -g -a codex         # Codex
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.11.0 --skill '*' -g -a claude-code   # Claude Code
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.11.0 --skill '*' -g -a codex         # Codex
 ```
 
 ## 4. Verify the install
@@ -39,7 +39,7 @@ npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 --skill '*' -g -a code
 Run this from the project root (the same command as the pre-install check in step 3):
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills doctor --host claude --project .
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills doctor --host claude --project .
 ```
 
 Use `--host codex` for Codex. `doctor` is read-only: it prints a JSON report on stdout and a short summary with numbered next steps on stderr. Show the user the summary and inspect the JSON, not just the exit code or overall readiness. Exit 1 means something it checked is missing or different; report the named items and route them by capability:
@@ -62,7 +62,7 @@ If the host cannot load the newly installed reviewer in this session, finish the
 Find the folder that holds the E2E specs (for example `tests/e2e`, `e2e` or `cypress/e2e`). If more than one is plausible, ask the user which one. Leave out example, demo and template folders. Then run:
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills scan <e2e-folder> --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills scan <e2e-folder> --format text
 ```
 
 The scan does not execute tests or install the project's packages. Show the user the Status and Next lines, confirmed findings and coverage limitations.

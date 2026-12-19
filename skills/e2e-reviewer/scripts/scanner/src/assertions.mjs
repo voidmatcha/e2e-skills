@@ -947,6 +947,73 @@ export function assertions(bytes, filename, { scope } = {}) {
     if (ts.isPropertyAccessExpression(node)) return POSITIONS.has(node.name.text);
     return ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.MinusToken;
   }
+  // A subject that can go negative by its source, followed through
+  // never-written same-file bindings and the return values of same-file
+  // helpers and `evaluate` callbacks: a field that is not a count or a size
+  // (a score, a balance), a difference, or a negative fallback such as
+  // `?? -1`. An unresolved name stays a candidate.
+  const COUNT_FIELD = /^(?:length|size|count|width|height|total|duration|elapsed|latency|byteLength|childElementCount|[a-z]\w*(?:Count|Length|Size|Width|Height|Total|Duration|Elapsed|Latency|Ms))$/;
+  // `Date.now() - start` and `performance.now() - start`: elapsed time.
+  const clockRead = node => {
+    node = unwrap(node);
+    const access = ts.isCallExpression(node) && !node.arguments.length && dot(node.expression);
+    return Boolean(access && access.name === 'now' && ts.isIdentifier(unwrap(access.object)) && ['Date', 'performance'].includes(unwrap(access.object).text));
+  };
+  function returnedValues(fn) {
+    if (!fn.body) return [];
+    if (!ts.isBlock(fn.body)) return [fn.body];
+    const values = [];
+    (function visit(node) {
+      if (ts.isFunctionLike(node)) return;
+      if (ts.isReturnStatement(node) && node.expression) values.push(node.expression);
+      ts.forEachChild(node, visit);
+    })(fn.body);
+    return values;
+  }
+  function localFunction(identifier) {
+    const symbol = receivers.checker.getSymbolAtLocation(identifier);
+    const declaration = symbol?.declarations?.length === 1 ? symbol.declarations[0] : null;
+    if (!declaration || declaration.getSourceFile() !== source) return null;
+    if (ts.isFunctionDeclaration(declaration)) return declaration;
+    const initial = ts.isVariableDeclaration(declaration) && declaration.initializer && unwrap(declaration.initializer);
+    return initial && (ts.isArrowFunction(initial) || ts.isFunctionExpression(initial)) && !isWritten(source, receivers.checker, symbol) ? initial : null;
+  }
+  function negativeCapable(node, depth = 0) {
+    node = unwrap(node);
+    if (depth > 3) return false;
+    const K = ts.SyntaxKind;
+    if (ts.isNonNullExpression(node)) return negativeCapable(node.expression, depth);
+    // A literal subject (`expect(-1)`) is a literal comparison, not this hint.
+    if (ts.isPrefixUnaryExpression(node)) return node.operator === K.MinusToken && (depth > 0 || !ts.isNumericLiteral(unwrap(node.operand)));
+    if (ts.isBinaryExpression(node)) {
+      const operator = node.operatorToken.kind;
+      if (operator === K.MinusToken) return !clockRead(node.left);
+      if ([K.QuestionQuestionToken, K.BarBarToken].includes(operator)) return negativeCapable(node.left, depth) || negativeCapable(node.right, depth);
+      return false;
+    }
+    if (ts.isConditionalExpression(node)) return negativeCapable(node.whenTrue, depth) || negativeCapable(node.whenFalse, depth);
+    if (ts.isPropertyAccessExpression(node)) return POSITIONS.has(node.name.text) || !COUNT_FIELD.test(node.name.text);
+    if (ts.isAwaitExpression(node)) return negativeCapable(node.expression, depth);
+    if (ts.isCallExpression(node)) {
+      const callee = unwrap(node.expression), access = dot(callee);
+      // `locator.evaluate(el => a - b)` and `page.evaluate(() => ...)`.
+      if (access && ['evaluate', '$eval'].includes(access.name)) {
+        const fn = unwrap(node.arguments[access.name === '$eval' ? 1 : 0] ?? node);
+        return (ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) && returnedValues(fn).some(item => negativeCapable(item, depth + 1));
+      }
+      const fn = ts.isIdentifier(callee) && localFunction(callee);
+      return Boolean(fn) && returnedValues(fn).some(item => negativeCapable(item, depth + 1));
+    }
+    if (!ts.isIdentifier(node)) return false;
+    const symbol = receivers.checker.getSymbolAtLocation(node);
+    const declaration = symbol?.declarations?.length === 1 ? symbol.declarations[0] : null;
+    if (!declaration || !ts.isVariableDeclaration(declaration) || !ts.isIdentifier(declaration.name) || !declaration.initializer ||
+        isWritten(source, receivers.checker, symbol, { properties: true })) return false;
+    return negativeCapable(declaration.initializer, depth + 1);
+  }
+  function nonNegativeHint(subject) {
+    return signedSubject(subject) ? 'position-not-invariant' : !nonNegative(subject) && negativeCapable(subject) ? 'unproven-nonnegative' : null;
+  }
   // expect.poll(fn).toBeGreaterThanOrEqual(0) passes on its first sample
   // when the polled value cannot be negative, so it never waits.
   function pollCall(node) {
@@ -1173,7 +1240,8 @@ export function assertions(bytes, filename, { scope } = {}) {
       if (!call || searchResult(call.arguments[0]) || boxCoordinate(call.arguments[0])) return;
       const confirmed = locatorCount(call.arguments[0]);
       record('#4a', unwrap(node.expression).name, node.end, confirmed ? 'confirmed' : 'candidate');
-      if (!confirmed && signedSubject(call.arguments[0])) demoteToReviewHint(findings.at(-1), 'position-not-invariant');
+      const rule = !confirmed && nonNegativeHint(call.arguments[0]);
+      if (rule) demoteToReviewHint(findings.at(-1), rule);
       return;
     }
     if (!matcher || !['toBeGreaterThanOrEqual', 'toBeAttached'].includes(matcher.name)) return;
@@ -1200,8 +1268,8 @@ export function assertions(bytes, filename, { scope } = {}) {
     const confirmed = call && matcher.name === 'toBeGreaterThanOrEqual' && !modifiers.length && locatorCount(call.arguments[0]);
     record(matcher.name === 'toBeAttached' ? '#4b' : '#4a', unwrap(node.expression).name,
       node.end, confirmed ? 'confirmed' : 'candidate', matcher.name === 'toBeAttached' ? 'P1' : 'P0');
-    if (!confirmed && call && matcher.name === 'toBeGreaterThanOrEqual' && !modifiers.length && signedSubject(call.arguments[0]))
-      demoteToReviewHint(findings.at(-1), 'position-not-invariant');
+    const rule = !confirmed && call && matcher.name === 'toBeGreaterThanOrEqual' && !modifiers.length && nonNegativeHint(call.arguments[0]);
+    if (rule) demoteToReviewHint(findings.at(-1), rule);
   }
 
   // An ambient, unmodified Chai expect plus proven Cypress context supplies a

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Raw #3b and #11c candidates only. Reasoned/conditional skips and scoped
-// handlers remain candidates: their semantic adjudication belongs to review.
+// Raw #3b and #11c candidates only. Scoped handlers remain candidates: their
+// semantic adjudication belongs to review. A skip that records its reason (a
+// literal reason argument, or a comment directly above or on the same line)
+// is not #11c by the pattern contract, so it is not emitted.
 import { sourceModel, unwrap, literalString, walk, isWritten, ts } from './source.mjs';
 
 export function controlFlow(bytes, filename, { scope } = {}) {
@@ -28,6 +30,25 @@ export function controlFlow(bytes, filename, { scope } = {}) {
     const start = node.expression.getStart(source), position = source.getLineAndCharacterOfPosition(start);
     findings.push({ patternId, severity, disposition: 'candidate', origin: 'ast',
       file: filename, line: position.line + 1, column: position.character + 1, start, end: node.end });
+  }
+  // The pattern contract clears a skip with a concrete reason: a non-empty
+  // literal last argument (`test.skip(cond, 'why')`) or a comment on the
+  // line above the statement or after it on the same line.
+  function reasoned(node) {
+    const last = node.arguments.length >= 2 ? unwrap(node.arguments[node.arguments.length - 1]) : null;
+    if (last && (literalString(last) ?? '').trim()) return true;
+    let statement = node;
+    while (statement.parent && !ts.isExpressionStatement(statement) && !ts.isSourceFile(statement.parent) &&
+      !ts.isBlock(statement.parent)) statement = statement.parent;
+    const text = source.text;
+    const leading = ts.getLeadingCommentRanges(text, statement.pos) ?? [];
+    const startLine = source.getLineAndCharacterOfPosition(statement.getStart(source)).line;
+    if (leading.some(range => source.getLineAndCharacterOfPosition(range.end).line >= startLine - 1 &&
+      text.slice(range.pos, range.end).replace(/^\/\/|^\/\*|\*\/$/g, '').trim())) return true;
+    const endLine = source.getLineAndCharacterOfPosition(statement.end).line;
+    const trailing = ts.getTrailingCommentRanges(text, statement.end) ?? [];
+    return trailing.some(range => source.getLineAndCharacterOfPosition(range.pos).line === endLine &&
+      text.slice(range.pos, range.end).replace(/^\/\/|^\/\*|\*\/$/g, '').trim());
   }
   // A string literal, or a never-written const bound to one.
   function eventName(node) {
@@ -123,7 +144,7 @@ export function controlFlow(bytes, filename, { scope } = {}) {
     if (!ts.isCallExpression(node)) return;
     const callee = unwrap(node.expression);
     if (ts.isIdentifier(callee)) {
-      if (!node.questionDotToken && ['xit', 'xdescribe'].includes(callee.text) && cypressGlobal(callee)) record('#11c', 'P2', node);
+      if (!node.questionDotToken && ['xit', 'xdescribe'].includes(callee.text) && cypressGlobal(callee) && !reasoned(node)) record('#11c', 'P2', node);
       return;
     }
     // `on`/`once` through a dot, an optional dot or a literal computed key.
@@ -146,7 +167,7 @@ export function controlFlow(bytes, filename, { scope } = {}) {
     } else if (node.questionDotToken || !ts.isPropertyAccessExpression(callee) || callee.questionDotToken) {
       return;
     } else if (['skip', 'fixme'].includes(method)) {
-      if (testRoot(receiver) || (ts.isIdentifier(receiver) && receiver.text === 'suite' && cypressGlobal(receiver))) {
+      if ((testRoot(receiver) || (ts.isIdentifier(receiver) && receiver.text === 'suite' && cypressGlobal(receiver))) && !reasoned(node)) {
         record('#11c', 'P2', node);
       }
     }

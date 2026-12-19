@@ -24,7 +24,7 @@ test('default JSON preserves the existing golden fields and binds the source byt
   // additive identity field is removed from this compatibility comparison.
   const normalized = `${JSON.stringify(originalFields, null, 2)}\n`.replaceAll(root, '<ROOT>');
   assert.equal(createHash('sha256').update(normalized).digest('hex'),
-    'c1f2965296cb303fa35ee60e5c0fed2558a91b4f2df1fc555452bb5b8d0f3320');
+    '300fad3574f27c6147eed8bab11e500be9c17b9ed0616bd0985c32b010d4f46b');
 });
 
 test('--priority adds only fields, keeps every finding, and orders text by score', () => {

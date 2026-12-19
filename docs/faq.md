@@ -28,7 +28,7 @@ We found no evidence of it: AI-marked commits introduced 30% of the false greens
 
 ## How accurate is it, and what does a review cost?
 
-145 of 179 held-out false greens were caught, and 57 of 314 lines labelled correct were also flagged (measured on 3.10.0; [holdout figures](benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)). Those figures use the scanner plus the front-door ESLint configuration, with Claude Opus judging each candidate. With 3.10.0, a Claude Sonnet run on a 26-spec suite took 4 to 5 minutes and about $1.3 to $1.6, but on that suite and a 100-spec suite the reviewer read only part of the specs in full and reported it as `sampled`. 3.10.1 adds a pass meant to read every in-scope spec whole: in one Sonnet run each, it read 100 of 100 specs ($2.77, 6.4 minutes) and 24 of 26 ($1.06), and that small-suite report overstated its coverage as 26 of 26 ([end-to-end check](benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)). 3.10.6 changes what a review reads and reports; these cost and coverage figures were not re-measured on it.
+145 of 179 held-out false greens were caught, and 57 of 314 lines labelled correct were also flagged (measured on 3.10.0; [holdout figures](benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)). Those figures use the scanner plus the front-door ESLint configuration, with Claude Opus judging each candidate. With 3.10.0, a Claude Sonnet run on a 26-spec suite took 4 to 5 minutes and about $1.3 to $1.6, but on that suite and a 100-spec suite the reviewer read only part of the specs in full and reported it as `sampled`. 3.10.1 adds a pass meant to read every in-scope spec whole: in one Sonnet run each, it read 100 of 100 specs ($2.77, 6.4 minutes) and 24 of 26 ($1.06), and that small-suite report overstated its coverage as 26 of 26 ([end-to-end check](benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)). 3.11.0 changes what a review reads and reports; these cost and coverage figures were not re-measured on it.
 
 ### Evidence and limits
 
@@ -56,7 +56,7 @@ The [3.0.0 validation record](https://huggingface.co/datasets/voidmatcha/e2e-ski
 
 ## Does it work on large test suites?
 
-Yes. From 3.10.1 the reviewer is meant to read every spec whole (one measured run read 24 of 26), so cost grows with the suite: in one Sonnet run on a 100-spec suite it read all 100 for $2.77, about 3 times the $0.85 of a 3.10.0 run that read only part of it. These are 3.10.1 figures, not re-measured on 3.10.6, which changes what a review reads and reports. Review one directory at a time to keep cost down. If a run stops early, the report says `sampled k/N`.
+Yes. From 3.10.1 the reviewer is meant to read every spec whole (one measured run read 24 of 26), so cost grows with the suite: in one Sonnet run on a 100-spec suite it read all 100 for $2.77, about 3 times the $0.85 of a 3.10.0 run that read only part of it. These are 3.10.1 figures, not re-measured on 3.11.0, which changes what a review reads and reports. Review one directory at a time to keep cost down. If a run stops early, the report says `sampled k/N`.
 
 ## Does it run my tests or change my code?
 

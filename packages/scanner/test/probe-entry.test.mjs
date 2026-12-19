@@ -37,7 +37,7 @@ test('native helper owns file:line, exact-one preflight and matching execution',
   const calls=fs.readFileSync(path.join(f.project,'calls.jsonl'),'utf8').trim().split('\n').map(JSON.parse);
   assert.equal(calls.length,2); assert.ok(calls[0].includes('--list')); assert.ok(!calls[1].includes('--list'));
   assert.ok(calls[0].includes('selected\\.spec\\.ts:7'));
-  for (const flag of ['--workers=1','--retries=0','--repeat-each=1','--no-deps']) assert.ok(calls[1].includes(flag));
+  for (const flag of ['--workers=1','--retries=0','--repeat-each=1','--no-deps','--max-failures=0']) assert.ok(calls[1].includes(flag));
   assert.equal(JSON.parse(fs.readFileSync(path.join(f.out,'native-selection.json'))).selected.line,7);
 });
 for (const policy of ['zero','multiple','wrong-line','wrong-project','drift']) test(`native selection refuses ${policy}`,t=>{

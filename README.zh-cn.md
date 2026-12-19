@@ -21,7 +21,7 @@
 <p align="center">
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <a href="README.ja.md">日本語</a> | <strong>简体中文</strong>
 </p>
-<!-- README-CANONICAL-REVISION: sha256=b80c0abf4e5490f6f2e8ee45c917e4b7654a37483f402d402d539e1aff17d74b; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=cb15bad9268230fdba706bb141e076cafacd76d510bc7668e3e1819c16d9d2bf; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **false green 测试**指的是，即使它所命名的行为已经损坏，测试仍然通过的端到端测试（也称为 always-passing test 或 vacuous assertion）。`e2e-skills` 提供三个面向 Playwright 和 Cypress 端到端（E2E）测试的开源 skill，已在 Claude Code 和 Codex 上测试，也可以通过 skills CLI 安装到 50 多种其他 AI 编程 agent，另附一个免费的命令行 scanner。它们帮你找出测试集中的 false green 测试，并协助编写和修复不会这样通过的测试。每条发现都写给 agent 直接处理：包含行号、证据和修复方法。
 
@@ -38,7 +38,7 @@
 无需安装，不改动项目，只读（Node.js 22+）：
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills scan tests/ --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills scan tests/ --format text
 ```
 
 它会先输出已确认的问题，再输出待审查的候选。退出码 1 表示发现了已确认的严重（P0）问题。`INCOMPLETE` 表示部分代码未被分析；请扫描 E2E 目录，而不是仓库根目录（[scanner 指南](docs/scanner-cli.md)）。
@@ -46,14 +46,14 @@ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills scan tests/
 ## 安装 skill
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 --skill '*' -g -a claude-code   # Claude Code
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 --skill '*' -g -a codex         # Codex
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.11.0 --skill '*' -g -a claude-code   # Claude Code
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.11.0 --skill '*' -g -a codex         # Codex
 ```
 
 或者，把下面这段提示交给你的编码 agent：
 
 ```text
-Read https://github.com/voidmatcha/e2e-skills/blob/v3.10.6/SETUP.md, set up e2e-skills, then review my E2E tests.
+Read https://github.com/voidmatcha/e2e-skills/blob/v3.11.0/SETUP.md, set up e2e-skills, then review my E2E tests.
 ```
 
 
@@ -80,7 +80,7 @@ npx --no-install playwright init-agents --loop=codex    # Codex
 <details>
 <summary>其他 agent、插件安装和故障排查</summary>
 
-对于其他[支持的 agent](https://github.com/vercel-labs/skills#supported-agents)，请在同一命令中使用 `-a <agent>`。除非确实需要所有 agent，否则请避免 `--all`（`npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.10.6 -g --all`）：它会在主目录中为 50 多个受支持的 agent 各创建一个点目录，并对不支持全局安装的 agent 报告失败。CLI 和 skill 版本（`#v3.10.6`，与 scanner 为同一版本）均已固定。开启一个新的 agent 会话，然后确认 skill 列表（例如 Claude Code 中的 `/skills`）里出现了 `e2e-reviewer`、`e2e-debugger` 和 `playwright-test-generator`。
+对于其他[支持的 agent](https://github.com/vercel-labs/skills#supported-agents)，请在同一命令中使用 `-a <agent>`。除非确实需要所有 agent，否则请避免 `--all`（`npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.11.0 -g --all`）：它会在主目录中为 50 多个受支持的 agent 各创建一个点目录，并对不支持全局安装的 agent 报告失败。CLI 和 skill 版本（`#v3.11.0`，与 scanner 为同一版本）均已固定。开启一个新的 agent 会话，然后确认 skill 列表（例如 Claude Code 中的 `/skills`）里出现了 `e2e-reviewer`、`e2e-debugger` 和 `playwright-test-generator`。
 
 除了 skills CLI，也可以把同样的三个 skill 作为插件安装。两种方式只选一种：插件 skill 带有命名空间，同时安装会让每个 skill 加载两次。
 
@@ -100,7 +100,7 @@ codex plugin add e2e-skills@voidmatcha
 
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills doctor --host claude --project /path/to/playwright-project
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills doctor --host claude --project /path/to/playwright-project
 ```
 
 `doctor` 需要 Node.js 22.20+。Codex 请使用 `--host codex`。该命令先输出 JSON 报告，再输出一段带编号后续步骤的简短摘要。退出码 1 表示所检查的内容有缺失或不一致；被报告为与本软件包不同的 skill（其他版本或本地修改）仍会正常加载。前提条件、可同时完成项目设置的安装器以及手动设置，请参阅[安装指南](docs/installation.md)。
@@ -237,7 +237,7 @@ test('shows the welcome message', async ({ page }) => {
 内置 scanner 无需项目配置即可捕获这些 false green 断言。下面是文本报告（不加 `--format text` 时，scanner 以 JSON 输出相同结果）：
 
 ```console
-$ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills scan tests/ --format text
+$ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills scan tests/ --format text
 Node source scan (canonical report view)
 Status: COMPLETE; confirmed P0: 2, P0 candidates: 0, unresolved locations: 0.
 Next:
@@ -396,7 +396,7 @@ star 最多的 5 个项目：
 
 ### 它的准确率如何，一次审查要花多少钱？
 
-在两组预先留出的数据上（基于 3.10.0 测量），它抓到了 179 个 false green 中的 145 个，同时也标记了 314 行标注为正确的代码中的 57 行（[holdout 数据](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)）。在一次 3.10.1 的 Claude Sonnet 运行中，审查读完了一个 100 个 spec 的测试集中的全部 100 个，用时 6.4 分钟，花费 2.77 美元（[证据与限制](docs/faq.md#how-accurate-is-it-and-what-does-a-review-cost)）。3.10.6 改变了审查读取和报告的内容，但这些数字没有在 3.10.6 上重新测量。
+在两组预先留出的数据上（基于 3.10.0 测量），它抓到了 179 个 false green 中的 145 个，同时也标记了 314 行标注为正确的代码中的 57 行（[holdout 数据](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)）。在一次 3.10.1 的 Claude Sonnet 运行中，审查读完了一个 100 个 spec 的测试集中的全部 100 个，用时 6.4 分钟，花费 2.77 美元（[证据与限制](docs/faq.md#how-accurate-is-it-and-what-does-a-review-cost)）。3.11.0 改变了审查读取和报告的内容，但这些数字没有在 3.11.0 上重新测量。
 
 ### 它会运行我的测试或修改我的代码吗？
 
@@ -453,7 +453,7 @@ jobs:
 无需安装 skill，即可在本地或 CI 中运行 scanner（需要 Node.js 22+）：
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.10.6 e2e-skills scan path/to/tests --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills scan path/to/tests --format text
 ```
 
 reviewer 内置了相同的 scanner。它会区分报告机械确认的发现和未经确认的候选项，不执行测试，也无法判断测试是否证明了预期行为。TypeScript 解析器已随附；内置 scanner 默认不下载工具，也不加载项目配置。
