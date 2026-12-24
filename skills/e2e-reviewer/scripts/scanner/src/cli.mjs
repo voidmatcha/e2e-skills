@@ -40,6 +40,7 @@ import { analysisDiagnostic, inventoryDiagnostic, analysisReviewTasks } from './
 import { incompleteSummary } from './incomplete-summary.mjs';
 import { SCAN_HELP, SCAN_USAGE } from './scan-usage.mjs';
 import { escaped, formatLegacyReport, incompleteWarning, writeLegacyReportFile } from './compat-report.mjs';
+import { unpinnedAssertions } from './unpinned-assertions.mjs';
 import { reviewCandidates } from './review-candidates.mjs';
 import { runnerExits } from './runner-exits.mjs';
 import { runLevel } from './run-level.mjs';
@@ -387,6 +388,9 @@ if (process.argv.slice(2).includes('--check-report')) {
             const batch = [runDetector('focusedTests', () => focusedTests(bytes, candidate.path, { scope }))];
             if (staticMode) {
               for (const detector of [waits, assertions, suiteData, controlFlow, networkIdle, actions, promises, pageReads, cypressAssignment, domQueries, catchHandlers, timeoutZero, softAssertions, cypressCallbacks, stateReads, collections, accessibleNames, conditionalAssertions, credentials, reviewCandidates]) batch.push(runDetector(detector.name, () => detector(bytes, candidate.path, { scope, waitTimeouts })));
+              // Last: it looks only at places the detectors above left undecided.
+              const undecided = batch.flatMap(result => result.diagnostics), reported = batch.flatMap(result => result.findings);
+              batch.push(runDetector('unpinnedAssertions', () => unpinnedAssertions(bytes, candidate.path, { scope, undecided, reported })));
             }
             return batch;
           }, sourcePool);

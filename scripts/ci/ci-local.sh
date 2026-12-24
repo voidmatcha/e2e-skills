@@ -340,6 +340,8 @@ if selected scanner; then
 step "Reviewer scanner contracts"
 run_python scripts/ci/test-reviewer-runtime-surface.py ||
   fail "test-reviewer-runtime-surface.py"
+"$NODE_BIN" --test scripts/ci/test-harm-actions.mjs ||
+  fail "test-harm-actions.mjs"
 run_python scripts/dev/build-scanner-runtime.py --check ||
   fail "build-scanner-runtime.py --check"
 run_python scripts/ci/test-scanner-runtime.py ||

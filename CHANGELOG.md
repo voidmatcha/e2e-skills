@@ -4,16 +4,22 @@
 
 In short:
 
-- Scans finish sooner on most projects and leave fewer locations undecided. Detection on our labelled lines is unchanged, and slightly more correct lines are flagged.
+- Scans finish sooner on most projects and leave fewer locations undecided. It lists more false greens on our labelled lines.
+- The review skill is about a fifth of its former size. In our check it finds as many gaps as an agent without it, at similar cost, and shows the most harmful ones first.
 - New review aids for pull requests: `explain`, `--changed-lines`, `--review-call` and `--previous-review`.
 
 ### Added
 
 - `e2e-skills explain '#4f'` describes one pattern and a suggested repair. `scan --format json` accepts `--explain`, `--changed-lines`, `--review-call` and `--previous-review`, which add a `reviewView` without changing findings or exit codes. See [Review a pull request](docs/scanner-cli.md#review-a-pull-request).
+- When the scanner cannot tell who owns `expect` or `page`, it still lists three written shapes as candidates: a Locator checked for being defined or truthy (`#4f`, P0), a matcher that is never called (`#8c`, P0), and a web-first assertion without `await` (`#15`, P1). The scan stays `INCOMPLETE` at that place.
+- `e2e-debugger` proves that a repaired test can fail before it reports the repair as done.
+- Runtime verification guidance covers a first failure hidden by a retry, a 200 response with a failed body, and changed starting data.
+- For a full audit, `e2e-reviewer` bundles a script that lists sign-out, password, access, deletion, payment and secret actions it can recognize by name, in batches of about 20.
 
 ### Changed
 
-- The scanner follows more fixtures, helpers and data values to a decision, so fewer locations are left unresolved. On 12 open-source test folders, unresolved locations fell from 2,974 in 3.11.0 to 1,367. We developed against these folders, so expect less elsewhere. On labelled lines, detection is unchanged (177 of 224 false greens in both versions), and 81 of 403 correct lines are now flagged (76 in 3.11.0). `--fail-on any` can therefore report new findings on unchanged tests.
+- `e2e-reviewer` has a new, short procedure. It reads every spec in scope, asks of each test whether it would still pass if the server answered success and did nothing, and orders the report by the harm of the missed failure. An ordinary or pull-request review no longer reads the long reference files, no longer runs the scanner, and no longer lists selector style or other maintenance notes from the catalog. Ask for a scan, or for an audit against all 24 patterns, to get those. In our measurements the former 19 KB procedure found no more gaps than a plain agent and used about 2.7 times the output tokens ([method and limits](docs/benchmarks/reviewer-short-skill-20261224.md)).
+- The scanner follows more fixtures, helpers and data values to a decision, so fewer locations are left unresolved. On 12 open-source test folders, unresolved locations fell from 2,974 in 3.11.0 to 1,367. We developed against these folders, so expect less elsewhere. On our labelled lines, part of which we also used for development, it now lists 187 of 224 false greens (177 in 3.11.0) and flags 81 of 403 correct lines (76 in 3.11.0). `--fail-on any` can therefore report new findings on unchanged tests.
 - The scanner reuses parsed files, call lists, fixture proofs and framework checks within a scan. Reuse requires the same path and source text.
 - The npm scanner accepts local drive paths on native Windows. This is experimental: CI installs it on Windows Server x64 and runs a small scan, and larger projects are untested there.
 - Experimental V3 probes recheck observation hashes before reporting a result. When a selected test survives a reached fault, the report points to its source promise and observations for human review. A neighboring test may already cover that behavior.

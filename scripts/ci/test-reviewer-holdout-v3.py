@@ -99,7 +99,7 @@ def assert_custom_skill_taxonomy_controls_labels(temp: Path) -> None:
     custom_skill = temp / "custom-skill"
     shutil.copytree(ROOT / "skills/e2e-reviewer", custom_skill)
 
-    skill_path = custom_skill / "SKILL.md"
+    skill_path = custom_skill / "references/pattern-ids.md"
     skill_text = skill_path.read_text(encoding="utf-8")
     assert skill_text.count("| 15 | Missing await on expect | P1 |") == 1
     skill_text = skill_text.replace(

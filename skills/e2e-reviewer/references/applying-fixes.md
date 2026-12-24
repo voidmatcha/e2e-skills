@@ -1,6 +1,6 @@
 # Phase 4: Applying Fixes — full contract
 
-Read on demand when SKILL.md Phase 4 begins (producing fixes). This file is the authority for canonical replacements, band-aid handling, cascade cleanups, cycle count, and scope discipline.
+Read when the user asks for fixes. This file is the authority for canonical replacements, band-aid handling, cascade cleanups, cycle count, and scope discipline.
 
 **Contents:** 4.1 Canonical Replacements · Playwright · Cypress · Conditional React Testing Library / Jest / Vitest fix · Flake-protective vs Flake-neutral · 4.2 Band-Aid Awareness · Cross-checking against PR culture (optional authorized research) · Mandatory pre-removal procedures (LOW does not mean "skip the check") · 4.3 Cascade cleanups (look up after a #4h or web-first fix) · 4.4 Iteration and stopping · 4.5 Avoid Scope Creep
 

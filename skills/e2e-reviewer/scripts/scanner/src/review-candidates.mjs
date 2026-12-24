@@ -1,25 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Preserve source shapes requiring semantic review without inventing provenance.
 // Callers retain strict-detector diagnostics and adjudicate these candidates.
+import { ASYNC_MATCHERS, FOREIGN_RUNNERS } from './names.mjs';
 import { createReceivers } from './receivers.mjs';
 import { negativeFilterOracles } from './negative-filter-oracles.mjs';
 import { unusedExpectedParameters } from './unused-expected-parameters.mjs';
-import { unwrap, walk, isWritten, literalString, ts, PLAYWRIGHT_TEST_MODULES } from './source.mjs';
+import { dot, unwrap, walk, isWritten, literalString, ts, PLAYWRIGHT_TEST_MODULES } from './source.mjs';
 
 const LOCATORS = new Set(['locator', 'getByRole', 'getByText', 'getByLabel', 'getByTestId',
   'getByPlaceholder', 'getByAltText', 'getByTitle']);
 const SELECTORS = new Set(['click', 'dblclick', 'tap', 'fill', 'type', 'press', 'check',
   'uncheck', 'setChecked', 'selectOption', 'setInputFiles', 'hover', 'focus', 'dispatchEvent', 'dragAndDrop']);
-const ASYNC_MATCHERS = new Set(['toBeVisible', 'toBeHidden', 'toHaveText', 'toContainText',
-  'toHaveCount', 'toBeEnabled', 'toBeDisabled', 'toBeChecked', 'toBeEditable', 'toBeEmpty',
-  'toHaveValue', 'toHaveValues', 'toHaveAttribute', 'toHaveClass', 'toHaveCSS', 'toHaveId',
-  'toHaveJSProperty', 'toBeAttached', 'toHaveURL', 'toHaveTitle', 'toHaveScreenshot']);
 const HANDLE = /(?:Locator|Element|Button|Link|Input|Field|Checkbox|Radio|Select|Dialog|Modal|Toast|Banner|Heading|Label|Tab|Menu|Item|Row|Cell)$/;
-const dot = node => {
-  node = unwrap(node);
-  return ts.isPropertyAccessExpression(node) && !node.questionDotToken
-    ? { object: node.expression, name: node.name.text } : null;
-};
 
 export function reviewCandidates(bytes, filename, { scope } = {}) {
   const receivers = createReceivers(bytes, filename, { scope });
@@ -430,7 +422,7 @@ export function reviewCandidates(bytes, filename, { scope } = {}) {
         pom.locatorFields.has(field.name)) record('#16', 'P1', node, 'unresolved-locator');
   }
   const foreignImports = source.statements.some(node => ts.isImportDeclaration(node) &&
-    ['vitest', 'jest', '@jest/globals', 'node:test', 'bun:test', 'mocha', '@wdio/globals'].includes(node.moduleSpecifier.text));
+    FOREIGN_RUNNERS.has(node.moduleSpecifier.text));
   const knownTestImport = source.statements.some(node => ts.isImportDeclaration(node) &&
     node.importClause?.namedBindings && ts.isNamedImports(node.importClause.namedBindings) &&
     node.importClause.namedBindings.elements.some(item => imported(item.name, 'test') && identity(item.name, 'test') === 'known'));

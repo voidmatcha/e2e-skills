@@ -4,9 +4,10 @@
 // not lifetime analysis: unresolved consumption remains diagnostic/candidate.
 import { createReceivers } from './receivers.mjs';
 import { createCypressChains } from './cypress-chain-aliases.mjs';
+import { ASYNC_MATCHERS } from './names.mjs';
 import { member, unwrap, walkCalls, walk, ts } from './source.mjs';
 
-const MATCHERS = new Set(('toBeAttached toBeChecked toBeDisabled toBeEditable toBeEmpty toBeEnabled toBeFocused toBeHidden toBeInViewport toBeOK toBeVisible toContainClass toContainText toHaveAccessibleDescription toHaveAccessibleErrorMessage toHaveAccessibleName toHaveAttribute toHaveCSS toHaveClass toHaveCount toHaveId toHaveJSProperty toHaveRole toHaveScreenshot toHaveText toHaveTitle toHaveURL toHaveValue toHaveValues toMatchAriaSnapshot').split(' '));
+const MATCHERS = ASYNC_MATCHERS;
 const ACTIONS = new Set(('click dblclick tap fill clear type press pressSequentially check uncheck setChecked selectOption setInputFiles hover focus blur dragTo drop dispatchEvent scrollIntoViewIfNeeded selectText screenshot waitFor goto reload waitForURL waitForNavigation goBack goForward').split(' '));
 const AGGREGATES = new Set(['all', 'race', 'allSettled', 'any']);
 

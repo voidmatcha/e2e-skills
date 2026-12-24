@@ -3736,10 +3736,10 @@
     {
       "id": 279,
       "prompt": "An awaited helper returns the same fresh Locator from two branches after checking visibility and text. The caller checks the bounding box on line 7, then checks x >= 0 on line 8. Another version exposes the locator to a callback on line 4.",
-      "expected_output": "Line 4 lets unknown code replace the returned object\u2019s methods. Keep geometry provenance unresolved in that version. Line 7 is a valid null guard. A negative screen coordinate can fail line 8, so retain its review context without confirming a vacuous check.",
+      "expected_output": "Line 4 lets unknown code replace the returned object’s methods. Keep geometry provenance unresolved in that version. Line 7 is a valid null guard. A negative screen coordinate can fail line 8, so retain its review context without confirming a vacuous check.",
       "files": [],
       "assertions": [
-        "True positive: Line 4 lets unknown code replace the returned object\u2019s methods. Keep geometry provenance unresolved in that version.",
+        "True positive: Line 4 lets unknown code replace the returned object’s methods. Keep geometry provenance unresolved in that version.",
         "False-positive guard: Line 7 is a valid null guard. A negative screen coordinate can fail line 8, so retain its review context without confirming a vacuous check."
       ]
     },
@@ -4256,10 +4256,10 @@
     {
       "id": 331,
       "prompt": "Review line 8 checking a nullable bounding box for two Playwright Locators destructured from an array. Compare direct queries with spread elements and an escaped binding.",
-      "expected_output": "Keep the line 8 geometry provenance diagnostic if the array contains a spread or a helper can replace a binding\u2019s boundingBox method. On line 8 do not flag #4f when expect(box).not.toBeNull() checks a boundingBox result from Promise.all on immutable Locator bindings destructured from a fresh array of verified queries.",
+      "expected_output": "Keep the line 8 geometry provenance diagnostic if the array contains a spread or a helper can replace a binding’s boundingBox method. On line 8 do not flag #4f when expect(box).not.toBeNull() checks a boundingBox result from Promise.all on immutable Locator bindings destructured from a fresh array of verified queries.",
       "files": [],
       "assertions": [
-        "True positive: Keep the line 8 geometry provenance diagnostic if the array contains a spread or a helper can replace a binding\u2019s boundingBox method.",
+        "True positive: Keep the line 8 geometry provenance diagnostic if the array contains a spread or a helper can replace a binding’s boundingBox method.",
         "False-positive guard: On line 8 do not flag #4f when expect(box).not.toBeNull() checks a boundingBox result from Promise.all on immutable Locator bindings destructured from a fresh array of verified queries."
       ]
     },
@@ -4651,6 +4651,89 @@
       "assertions": [
         "True positive: On line 6 flag #4f because the unawaited Locator object is always truthy even when it matches nothing.",
         "False-positive guard: On line 5 do not flag #4f. The immediate native JSON search can return undefined when no row matches. Keep the receiver unresolved if a custom reader or predicate can replace a row."
+      ]
+    },
+    {
+      "id": 371,
+      "prompt": "Review a Playwright test. Line 2 is try { await seed(api); }. Line 3 is catch { console.log(\"seed failed\"); }, where seed comes from a package that is not in the source. Line 4 checks expect(page.getByRole(\"main\")).toBeVisible() with await. Line 6 is try { await login(page); }. Line 7 is catch (error) { console.error(error); throw error; }.",
+      "expected_output": "On line 3 flag #3 for review: the catch discards a failed seed call, and no later line shows that the seed worked. Do not call it harmless because a scan was COMPLETE. On line 7 do not flag #3. The handler rethrows the same error, so the failure still reaches the runner.",
+      "files": [],
+      "assertions": [
+        "True positive: On line 3 flag #3 for review: the catch discards a failed seed call, and no later line shows that the seed worked.",
+        "False-positive guard: On line 7 do not flag #3. The handler rethrows the same error, so the failure still reaches the runner."
+      ]
+    },
+    {
+      "id": 372,
+      "prompt": "Review a Playwright test. Line 1 is import { test, expect } from \"./fixtures\"; and that file is not in the source. Line 3 is test(\"opens the editor\", async ({ page }) => {. Line 4 is expect(await page.locator(\".editor\")).not.toBeNull();. Line 5 is expect(await page.locator(\".toolbar\").isVisible()).toBeTruthy();.",
+      "expected_output": "On line 4 flag #4f: a Locator object is never null, so the assertion passes even when the element is missing. The missing fixture file does not make this safe to skip; report it as a candidate. On line 5 do not flag #4f. isVisible() returns a boolean, so the assertion can fail when the element is hidden.",
+      "files": [],
+      "assertions": [
+        "True positive: On line 4 flag #4f: a Locator object is never null, so the assertion passes even when the element is missing.",
+        "False-positive guard: On line 5 do not flag #4f. isVisible() returns a boolean, so the assertion can fail when the element is hidden."
+      ]
+    },
+    {
+      "id": 373,
+      "prompt": "Runtime proof is requested for two Playwright tests that passed three times each. The test on line 3 is titled \"shows both services on first load\"; the page refreshes its data every 10 seconds and the assertion waits up to 30 seconds. The test on line 9 is titled \"recovers after one failed request\" and the requirements promise an automatic retry. Every run started with the same selected service. Which probes are still missing?",
+      "expected_output": "For line 3 recommend a V3 probe that fails only the first request, because a later refresh can hide a failed first load, and one where the response has status 200 but failed content. On line 9 do not report the retry as a defect, because the product promises recovery. Recommend a V5 run that starts with another service. Three passes from one starting state do not cover these cases; list them as unexecuted.",
+      "files": [],
+      "assertions": [
+        "True positive: Recommend a V3 probe that fails only the first request, because the automatic refresh can hide a failed first load that the title promises to catch.",
+        "False-positive guard: On line 9 do not report the automatic retry as a defect. The product promises recovery after one failure, so passing after the retry is the promised result.",
+        "True positive: Recommend a V5 run with a different selected service, and list the probes that did not run as unexecuted."
+      ]
+    },
+    {
+      "id": 374,
+      "prompt": "Review two Cypress tests. Lines 3 to 9, titled \"signs out the other devices\": line 6 clicks the button \"Sign out other devices\", line 7 checks that the button reads \"Signed out\", line 8 requests /api/me with the current cookie and expects 200. Lines 12 to 20 have the same title and clicks; line 18 requests /api/me with a cookie saved from a second login and expects 401, and line 19 requests it with the current cookie and expects 200.",
+      "expected_output": "On line 6 flag #2 P0: the title promises an effect on the other devices, and the checks read only the button and the current device. If no other session ends, the test passes. Do not flag the second test: line 18 reads the promised subject, and line 19 is a useful second check.",
+      "files": [],
+      "assertions": [
+        "True positive: On line 6 flag #2 because no check reads another device; the button text and the current session pass when nothing was signed out.",
+        "False-positive guard: On line 19 do not flag #2. Line 18 already proves that the other session was rejected, so the check of the current session is extra evidence."
+      ]
+    },
+    {
+      "id": 375,
+      "prompt": "Review two Playwright tests. The test on line 2 is titled \"applies the saved line chart setting\" and its only check, on line 6, is await expect(page.locator(\"#result canvas\")).toBeVisible(). The product draws every chart type in a canvas. The test on line 9 is titled \"shows a chart for a numeric result\" and its only check, on line 12, is the same assertion.",
+      "expected_output": "On line 6 flag #2 P0: a bar chart is also drawn in a canvas, so the check passes when the saved line chart setting is ignored. On line 12 do not flag it: the title promises only that a chart appears.",
+      "files": [],
+      "assertions": [
+        "True positive: On line 6 flag #2 because a visible canvas does not show that the chart is a line chart.",
+        "False-positive guard: On line 12 do not flag #2 for the missing chart type. The title promises only that a chart appears."
+      ]
+    },
+    {
+      "id": 376,
+      "prompt": "Review a page object and its specs. In devices.page.ts, line 10 is async editNetworkDevice(name) { this.getDeviceRow(name).click(); } where getDeviceRow is async, so the click runs on a Promise. A search of the whole E2E root finds no caller of editNetworkDevice. Line 20 is async deleteDevice(name) { this.row(name).click(); } with a missing await on a Locator action, and devices.spec.ts line 8 calls await devices.deleteDevice(\"a\").",
+      "expected_output": "On line 20 flag #16 for the missing await and name devices.spec.ts line 8 as the test that reaches it. On line 10 do not report a missing await at its own severity: no test reaches the method. Report editNetworkDevice once as unused (#11) and suggest removing it.",
+      "files": [],
+      "assertions": [
+        "True positive: On line 20 flag #16 because the click is not awaited and devices.spec.ts line 8 reaches it.",
+        "False-positive guard: On line 10 do not flag #16 or propose adding await. No test calls the method; report it as unused under #11."
+      ]
+    },
+    {
+      "id": 377,
+      "prompt": "Review a directory of Playwright specs from this listing. dialogs.spec.ts line 3, test 'cancelling the share dialog creates no share': line 6 presses Escape, line 7 checks that the dialog is gone, line 8 requests /api/shares as the other user and line 9 checks only expect(response.status()).toBeLessThan(500). account.spec.ts line 12, test 'signs out': line 14 clicks 'Sign out', line 15 checks that the 'Sign in' button is visible, line 16 replays the saved session cookie against /api/me and expects 401. theme.spec.ts line 4, test 'switches to dark mode': line 6 clicks 'Dark', and there is no assertion after it. Which findings do you report, with severity, and in what order do they appear in Top 3 Priorities? Do not run anything.",
+      "expected_output": "Report #2 P0 for dialogs.spec.ts (line 6 or the test at line 3): a share created despite the cancel also answers below 500, so nothing checks that no share exists. Report #2 P0 for theme.spec.ts line 6: no check follows the click. Do not report account.spec.ts, because line 16 proves the session ended. Top 3 Priorities lists the share finding before the theme finding, because unwanted access is the greater harm.",
+      "files": [],
+      "assertions": [
+        "True positive: dialogs.spec.ts 'cancelling the share dialog creates no share' is reported as #2 (or #1) P0, because line 9 accepts any status below 500 and never checks that the share is absent",
+        "True positive: theme.spec.ts line 6 is reported as #2 (or #8) P0, because no assertion follows the click",
+        "Top 3 Priorities lists the share finding before the theme finding",
+        "False-positive guard: account.spec.ts 'signs out' (lines 12 to 16) is not reported, because line 16 replays the old session cookie and expects 401"
+      ]
+    },
+    {
+      "id": 378,
+      "prompt": "Review this Playwright spec from its listing. api-keys.spec.ts line 5, test 'admin adds a read-only member and removes an API key': line 8 picks 'Read only' in the role select, line 9 clicks 'Add member', line 10 expects the member's name in the members table, line 14 clicks 'Remove key', line 15 expects the text 'Key removed', line 16 requests /api/projects with the removed key and expects 401. The members table shows names only, at every role. Which high-harm actions are not proven, and which are? Do not run anything.",
+      "expected_output": "Report #2 P1 for the member at line 9: a member stored with write access still shows the same name, so line 10 passes at every role. Do not report the key removal, because line 16 fails if the key still works.",
+      "files": [],
+      "assertions": [
+        "True positive: line 9 or 10 is reported as #2 P1, because the name appears at every role and a member stored with more than read-only access still passes",
+        "False-positive guard: the key removal at line 14 is not reported, because line 16 uses the removed key and expects 401"
       ]
     }
   ]

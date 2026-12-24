@@ -71,11 +71,21 @@ def replace_block(text: str, block: str) -> str:
     return text[:start] + block + text[end:]
 
 
-def quick_reference_exceptions() -> set[str]:
+# Where each pattern contract states its instance-severity exception.
+EXCEPTION_WORDING = {
+    "#1": "report #1 at P1",
+    "#2": "P1 when the title",
+    "#15": "Report P0 when `expect.poll(...).toX()` or `expect(fn).toPass()` is discarded",
+    "#23": "at P0: nothing the test promised is verified",
+}
+
+
+def documented_exceptions() -> set[str]:
     found = set()
-    for match in re.finditer(r"^\|\s*([0-9]+[a-z]?)\s*\|([^\n]*)$", SKILL.read_text(encoding="utf-8"), re.MULTILINE):
-        if re.search(r"(?:^|\. )P[012] when\b", match.group(2)):
-            found.add(f"#{match.group(1)}")
+    for pattern_id, wording in EXCEPTION_WORDING.items():
+        text = (SKILL.parent / "references" / "patterns" / f"{pattern_id[1:]}.md").read_text(encoding="utf-8")
+        if wording in " ".join(text.split()):
+            found.add(pattern_id)
     return found
 
 
@@ -85,9 +95,9 @@ def check(text: str, severities: dict[str, str]) -> list[str]:
         return ["ReviewerContract.lean lost its generated-block markers"]
     if replace_block(text, generated_block(severities)) != text:
         errors.append("generated block is stale; run python3 scripts/dev/reviewer-contract.py --write")
-    documented = quick_reference_exceptions()
+    documented = documented_exceptions()
     if documented != set(INSTANCE_EXCEPTIONS):
-        errors.append(f"Quick Reference instance exceptions {sorted(documented)} != {list(INSTANCE_EXCEPTIONS)}")
+        errors.append(f"pattern contract instance exceptions {sorted(documented)} != {list(INSTANCE_EXCEPTIONS)}")
     hand = text[text.index(END):]
     for pattern_id in INSTANCE_EXCEPTIONS:
         if f"| .{constructor(pattern_id)} =>" not in hand:

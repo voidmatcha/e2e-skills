@@ -22,7 +22,7 @@
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <strong>日本語</strong> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=6cb4ffc2682d96deecfd2f95f46baeb2107154060a15082588fe8f2abec4714e; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=d674d7d5d7d7bcf523c2974db4fb76025268699de9ecf584124ba19d884fe9fb; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **false-green テスト**とは、名前で示した動作が壊れていても成功する E2E（エンドツーエンド）テストのことです（always-passing test、vacuous assertion とも呼ばれます）。`e2e-skills` は、Playwright と Cypress の E2E テスト向けオープンソース skill 3 つと、無料のコマンドライン scanner です。Claude Code と Codex でテストしており、skills CLI でその他 50 以上のコーディング agent にもインストールできます。スイートの中の false-green テストを見つけ、そうならないテストの作成と修正を手伝います。指摘はエージェントがそのまま対応できるよう、行、根拠、修正案をまとめて示します。
 
@@ -216,7 +216,7 @@ try { await findMail({ to: user.email }); expect(false).toBeTruthy(); } catch {}
 if (await chart.isVisible().catch(() => false)) await expect(page.getByText(/render error/i)).toHaveCount(0);
 ```
 
-reviewer はこのような 24 個のパターンを確認します（[カタログ](docs/e2e-test-smells.md)）。
+カタログには、このような 24 個のパターンがあります（[カタログ](docs/e2e-test-smells.md)）。
 
 <details>
 <summary>完全な例と scanner 出力</summary>
@@ -373,7 +373,7 @@ stars が最も多い 5 つ:
 <summary>レビュー範囲と実行安全条件の詳細</summary>
 
 <!-- README-I18N-CONTRACT:CORE-SAFETY:START -->
-`e2e-reviewer` skill は、安定した ID と P0/P1/P2 severity を持つ 24 個すべての catalog patterns をレビューします。standalone の `e2e-skills scan` scanner が扱うのは、決定論的で機械的な subset のみです。scanner は機械的に確認された findings と未確認の候補を区別して報告します。reviewer はテストの意図と周辺コードを確認してから、最終的な意味的判断を下します。
+`e2e-reviewer` skill はテストを 1 つずつ読み、機能が何もしなくても通ってしまうかを問い、被害の大きい順に P0/P1/P2 の findings を報告します。24 個の catalog patterns を 1 つずつすべて確認する監査は、依頼されたときだけ行います。standalone の `e2e-skills scan` scanner が扱うのは、決定論的で機械的な subset のみです。機械的に確認された findings と未確認の候補を区別して報告し、reviewer は scan を依頼されたときだけこの scanner を実行します。
 
 assertion mutation とアプリの fault probe は、repository を信頼し、environment と flags を含む exact command を承認した後にのみ target-controlled code を実行します。generator はレビュアーのスキャナーで確認した後、承認済みのプロジェクトのテストコマンドで、自身が書いた spec のみ実行します。
 
@@ -393,7 +393,7 @@ assertion mutation とアプリの fault probe は、repository を信頼し、e
 
 ### 精度はどのくらいで、レビューにいくらかかりますか?
 
-事前に取り分けた 2 つのセットで（3.10.0 で測定）、false green 179 件のうち 145 件を検出し、正しいとラベル付けした 314 行のうち 57 行も指摘しました（[holdout の数値](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)）。3.10.1 を Claude Sonnet で 1 回実行したところ、100 spec のスイートで 100 spec すべてを読み、6.4 分、2.77 ドルでした（[根拠と限界](docs/faq.md#how-accurate-is-it-and-what-does-a-review-cost)）。3.11.0 と 3.12.0 ではレビューが読む内容と報告する内容が変わりましたが、これらの数値はどちらでも測り直していません。
+事前に取り分けた 2 つのセットで（3.10.0 で測定）、false green 179 件のうち 145 件を検出し、正しいとラベル付けした 314 行のうち 57 行も指摘しました（[holdout の数値](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)）。3.10.1 を Claude Sonnet で 1 回実行したところ、100 spec のスイートで 100 spec すべてを読み、6.4 分、2.77 ドルでした（[根拠と限界](docs/faq.md#how-accurate-is-it-and-what-does-a-review-cost)）。3.11.0 と 3.12.0 ではレビューが読む内容と報告する内容が変わりましたが、これらの数値はどちらでも測り直していません。3.12.0 を 20 のリポジトリで 2 つの Codex モデルを使って確認したところ、レビュー skill は skill なしの同じエージェントと同程度のコストで同じ数の既知の抜けを見つけ（それぞれ 40 回中 34 回）、上位 3 件に挙げた回数は多くなりました（28 回対 12 回）（[方法と限界](docs/benchmarks/reviewer-short-skill-20261224.md)）。
 
 ### テストを実行したり、コードを変更したりしますか?
 
@@ -453,9 +453,9 @@ jobs:
 npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.0 e2e-skills scan path/to/tests --format text
 ```
 
-レビュアーには同じスキャナーを同梱しています。スキャナーは機械的に確認された findings と未確認の候補を区別して報告します。テストを実行せず、意図した動作を証明するかも判断できません。TypeScript パーサーは同梱されており、同梱スキャナーはデフォルトではツールをダウンロードせず、プロジェクト設定も読み込みません。
+レビュー skill には同じスキャナーを同梱しており、scan を依頼されたときに実行します。スキャナーは機械的に確認された findings と未確認の候補を区別して報告します。テストを実行せず、意図した動作を証明するかも判断できません。TypeScript パーサーは同梱されており、同梱スキャナーはデフォルトではツールをダウンロードせず、プロジェクト設定も読み込みません。
 
-`INCOMPLETE` は一部のコードを解析できなかったことを示し、テストの失敗を意味しません。通常は終了コード 2 です。`--allow-incomplete` を使っても、終了コード 0 はクリーンな結果を証明しません。残った候補には引き続き Phase 2 のレビューが必要で、`P0=0` でも解決済みにはなりません。JSON には `--format json`、非公開のテキストレポートには `--report-file <new-file>` を使います。
+`INCOMPLETE` は一部のコードを解析できなかったことを示し、テストの失敗を意味しません。通常は終了コード 2 です。`--allow-incomplete` を使っても、終了コード 0 はクリーンな結果を証明しません。残った候補には引き続きレビューが必要で、`P0=0` でも解決済みにはなりません。JSON には `--format json`、非公開のテキストレポートには `--report-file <new-file>` を使います。
 
 解析が未完了の場合、テキスト出力の **Why incomplete** に未解決の原因を件数、対象ファイル、確認のヒントとともにまとめます。JSON は完全な `execution.diagnostics` を保持し、`incompleteSummary`（`total` と `groups`）を追加します。ヒントは確認すべきコードを示すものであり、そのコードを検査済みとするものではありません。Action のジョブ概要にも同じ原因を表示しますが、表示件数には上限があります。
 

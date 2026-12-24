@@ -1,6 +1,6 @@
 # Phase 0: Scope, Framework, and Diff Review
 
-Read this reference once before inventorying review targets and choose the requested evidence route. Apply the procedures selected by that route; the complete semantic route requires the full Phase 0 procedure below. `SKILL.md` retains the always-visible safety boundary and non-negotiable outcomes.
+For an audit against all 24 patterns, when the user asks for one by name. An ordinary or PR review follows `SKILL.md` alone. Choose the requested evidence route. Apply the procedures selected by that route; the complete semantic route requires the full Phase 0 procedure below. The safety boundary in `SKILL.md` always applies. The audit then uses `scanner-workflow.md`, `semantic-review.md` and `reporting.md`.
 
 ## Select the evidence route
 

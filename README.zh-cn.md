@@ -21,7 +21,7 @@
 <p align="center">
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <a href="README.ja.md">日本語</a> | <strong>简体中文</strong>
 </p>
-<!-- README-CANONICAL-REVISION: sha256=6cb4ffc2682d96deecfd2f95f46baeb2107154060a15082588fe8f2abec4714e; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=d674d7d5d7d7bcf523c2974db4fb76025268699de9ecf584124ba19d884fe9fb; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **false green 测试**指的是，即使它所命名的行为已经损坏，测试仍然通过的端到端测试（也称为 always-passing test 或 vacuous assertion）。`e2e-skills` 提供三个面向 Playwright 和 Cypress 端到端（E2E）测试的开源 skill，已在 Claude Code 和 Codex 上测试，也可以通过 skills CLI 安装到 50 多种其他 AI 编程 agent，另附一个免费的命令行 scanner。它们帮你找出测试集中的 false green 测试，并协助编写和修复不会这样通过的测试。每条发现都写给 agent 直接处理：包含行号、证据和修复方法。
 
@@ -219,7 +219,7 @@ try { await findMail({ to: user.email }); expect(false).toBeTruthy(); } catch {}
 if (await chart.isVisible().catch(() => false)) await expect(page.getByText(/render error/i)).toHaveCount(0);
 ```
 
-reviewer 会检查 24 种这样的模式（[目录](docs/e2e-test-smells.md)）。
+目录中收录了 24 种这样的模式（[目录](docs/e2e-test-smells.md)）。
 
 <details>
 <summary>完整示例和 scanner 输出</summary>
@@ -378,7 +378,7 @@ star 最多的 5 个项目：
 
 
 <!-- README-I18N-CONTRACT:CORE-SAFETY:START -->
-`e2e-reviewer` Skill 会用稳定 IDs 和 P0/P1/P2 severity 审查目录中的全部 24 个模式。它的独立 `e2e-skills scan` 扫描器只覆盖确定性的机械子集。扫描器会区分报告机械确认的发现和未经确认的候选项；reviewer 检查测试意图和上下文后，才给出最终的语义判断。
+`e2e-reviewer` Skill 会逐个阅读测试，判断功能什么都不做时测试是否仍会通过，并按危害从大到小报告 P0/P1/P2 发现。只有在你要求时，它才会逐一核对目录中的全部 24 个模式。独立的 `e2e-skills scan` 扫描器只覆盖确定性的机械子集，会区分报告机械确认的发现和未经确认的候选项；reviewer 只在你要求扫描时才运行它。
 
 只有在你信任该仓库并批准精确命令（包括其 environment 和 flags）之后，assertion mutation 和应用 fault probe 才会执行 target-controlled code。generator 先运行审查器扫描器，再用已获批准的项目测试命令，仅执行自己写的 spec。
 
@@ -398,7 +398,7 @@ star 最多的 5 个项目：
 
 ### 它的准确率如何，一次审查要花多少钱？
 
-在两组预先留出的数据上（基于 3.10.0 测量），它抓到了 179 个 false green 中的 145 个，同时也标记了 314 行标注为正确的代码中的 57 行（[holdout 数据](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)）。在一次 3.10.1 的 Claude Sonnet 运行中，审查读完了一个 100 个 spec 的测试集中的全部 100 个，用时 6.4 分钟，花费 2.77 美元（[证据与限制](docs/faq.md#how-accurate-is-it-and-what-does-a-review-cost)）。3.11.0 和 3.12.0 改变了审查读取和报告的内容，但这些数字没有在这两个版本上重新测量。
+在两组预先留出的数据上（基于 3.10.0 测量），它抓到了 179 个 false green 中的 145 个，同时也标记了 314 行标注为正确的代码中的 57 行（[holdout 数据](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)）。在一次 3.10.1 的 Claude Sonnet 运行中，审查读完了一个 100 个 spec 的测试集中的全部 100 个，用时 6.4 分钟，花费 2.77 美元（[证据与限制](docs/faq.md#how-accurate-is-it-and-what-does-a-review-cost)）。3.11.0 和 3.12.0 改变了审查读取和报告的内容，但这些数字没有在这两个版本上重新测量。用两个 Codex 模型在 20 个仓库上检查 3.12.0 时，审查 skill 以相近的成本找到了与不使用 skill 的同一 agent 一样多的已知漏洞（各为 40 次中的 34 次），并且更常把它们列入前三项（28 次对 12 次）（[方法与限制](docs/benchmarks/reviewer-short-skill-20261224.md)）。
 
 ### 它会运行我的测试或修改我的代码吗？
 
@@ -458,9 +458,9 @@ jobs:
 npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.0 e2e-skills scan path/to/tests --format text
 ```
 
-reviewer 内置了相同的 scanner。它会区分报告机械确认的发现和未经确认的候选项，不执行测试，也无法判断测试是否证明了预期行为。TypeScript 解析器已随附；内置 scanner 默认不下载工具，也不加载项目配置。
+审查 skill 内置了相同的 scanner，在你要求扫描时运行。它会区分报告机械确认的发现和未经确认的候选项，不执行测试，也无法判断测试是否证明了预期行为。TypeScript 解析器已随附；内置 scanner 默认不下载工具，也不加载项目配置。
 
-`INCOMPLETE` 表示部分代码未被分析，并不表示测试失败，通常对应退出码 2。即使使用 `--allow-incomplete`，退出码 0 仍不能证明结果干净。保留的候选仍需在 Phase 2 审查；`P0=0` 不能清除这些候选。JSON 报告使用 `--format json`，私有文本报告使用 `--report-file <new-file>`。
+`INCOMPLETE` 表示部分代码未被分析，并不表示测试失败，通常对应退出码 2。即使使用 `--allow-incomplete`，退出码 0 仍不能证明结果干净。保留的候选仍需审查；`P0=0` 不能清除这些候选。JSON 报告使用 `--format json`，私有文本报告使用 `--report-file <new-file>`。
 
 分析未完成时，文本输出会在 **Why incomplete** 中按原因汇总未解决的诊断，并显示数量、涉及文件和检查提示。JSON 保留完整的 `execution.diagnostics`，并新增 `incompleteSummary`（`total` 和 `groups`）。提示只指出需要检查的代码，不代表该代码已经检查。Action 作业摘要也显示这些原因，但会限制显示数量。
 

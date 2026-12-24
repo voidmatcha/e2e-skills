@@ -6,7 +6,7 @@ Read this complete file before the first Phase 2 candidate in a review; reuse it
 
 ## Phase 2: LLM Review (Semantic And Context Checks Only)
 
-Unsupported shapes and unresolved context can hide a suite's entire P0 surface. Split the `SKILL.md` § Spec pass across forks only when each prints its specs with that command and returns the specs it read whole; Coverage counts only those.
+Unsupported shapes and unresolved context can hide a suite's entire P0 surface. Read every in-scope spec whole: #1, #2, #13 and #20–#23 have no grep signal. Coverage counts only the specs you read whole.
 
 Patterns mechanically resolved in Phase 1 are skipped. Every candidate tagged `[LLM-TRIAGE]` still requires the matching confirmation below; raw #4a numeric comparisons and #14 credential candidates are not verdicts. The LLM performs only these checks:
 
@@ -114,13 +114,13 @@ The glob must cover the whole E2E root, not just specs: a member called only fro
 
 Before recommending UNUSED deletion, apply the #13 consolidation contract in `pattern-reference.md`: do not delete an established source-equivalent interaction selected for reuse by a confirmed #13 finding.
 
-Verify every finding per [Verifying findings (inline)](../SKILL.md#verifying-findings-inline) in `SKILL.md`.
+Verify every finding per § Verifying findings below.
 
 ---
 
 ## Verifying findings
 
-Apply these refutation rules to every finding before it is reported; `SKILL.md` § Verifying findings (inline) holds the verdict vocabulary and the no-delegation rule. The `SKILL.md` Quick Reference alone is not a verdict source; read the matching per-pattern file. Verdicts on P0 candidates (#3, #3b, #5a) are model-sensitive: run reviews that must catch them on the strongest model the host offers. Keep unresolved cases explicitly NEEDS-CONTEXT; never emit them as CONFIRMED.
+Apply these refutation rules to every finding before it is reported; `SKILL.md` holds the verdict vocabulary and the no-delegation rule. The severity in `pattern-ids.md` alone is not a verdict source; read the matching per-pattern file. Verdicts on P0 candidates (#3, #3b, #5a) are model-sensitive: run reviews that must catch them on the strongest model the host offers. Keep unresolved cases explicitly NEEDS-CONTEXT; never emit them as CONFIRMED.
 
 When the evidence conflicts, reconcile against source evidence and correct the verdict when refuted. Missing or unresolved source justifies NEEDS-CONTEXT only when that source could change the verdict. `count() >= 0` is always true, and an `if` that gates the only assertion on the element's own count/visibility bypasses for any receiver type, so confirm those. Judge each #5a gate by its own condition: a project or environment allowance never dismisses a gate on the observed value (`if (keyAfter) expect(keyAfter)...`) that holds the only post-action assertion. While refuting, only a `// JUSTIFIED:` marker documents intent: a prose comment ("soft assertion", "bonus", "optional", "wait for ...") is not one and does not change which rule applies. To dismiss a finding because surrounding code already asserts the outcome, cite an unconditional line that would fail if the promised outcome were absent, not merely a line that can fail for another reason (a #5a or #8 dismissal cites the unconditional line that proves the same outcome); a stored boolean from a swallowed wait that gates later assertions is a dependency, not an exemption. If the consumer of the flagged code (calling spec, `.feature` scenario, shared step definitions) is not in the tree you can read, answer NEEDS-CONTEXT: never confirm from names, and never dismiss because a partial copy shows no caller. If the named pattern is refuted but a different-pattern P0 sits on the same lines, return FALSE-POSITIVE for the named pattern and name the other pattern and line. Confirm only after refutation fails, stating why the test can pass while the behavior it names is broken; for #5a, first state whether the false branch is an allowed outcome or a skipped check.
 

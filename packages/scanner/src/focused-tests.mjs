@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Bounded #7 detector: shared Playwright provenance and proven Cypress globals.
 // Without shared scope, only the direct-import fallback is available.
+import { FOREIGN_RUNNERS } from './names.mjs';
 import { sourceModel, member, unwrap, walkCalls, walk, isWritten, literalString, ts, PLAYWRIGHT_TEST_MODULES } from './source.mjs';
 
 export function focusedTests(bytes, filename, { scope } = {}) {
@@ -9,7 +10,6 @@ export function focusedTests(bytes, filename, { scope } = {}) {
   const { source, checker } = model;
   const diagnostics = [];
   const tests = new Set(), namespaces = new Set();
-  const foreignModules = new Set(['vitest', 'jest', '@jest/globals', 'node:test', 'bun:test', 'mocha', '@wdio/globals']);
   const globals = new Set(['test', 'it', 'describe', 'context', 'specify']);
   let hasCypressModule = false, hasForeignModule = false, hasCypressRuntime = false;
   function runtimeImport(statement) {
@@ -22,7 +22,7 @@ export function focusedTests(bytes, filename, { scope } = {}) {
   for (const statement of source.statements) {
     if (!ts.isImportDeclaration(statement) || !runtimeImport(statement)) continue;
     hasCypressModule ||= statement.moduleSpecifier.text === 'cypress';
-    hasForeignModule ||= foreignModules.has(statement.moduleSpecifier.text);
+    hasForeignModule ||= FOREIGN_RUNNERS.has(statement.moduleSpecifier.text);
   }
   walkCalls(source, node => {
     const called = unwrap(node.expression);
@@ -30,7 +30,7 @@ export function focusedTests(bytes, filename, { scope } = {}) {
         (ts.isIdentifier(called) && called.text === 'require' && !checker.getSymbolAtLocation(called))) &&
         node.arguments.length === 1 && ts.isStringLiteral(node.arguments[0])) {
       hasCypressModule ||= node.arguments[0].text === 'cypress';
-      hasForeignModule ||= foreignModules.has(node.arguments[0].text);
+      hasForeignModule ||= FOREIGN_RUNNERS.has(node.arguments[0].text);
     }
     let access = member(node.expression);
     if (!access) return;

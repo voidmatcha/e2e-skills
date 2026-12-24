@@ -165,7 +165,7 @@ These are enforced by CI. Breaking one fails the build.
 
 Pattern and failure-code semantics live in several files that must move together. CI fails fast if any one drifts. When you add or rename a pattern, update all of:
 
-- the relevant `skills/<name>/SKILL.md` (Quick Reference),
+- `skills/e2e-reviewer/references/pattern-ids.md` (the Quick Reference table),
 - `skills/e2e-reviewer/references/pattern-reference.md` (the per-pattern contract),
 - `docs/e2e-test-smells.md`,
 - the `README.md` pattern table,

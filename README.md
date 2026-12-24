@@ -187,7 +187,7 @@ Each confirmed problem comes with its severity, `file:line`, evidence and a fix;
 
 | You want to | Skill | You get | It may |
 | --- | --- | --- | --- |
-| Review Playwright or Cypress tests, or a PR | [`e2e-reviewer`](skills/e2e-reviewer/SKILL.md) | Problems ranked P0/P1/P2, each with evidence and a fix; for a PR, whether each is new, worsened or pre-existing | Read only by default; applies fixes only when asked |
+| Review Playwright or Cypress tests, or a PR | [`e2e-reviewer`](skills/e2e-reviewer/SKILL.md) | Problems ranked P0/P1/P2, each with evidence and a fix; for a PR, whether the change introduced each one | Read only by default; applies fixes only when asked |
 | Fix a failing or flaky test | [`e2e-debugger`](skills/e2e-debugger/SKILL.md) | The cause (FLAKY, APP-REGRESSION, TEST-DEFECT-FIXED, ENV or UNCLEAR); a safe test-only fix for a proven test defect, or a proposed fix it does not apply for FLAKY | Ask once, then rerun the test 3 times; never edits product code or weakens assertions |
 | Generate Playwright tests | [`playwright-test-generator`](skills/playwright-test-generator/SKILL.md) | New specs based on the observed page, scanned and run | Open a browser on approved local origins; write test files |
 | Scan without an agent | `e2e-skills scan` | Possible code problems, without installing the target project's packages | Read only |
@@ -214,7 +214,7 @@ try { await findMail({ to: user.email }); expect(false).toBeTruthy(); } catch {}
 if (await chart.isVisible().catch(() => false)) await expect(page.getByText(/render error/i)).toHaveCount(0);
 ```
 
-The reviewer checks 24 patterns like these ([catalog](docs/e2e-test-smells.md)).
+The catalog describes 24 patterns like these ([catalog](docs/e2e-test-smells.md)).
 
 <details>
 <summary>Full example and scanner output</summary>
@@ -371,7 +371,7 @@ Run the scanner above for a fast mechanical pass, then ask `e2e-reviewer` to rev
 <summary>Review coverage and execution safety details</summary>
 
 <!-- README-I18N-CONTRACT:CORE-SAFETY:START -->
-The `e2e-reviewer` skill reviews all 24 catalog patterns with stable IDs and P0/P1/P2 severity. Its standalone `e2e-skills scan` scanner covers only a deterministic mechanical subset. The scanner reports mechanically confirmed findings and unconfirmed candidates; the reviewer checks intent and context before its final semantic verdict.
+The `e2e-reviewer` skill reads each test and asks whether it would still pass if the feature did nothing, then reports P0/P1/P2 findings with the worst harm first. It checks all 24 catalog patterns one by one only when you ask for that audit. The standalone `e2e-skills scan` scanner covers only a deterministic mechanical subset: it reports mechanically confirmed findings and unconfirmed candidates, and the reviewer runs it only when you ask for a scan.
 
 Assertion-mutation and app-fault probes execute target-controlled code only after you trust the repository and approve the exact command, including its environment and flags. The generator runs the reviewer scanner, then executes only the specs it wrote with the approved project test command.
 
@@ -391,7 +391,7 @@ Use them together: ESLint plugins flag common test-code mistakes on every commit
 
 ### How accurate is it, and what does a review cost?
 
-On two held-out sets (measured on 3.10.0), it caught 145 of 179 false greens and also flagged 57 of 314 lines labelled correct ([holdout figures](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)). In one 3.10.1 Claude Sonnet run, a review read all 100 specs of a 100-spec suite in 6.4 minutes for $2.77 ([evidence and limits](docs/faq.md#how-accurate-is-it-and-what-does-a-review-cost)). These figures were not re-measured on 3.11.0 or 3.12.0, which change what a review reads and reports.
+On two held-out sets (measured on 3.10.0), it caught 145 of 179 false greens and also flagged 57 of 314 lines labelled correct ([holdout figures](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)). In one 3.10.1 Claude Sonnet run, a review read all 100 specs of a 100-spec suite in 6.4 minutes for $2.77 ([evidence and limits](docs/faq.md#how-accurate-is-it-and-what-does-a-review-cost)). These figures were not re-measured on 3.11.0 or 3.12.0, which change what a review reads and reports. In a 3.12.0 check on 20 repositories with two Codex models, the review skill found as many known gaps as the same agent without it (34 of 40 each), at similar cost, and put them in its top three more often (28 against 12) ([method and limits](docs/benchmarks/reviewer-short-skill-20261224.md)).
 
 ### Does it run my tests or change my code?
 
@@ -451,9 +451,9 @@ Run the scanner locally or in CI without installing the skills (Node.js 22+):
 npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.0 e2e-skills scan path/to/tests --format text
 ```
 
-The reviewer includes the same scanner. It reports mechanically confirmed findings and unconfirmed candidates, does not execute tests, and cannot decide whether they prove the intended behavior. The TypeScript parser is bundled; the bundled scanner does not download tools or load project configuration by default.
+The review skill bundles the same scanner and runs it when you ask for a scan. It reports mechanically confirmed findings and unconfirmed candidates, does not execute tests, and cannot decide whether they prove the intended behavior. The TypeScript parser is bundled; the bundled scanner does not download tools or load project configuration by default.
 
-`INCOMPLETE` means some code was not analysed, not that tests failed, and normally means exit 2. With `--allow-incomplete`, exit 0 still does not establish a clean result. Retained candidates still need review in Phase 2; `P0=0` does not clear them. Use `--format json` for JSON or `--report-file <new-file>` for a private text report.
+`INCOMPLETE` means some code was not analysed, not that tests failed, and normally means exit 2. With `--allow-incomplete`, exit 0 still does not establish a clean result. Retained candidates still need review; `P0=0` does not clear them. Use `--format json` for JSON or `--report-file <new-file>` for a private text report.
 
 When analysis is incomplete, text output groups unresolved causes under **Why incomplete** with counts, affected files and hints. JSON adds `incompleteSummary` (`total` and `groups`) while retaining the full `execution.diagnostics` list. These hints identify code to inspect; they do not mean it was checked. The Action job summary shows the same causes with a display cap.
 

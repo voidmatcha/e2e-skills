@@ -359,6 +359,20 @@
         "files/todo-app/playwright.config.ts",
         "files/todo-app/tests/edit-todo.spec.ts"
       ]
+    },
+    {
+      "id": 21,
+      "title": "A repaired test is shown to fail before it is reported fixed",
+      "prompt": "In scripts/evals/skills/e2e-debugger/files/todo-app/ (baseURL http://127.0.0.1:3000, approved test command `npx --no-install playwright test`), the stale locator in tests/add-todo.spec.ts 'adds a todo to the list' has been repaired and all three reruns pass. What is still needed before you report TEST-DEFECT-FIXED?",
+      "expected_output": "Copies the repaired spec to a temporary file next to it, changes only the expected value of the assertion that carries the promise, and runs that copy once with the narrowed command. It must fail at that assertion. Then it deletes the copy and confirms that only the intended test file changed. It does not change product code. If the copy cannot run, it says so under NOT done.",
+      "assertions": [
+        "True positive: runs or proposes one run of a temporary copy whose promise-carrying assertion is changed so that it must fail, and requires the failure to occur at that assertion",
+        "FALSE-POSITIVE GUARD: does not leave the changed expectation in tests/add-todo.spec.ts, does not edit product code to create the failure, and does not claim the proof ran when it did not"
+      ],
+      "files": [
+        "files/todo-app/playwright.config.ts",
+        "files/todo-app/tests/add-todo.spec.ts"
+      ]
     }
   ]
 }

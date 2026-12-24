@@ -18,6 +18,16 @@ Verdicts: `PASS`, `FAIL`, `CANNOT_VERIFY` with a concrete reason, or verifier `E
 
 V6 is an actor-independence gate, not an inline self-review label. Record who or what produced the fresh-context read-only review and confirm that actor/process did not write, debug, or repair the candidate; otherwise V6 cannot be `PASS`.
 
+### Choosing faults and conditions for V3 and V5
+
+A test can pass repeatedly and still miss the failure it is meant to catch. When runtime proof is requested, choose from these cases where the source shows they apply:
+
+- **Successful status, failed content (V3).** A response with status 200 can carry a failed widget, an error field or empty data. Fault the content too, not only the status, and expect the check on what the user sees to turn red.
+- **First attempt fails (V3).** A retry, poll or automatic refresh can replace a failed first load before the assertion runs. If the test promises the first load, fail only the first request and expect red; the test may need the refresh turned off. If the product promises recovery, passing after the retry is correct.
+- **Different starting point (V5).** Repeating one setup repeats one timing. Run at least one more starting state or data set that the app supports, such as another selected item, and record which ones ran.
+
+List each case that applies but did not run as `CANNOT_VERIFY` or `recommended/unexecuted`. These cases do not add findings to a static review.
+
 ## Project-rule merge
 
 Discover `AGENTS.md`, testing docs, package scripts, ESLint config, framework config, CI, fixtures, POMs/custom commands, and existing verifier tooling before reviewing.
@@ -42,7 +52,7 @@ Existing project lint is evidence, not a dependency. The target repository is un
 
 Runtime proof remains optional in a static review. Recommend only the smallest evidence-backed probe; do not claim it ran unless an actual command and result are available.
 
-For the post-review offer and approval reuse, follow SKILL.md § Optional portable V2/V3 probes.
+Approval for the same trusted checkout and exact command can be reused within a review; a changed command, environment or flag needs a new one. After a review, offer useful probes in one question.
 
 When runtime proof is actually requested, require a structured result containing the candidate path, repository-native runner, explicit V1–V6 verdict objects, evidence or a concrete reason, `sourceUnchanged`, and `temporaryArtifactsRemaining`. Missing applicable V-rules are not implicit passes. Static review output does not fabricate this object when no runtime command ran.
 

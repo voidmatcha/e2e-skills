@@ -533,9 +533,9 @@ assert_fails "Check 3b — pattern-reference.md P0 section with P2 id" "Quick Re
 restore "$file"
 
 # Case 5: Quick Reference row count drift (Check 3c)
-file="skills/e2e-reviewer/SKILL.md"
+file="skills/e2e-reviewer/references/pattern-ids.md"
 backup "$file"
-mutate "$file" "| 1 | Name-Assertion | P0 | LLM | Noun in name with no matching \`expect()\`. P1 when the test verifies one promised outcome and misses another |
+mutate "$file" "| 1 | Name-Assertion | P0 |
 " ""
 assert_fails "Check 3c — QR row count drift" "expected 24 rows"
 restore "$file"
@@ -552,7 +552,7 @@ restore "$file"
 
 # Case 6b: the Quick Reference is a stable numerical lookup surface, so row
 # movement must fail even when every ID, title, and severity remains present.
-file="skills/e2e-reviewer/SKILL.md"
+file="skills/e2e-reviewer/references/pattern-ids.md"
 backup "$file"
 python3 - "$file" <<'PY_QR_ORDER'
 import pathlib
@@ -560,7 +560,7 @@ import sys
 
 path = pathlib.Path(sys.argv[1])
 lines = path.read_text(encoding="utf-8").splitlines()
-heading = lines.index("## Quick Reference")
+heading = lines.index("# Pattern IDs")
 first = next(
     i
     for i, line in enumerate(lines[heading:], heading)
@@ -1064,8 +1064,7 @@ restore "$file"
 file="skills/e2e-reviewer/SKILL.md"
 backup "$file"
 mutate "$file" "CONFIRMED / FALSE-POSITIVE / NEEDS-CONTEXT" "CONFIRMED / FALSE-POSITIVE"
-mutate "$file" "Keep unresolved cases explicitly NEEDS-CONTEXT" "Keep unresolved cases explicitly uncertain"
-mutate "$file" "FALSE-POSITIVE, NEEDS-CONTEXT or SKIPPED-DORMANT" "FALSE-POSITIVE or SKIPPED-DORMANT"
+mutate "$file" "keep unresolved cases NEEDS-CONTEXT" "keep unresolved cases uncertain"
 assert_fails "Inline verdict IV3 — inline verification drops a verdict term" "inline verification missing verdict term NEEDS-CONTEXT"
 restore "$file"
 

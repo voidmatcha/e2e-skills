@@ -22,7 +22,7 @@
 <a href="README.md">English</a> | <strong>한국어</strong> | <a href="README.ja.md">日本語</a> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=6cb4ffc2682d96deecfd2f95f46baeb2107154060a15082588fe8f2abec4714e; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=d674d7d5d7d7bcf523c2974db4fb76025268699de9ecf584124ba19d884fe9fb; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **false-green 테스트**는 이름에 적힌 동작이 제대로 동작하지 않는데도 통과하는 E2E 테스트입니다(always-passing test, vacuous assertion이라고도 합니다). `e2e-skills`는 Playwright와 Cypress E2E 테스트용 오픈소스 skill 3개와 무료 command line scanner로 구성됩니다. Claude Code와 Codex에서 테스트했고, skills CLI로 50개 이상의 다른 coding agent에도 설치할 수 있습니다. 테스트에서 false-green 테스트를 찾고, 그렇게 통과할 수 없는 테스트를 작성하고 고치도록 돕습니다. 결과는 agent가 바로 처리할 수 있도록 문제마다 줄, 근거, 수정안을 담습니다.
 
@@ -216,7 +216,7 @@ try { await findMail({ to: user.email }); expect(false).toBeTruthy(); } catch {}
 if (await chart.isVisible().catch(() => false)) await expect(page.getByText(/render error/i)).toHaveCount(0);
 ```
 
-reviewer는 이런 패턴 24개를 검사합니다([목록](docs/e2e-test-smells.md)).
+목록에는 이런 패턴 24개가 있습니다([목록](docs/e2e-test-smells.md)).
 
 <details>
 <summary>전체 예시와 scanner 출력</summary>
@@ -373,7 +373,7 @@ star가 가장 많은 5곳은 다음과 같습니다.
 <summary>리뷰 범위와 실행 안전 조건 자세히 보기</summary>
 
 <!-- README-I18N-CONTRACT:CORE-SAFETY:START -->
-`e2e-reviewer`는 목록에 있는 패턴 24개를 모두 리뷰합니다. 각 패턴에는 고정 ID와 P0/P1/P2 문제 등급이 지정돼 있습니다. 독립 실행 `e2e-skills scan` scanner는 규칙만으로 판별할 수 있는 일부 항목만 다룹니다. scanner는 코드 형태가 규칙과 일치한다고 확인한 항목과 아직 확인이 필요한 후보를 구분해 보고합니다. reviewer는 테스트 의도와 주변 코드를 확인한 뒤 최종 판단을 내립니다.
+`e2e-reviewer`는 테스트를 하나씩 읽고 기능이 아무 일도 하지 않아도 통과하는지 따진 뒤, 피해가 큰 순서로 P0/P1/P2 문제를 보고합니다. 목록에 있는 패턴 24개를 하나씩 모두 확인하는 감사는 요청할 때만 합니다. 독립 실행 `e2e-skills scan` scanner는 규칙만으로 판별할 수 있는 일부 항목만 다룹니다. 코드 형태가 규칙과 일치한다고 확인한 항목과 아직 확인이 필요한 후보를 구분해 보고하며, reviewer는 scan을 요청받았을 때만 이 scanner를 실행합니다.
 
 assertion mutation과 앱 fault probe는 저장소를 신뢰하고 환경 변수와 플래그를 포함한 정확한 명령을 승인한 뒤에만 대상 프로젝트에서 불러오는 코드를 실행합니다. generator는 reviewer scanner로 검사한 뒤 승인된 프로젝트 테스트 명령으로 자신이 작성한 spec만 실행합니다.
 
@@ -393,7 +393,7 @@ assertion mutation과 앱 fault probe는 저장소를 신뢰하고 환경 변수
 
 ### 얼마나 정확하고, 리뷰 비용은 얼마인가요?
 
-따로 떼어 둔 두 세트에서(3.10.0 기준) false green 179개 중 145개를 잡았고, 정상으로 분류한 줄 314개 중 57개도 문제로 표시했습니다([holdout 수치](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)). 3.10.1을 Claude Sonnet으로 한 번 실행했을 때, spec 100개짜리 묶음의 spec 100개를 모두 읽는 데 6.4분, 2.77달러가 들었습니다([근거와 한계](docs/faq.md#how-accurate-is-it-and-what-does-a-review-cost)). 3.11.0과 3.12.0은 리뷰가 읽고 보고하는 내용을 바꾸었지만, 이 수치는 두 버전에서 다시 측정하지 않았습니다.
+따로 떼어 둔 두 세트에서(3.10.0 기준) false green 179개 중 145개를 잡았고, 정상으로 분류한 줄 314개 중 57개도 문제로 표시했습니다([holdout 수치](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)). 3.10.1을 Claude Sonnet으로 한 번 실행했을 때, spec 100개짜리 묶음의 spec 100개를 모두 읽는 데 6.4분, 2.77달러가 들었습니다([근거와 한계](docs/faq.md#how-accurate-is-it-and-what-does-a-review-cost)). 3.11.0과 3.12.0은 리뷰가 읽고 보고하는 내용을 바꾸었지만, 이 수치는 두 버전에서 다시 측정하지 않았습니다. 3.12.0을 저장소 20곳에서 Codex 모델 두 개로 확인했을 때, 리뷰 skill은 skill이 없는 같은 agent와 비슷한 비용으로 같은 수의 알려진 허점을 찾았고(각각 40번 중 34번), 상위 3개에 올린 횟수는 더 많았습니다(28번 대 12번)([방법과 한계](docs/benchmarks/reviewer-short-skill-20261224.md)).
 
 ### 테스트를 실행하거나 코드를 바꾸나요?
 
@@ -453,9 +453,9 @@ skill을 설치하지 않고 로컬이나 CI에서 scanner를 실행할 수 있�
 npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.0 e2e-skills scan path/to/tests --format text
 ```
 
-reviewer에도 같은 scanner가 포함되어 있습니다. scanner는 코드 형태가 규칙과 일치한다고 확인한 항목과 아직 확인이 필요한 후보를 구분해 보고합니다. 테스트를 실행하거나 테스트가 의도한 동작을 검증하는지 판단하지는 않습니다. TypeScript 파서는 함께 제공됩니다. 기본 설정에서 번들 scanner는 tool을 내려받거나 프로젝트 설정을 불러오지 않습니다.
+리뷰 skill에도 같은 scanner가 들어 있으며, scan을 요청하면 실행합니다. scanner는 코드 형태가 규칙과 일치한다고 확인한 항목과 아직 확인이 필요한 후보를 구분해 보고합니다. 테스트를 실행하거나 테스트가 의도한 동작을 검증하는지 판단하지는 않습니다. TypeScript 파서는 함께 제공됩니다. 기본 설정에서 번들 scanner는 tool을 내려받거나 프로젝트 설정을 불러오지 않습니다.
 
-`INCOMPLETE`는 일부 코드를 분석하지 못했다는 뜻이며, 테스트가 실패했다는 뜻은 아닙니다. 기본 종료 코드는 2입니다. `--allow-incomplete`를 사용해도 종료 코드 0이 깨끗한 결과를 입증하지는 않습니다. 남은 후보는 Phase 2에서 리뷰해야 하며, `P0=0`만으로 검사가 끝나지 않습니다. JSON 보고서는 `--format json`, 비공개 텍스트 보고서는 `--report-file <new-file>`을 사용하세요.
+`INCOMPLETE`는 일부 코드를 분석하지 못했다는 뜻이며, 테스트가 실패했다는 뜻은 아닙니다. 기본 종료 코드는 2입니다. `--allow-incomplete`를 사용해도 종료 코드 0이 깨끗한 결과를 입증하지는 않습니다. 남은 후보는 따로 리뷰해야 하며, `P0=0`만으로 검사가 끝나지 않습니다. JSON 보고서는 `--format json`, 비공개 텍스트 보고서는 `--report-file <new-file>`을 사용하세요.
 
 분석이 완료되지 않으면 텍스트 출력의 **Why incomplete**에서 미해결 원인을 건수, 관련 파일, 확인할 항목과 함께 묶어 보여줍니다. JSON은 전체 `execution.diagnostics`를 유지하고 `incompleteSummary`(`total`, `groups`)를 추가합니다. 이 안내는 확인할 코드를 가리킬 뿐, 해당 코드를 검사했다는 뜻은 아닙니다. Action 작업 요약에도 같은 원인이 표시되며 표시 건수에는 상한이 있습니다.
 

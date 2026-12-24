@@ -1,6 +1,6 @@
 # Phase 1: Scanner Workflow
 
-Read this complete file before the first Phase 1 scanner run in a review; reuse it for later scan roots when the same complete text remains in context. Reuse does not skip a scan root or any rule below. `SKILL.md` owns review scope and required outcomes.
+In a 24-pattern audit, read this complete file before the first scanner run and reuse it for later scan roots when the same complete text remains in context. Reuse does not skip a scan root or any rule below. For a plain scan, read only the part you need.
 
 ## Phase 1: Mechanical Scan
 

@@ -425,9 +425,10 @@ plugin = load_manifest_json(pathlib.Path('.claude-plugin/plugin.json'))
 market = load_manifest_json(pathlib.Path('.claude-plugin/marketplace.json'))
 codex_plugin = load_manifest_json(pathlib.Path('.codex-plugin/plugin.json'))
 
-qr_match = re.search(r'## Quick Reference\s*\n(?:.*\n)*?((?:\|.*\n)+)', skill_text)
+ids_text = pathlib.Path('skills/e2e-reviewer/references/pattern-ids.md').read_text(encoding='utf-8')
+qr_match = re.search(r'# Pattern IDs\s*\n(?:.*\n)*?((?:\|.*\n)+)', ids_text)
 if not qr_match:
-    print('e2e-reviewer/SKILL.md: could not locate Quick Reference table', file=sys.stderr)
+    print('e2e-reviewer/references/pattern-ids.md: could not locate the Pattern IDs table', file=sys.stderr)
     sys.exit(1)
 
 qr_severity = {}
@@ -490,7 +491,7 @@ for label, ids in (
 ):
     for pid in ids:
         if not matches_qr(pid):
-            errors.append(f"{label}: pattern #{pid} has no matching base id in e2e-reviewer/SKILL.md Quick Reference")
+            errors.append(f"{label}: pattern #{pid} has no matching base id in e2e-reviewer/references/pattern-ids.md Quick Reference")
 
 # Check 1b: every QR base id must appear in docs/e2e-test-smells.md (reverse of Check 1)
 docs_id_set = set(docs_ids)
@@ -793,13 +794,13 @@ for sev_name, required, pattern in skill_sev_specs:
 # Check 3c: Quick Reference row count equals 24 and ID set equals Pattern Reference section IDs
 if len(qr_severity) != 24:
     errors.append(
-        f"e2e-reviewer/SKILL.md Quick Reference: expected 24 rows, got {len(qr_severity)}"
+        f"e2e-reviewer/references/pattern-ids.md Quick Reference: expected 24 rows, got {len(qr_severity)}"
     )
 qr_only = qr_ids - section_ids
 section_only = section_ids - qr_ids
 if qr_only:
     errors.append(
-        f"e2e-reviewer/SKILL.md Quick Reference has IDs missing from references/pattern-reference.md sections: {sorted(qr_only)}"
+        f"e2e-reviewer/references/pattern-ids.md Quick Reference has IDs missing from references/pattern-reference.md sections: {sorted(qr_only)}"
     )
 if section_only:
     errors.append(
@@ -1833,10 +1834,10 @@ contract_re = re.compile(
     re.S,
 )
 contract_hashes = {
-    "README.md": "90eed70abe0d628f2b27f6f611eda3c8cc1f70a2b6885c49de6aa9c176eab657",
-    "README.ko.md": "2314308c0798a7254c6ac1a4a5521faa499318ac6d242bc2335a926b75542865",
-    "README.ja.md": "7a04fa9195473a0206228d03763d6dee40a20762093ea8fd4c4727829dcc7d84",
-    "README.zh-cn.md": "ce975f38284beadf7d0a469664219b19e8e02e2d04e7f7f9da2640c0093c740c"
+    "README.md": "d86be54e01ae3c5964db8e7df5e949ae30168d22d4804d2df8c062fac8c505f3",
+    "README.ko.md": "7eb941b33b53015efc9f1201b0d28c7b466d01a0c09fa9200c4e19f7bc29cd85",
+    "README.ja.md": "c847712b7af3c125563f1c95d94d720a372f8599d7de113afb1bb11b95bb797b",
+    "README.zh-cn.md": "d176c59349fc1f408539498487eeaaf69b40cbfa4873b871462ae6ee0af4bda0"
 }
 contract_tokens = (
     "24",

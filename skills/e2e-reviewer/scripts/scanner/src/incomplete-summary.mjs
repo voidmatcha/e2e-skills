@@ -43,7 +43,7 @@ const GENERIC_HINT = 'No specific remediation is known for this reason; inspect 
 // carry arbitrary strings, which the existing text report never printed.
 const PUBLIC_DETECTORS = new Set([...Object.keys(RECEIVER_HINTS), 'controlFlow', 'credentials',
   'importSnapshot', 'inventory', 'projectEslint', 'revalidate', 'suiteData',
-  'cypressAssignment', 'cypressCallbacks', 'reviewCandidates', 'scope', 'readCandidate', 'analysis',
+  'cypressAssignment', 'cypressCallbacks', 'reviewCandidates', 'unpinnedAssertions', 'scope', 'readCandidate', 'analysis',
   'analyzeConfiguration', 'playwrightWaitTimeouts', 'runnerScope', 'runnerExits', 'applyJustified', 'handoffDiagnostics']);
 const PUBLIC_CODES = new Set([...Object.keys(CODE_HINTS), ...IMPORT_DIAGNOSTIC_CODES,
   ...PROJECT_ESLINT_DIAGNOSTIC_CODES, 'analysis-unknown', 'provenance-unsupported',

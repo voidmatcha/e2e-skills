@@ -241,6 +241,7 @@ PROBE_RUNTIME_FILES = frozenset({
     "scripts/run-probe.mjs",
     "scripts/probe-lifecycle.mjs",
     "scripts/probe-anchor.mjs",
+    "scripts/harm-actions.mjs",
     "scripts/probe-cypress.mjs",
     "scripts/probe-cypress-node.mjs",
 })
@@ -1237,12 +1238,18 @@ def is_pinned_no_wrapper_live_run(
     )
 
 
+def pattern_table_text(skill_dir: Path) -> str:
+    """The pattern table. Skills before 3.12.0 keep it in SKILL.md."""
+    table = skill_dir / "references/pattern-ids.md"
+    return (table if table.is_file() else skill_dir / "SKILL.md").read_text(encoding="utf-8")
+
+
 def canonical_severities(
     skill_dir: Path = DEFAULT_SKILL_DIR,
 ) -> dict[str, str]:
     """Load reportable IDs from the evaluated skill's documented contracts."""
     mapping: dict[str, str] = {}
-    skill_text = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
+    skill_text = pattern_table_text(skill_dir)
     for match in re.finditer(
         r"^\|\s*([0-9]+[a-z]?)\s*\|.*?\|\s*(P[012])\s*\|",
         skill_text,
@@ -1314,7 +1321,7 @@ def canonical_severities(
 
 def pattern_output_legend(skill_dir: Path = DEFAULT_SKILL_DIR) -> str:
     """Provide every arm the same minimal exact-match output vocabulary."""
-    skill_text = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
+    skill_text = pattern_table_text(skill_dir)
     family_titles = {
         f"#{match.group(1)}": re.sub(r"\s+", " ", match.group(2)).strip()
         for match in re.finditer(

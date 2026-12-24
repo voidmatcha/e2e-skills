@@ -1,6 +1,6 @@
 # Pattern Reference
 
-Read on demand from SKILL.md Phase 2: the exact contract for each of the 24 patterns — detection semantics, severity rationale, false-positive exclusions, JUSTIFIED handling. The Quick Reference table in SKILL.md is the at-a-glance ID/severity index; this file is the authority for per-pattern behavior. CI parity (scripts/ci/review.sh Checks 3b/3c) validates the `### P0/P1/P2 —` section placement and `#### <id>.` headers in THIS file against that table.
+The exact contract for each of the 24 patterns — detection semantics, severity rationale, false-positive exclusions, JUSTIFIED handling. `pattern-ids.md` is the at-a-glance ID/severity index (the Quick Reference); this file is the authority for per-pattern behavior. CI parity (scripts/ci/review.sh Checks 3b/3c) validates the `### P0/P1/P2 —` section placement and `#### <id>.` headers in THIS file against that table.
 
 Detailed specification for the 24 anti-patterns that Phase 1, Phase 2, and Phase 2.5 execute. Do **not** re-run these checks as a separate pass — the phases above already cover them. When emitting a finding, consult the matching section here for the canonical Symptom / Rule / Fix wording. Grouped by severity: P0 items are silent always-pass bugs, P1 items waste CI time or mislead developers, P2 items are maintenance concerns.
 
@@ -8,10 +8,10 @@ Detailed specification for the 24 anti-patterns that Phase 1, Phase 2, and Phase
 
 ---
 
-<!-- Manual index: keep in sync with the SKILL.md Quick Reference table. CI 3b/3c does not validate this block. -->
+<!-- Manual index: keep in sync with pattern-ids.md. CI 3b/3c does not validate this block. -->
 ## Pattern index
 
-Navigation aid only — the SKILL.md Quick Reference table and the per-pattern sections below are authoritative for severity; if this table ever disagrees, they win. Find a pattern here, then read its section below. Sub-IDs are documented inside their base block: `#4a–#4k` in `#### 4.`, `#5a`/`#5b` in `#### 5.`, `#8a`/`#8b` in `#### 8.`, `#9b`/`#9c` in `#### 9.`, `#11a`–`#11c` in `#### 11.`, `#10a`–`#10f` in `#### 10.` (`#4`, `#5`, and `#10` span two severities — the base section carries both).
+Navigation aid only — `pattern-ids.md` and the per-pattern sections below are authoritative for severity; if this table ever disagrees, they win. Find a pattern here, then read its section below. Sub-IDs are documented inside their base block: `#4a–#4k` in `#### 4.`, `#5a`/`#5b` in `#### 5.`, `#8a`/`#8b` in `#### 8.`, `#9b`/`#9c` in `#### 9.`, `#11a`–`#11c` in `#### 11.`, `#10a`–`#10f` in `#### 10.` (`#4`, `#5`, and `#10` span two severities — the base section carries both).
 
 | Severity | Pattern IDs |
 |----------|-------------|
