@@ -252,6 +252,7 @@ PROMPT_SKILL_PROFILES = {
         "references/scanner-workflow.md",
         "references/semantic-review.md",
         "references/reporting.md",
+        "references/pattern-ids.md",
         "references/pattern-reference.md",
         "references/verification-rules.md",
     ),

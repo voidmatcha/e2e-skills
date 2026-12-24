@@ -335,6 +335,7 @@ def assert_prompt_surface_is_minimal_and_digest_scoped(temp: Path) -> None:
         "references/scanner-workflow.md",
         "references/semantic-review.md",
         "references/reporting.md",
+        "references/pattern-ids.md",
         "references/pattern-reference.md",
         "references/verification-rules.md",
     ]
