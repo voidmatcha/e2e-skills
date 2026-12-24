@@ -270,7 +270,7 @@ def assert_builtin_runners_have_no_model_tool_surface(temp: Path) -> None:
     (skill / "references").mkdir(parents=True)
     (skill / "scripts").mkdir()
     (skill / "SKILL.md").write_text("# Reviewer\n", encoding="utf-8")
-    for name in ("review-scope.md", "scanner-workflow.md", "semantic-review.md", "reporting.md"):
+    for name in ("review-scope.md", "scanner-workflow.md", "semantic-review.md", "reporting.md", "pattern-ids.md"):
         (skill / "references" / name).write_text(f"{name} contract\n", encoding="utf-8")
     (skill / "references/pattern-reference.md").write_text(
         "Pattern contract\n", encoding="utf-8"
@@ -1052,6 +1052,7 @@ def assert_development_status_state_end_to_end(temp: Path) -> None:
         "references/scanner-workflow.md",
         "references/semantic-review.md",
         "references/reporting.md",
+        "references/pattern-ids.md",
         "references/pattern-reference.md",
         "references/verification-rules.md",
     )
