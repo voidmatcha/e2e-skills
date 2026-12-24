@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Bounded raw #9/#9b slice. Suppression, full Page lineage and tier dedupe are
 // intentionally caller responsibilities; this is not a standalone verdict.
-import { member, unwrap, walkMethodCalls, isWritten, ts, PLAYWRIGHT_TEST_MODULES } from './source.mjs';
+import { member, unwrap, walk, isWritten, ts, PLAYWRIGHT_TEST_MODULES } from './source.mjs';
 import { createReceivers } from './receivers.mjs';
 
 // Common fixed-duration units (`2 * 1000`, `1000 + 500`) are still sleeps.
@@ -67,12 +67,6 @@ export function waits(bytes, filename, { scope } = {}) {
   }
   function fixturePage(node) {
     const value = receivers.expression(node);
-    if (!value.complete && value.reasons.length === 1 && value.reasons[0] === 'mutable receiver binding' &&
-        (receivers.hookPageHint(node) || receivers.pairedWaitHint(node))) return 'page-type';
-    if (!value.complete && value.reasons.length === 1 &&
-        value.reasons[0] === 'mutable or unsupported destructured provenance' &&
-        (receivers.workerMemberHint(node) === 'Page' || receivers.workerPageHint(node))) return 'page-type';
-    if (value.complete && value.kind === 'none' && receivers.helperWorkerPageHint(node)) return 'page-type';
     if (!value.complete) diagnostic(node, value.reasons.join('; '));
     return value.complete ? value.kind : null;
   }
@@ -93,7 +87,8 @@ export function waits(bytes, filename, { scope } = {}) {
     return ts.isImportDeclaration(statement) && PLAYWRIGHT_TEST_MODULES.has(statement.moduleSpecifier.text) &&
       (imported.propertyName || imported.name).text === 'Page';
   }
-  walkMethodCalls(source, 4,  node => {
+  walk(source, node => {
+    if (!ts.isCallExpression(node) || node.questionDotToken) return;
     const access = member(node.expression);
     if (!access || node.expression.questionDotToken) return;
     let patternId, disposition = 'confirmed';

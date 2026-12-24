@@ -16,8 +16,6 @@ report counts it. Missing inputs and source-integrity failures still exit 2.
 JSON review options (the full scan and process exit stay unchanged):
 --explain adds pattern guidance and next steps for diagnostic codes.
 --changed-lines FILE:START-END selects finding anchor lines for a separate gate. Repeat for multiple ranges.
---review-call NAME adds advisory checks for direct calls with this name. Repeat for more names.
---previous-review reads prior scan JSON on stdin and marks repeated findings on unchanged files.
 --verbose lists every hit in the text report. --report-file writes the full text report to a new file.
 --trust-module follows a workspace package import to one source file inside PATH.
 --project-eslint --trust-project runs the project's installed ESLint with its configuration (executes project code).

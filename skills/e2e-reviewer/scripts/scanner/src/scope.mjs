@@ -3,7 +3,7 @@
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { builtinModules } from 'node:module';
-import { createSummaries, LOCATORS, REFINEMENTS } from './summaries.mjs';
+import { createSummaries } from './summaries.mjs';
 import { sourceModel, member, unwrap, walk, isWritten, objectMutationTarget, propertyWriteNames, ts, PLAYWRIGHT_TEST_MODULES } from './source.mjs';
 
 const EXTENSIONS = ['ts', 'tsx', 'js', 'jsx', 'mts', 'mjs', 'cts', 'cjs'];
@@ -80,12 +80,7 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
     if ([...sources.keys()].some(file => !records.has(file))) failures.push('source Map contains unpinned paths');
   }
   let sourceTexts = null;
-  const summaries = createSummaries({ model,
-    expectExport(file) {
-      const match = exportedBinding(file, 'expect');
-      return match.complete && match.kind === 'playwright-expect';
-    },
-    resolveModule: (file, specifier) => resolveModule(file, specifier),
+  const summaries = createSummaries({ model, resolveModule: (file, specifier) => resolveModule(file, specifier),
     official: (file, specifier) => official(file, specifier) || specifier === 'playwright' || FOREIGN.has(specifier) || NODE_BUILTINS.has(specifier) || specifier === 'cypress',
     texts: () => sourceTexts ??= [...records.values()].map(record => record.bytes.toString('utf8')) });
   function validate() {
@@ -704,331 +699,6 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
     const base = extendChain(file, access.object, depth + 1);
     return base && [{ file, object }, ...base];
   }
-  // A request-only test does not ask for a lazy browser context. Check
-  // the extension's module effects separately: even an unused fixture
-  // cannot protect a runner passed to an initializer or a registration hook.
-  function isolatedContextExtension(file, object) {
-    if (object.properties.length !== 1) return false;
-    const entry = object.properties[0];
-    if (!ts.isPropertyAssignment(entry) || !ts.isIdentifier(entry.name) || entry.name.text !== 'context') return false;
-    const fn = entry.initializer;
-    if (!ts.isArrowFunction(fn) || !ts.isBlock(fn.body) || ![2, 3].includes(fn.parameters.length) ||
-        fn.parameters.some(p => p.initializer || p.dotDotDotToken)) return false;
-    const [deps, use, info] = fn.parameters;
-    if (!ts.isObjectBindingPattern(deps.name) || !ts.isIdentifier(use.name) || info && !ts.isIdentifier(info.name) ||
-        !deps.name.elements.every(e => !e.initializer && !e.dotDotDotToken && !e.propertyName &&
-          ts.isIdentifier(e.name) && ['context', 'storageState'].includes(e.name.text))) return false;
-    const m = model(file), extension = object.parent;
-    if (!ts.isCallExpression(extension) || extension.questionDotToken ||
-        !ts.isPropertyAccessExpression(extension.expression) || extension.expression.questionDotToken ||
-        !ts.isIdentifier(extension.expression.expression)) return false;
-    const symbol = id => m.checker.getSymbolAtLocation(id);
-    const base = extension.expression.expression;
-    const paths = new Set(), scalars = new Set(), classes = new Set();
-    let imported, exported;
-    function scalar(value, locals = null) {
-      if (ts.isStringLiteral(value) || ts.isNumericLiteral(value) ||
-          value.kind === ts.SyntaxKind.TrueKeyword || value.kind === ts.SyntaxKind.FalseKeyword) return true;
-      if (ts.isIdentifier(value)) {
-        const key = symbol(value);
-        return key ? scalars.has(key) || !!locals?.has(key) : value.text === '__dirname';
-      }
-      if (ts.isTemplateExpression(value)) return value.templateSpans.every(span => scalar(span.expression, locals));
-      if (!ts.isCallExpression(value) || value.questionDotToken) return false;
-      const prop = value.expression;
-      return ts.isPropertyAccessExpression(prop) && !prop.questionDotToken && ts.isIdentifier(prop.expression) &&
-        paths.has(symbol(prop.expression)) && ['join', 'dirname', 'basename'].includes(prop.name.text) &&
-        value.arguments.every(arg => scalar(arg, locals));
-    }
-    // Pure configuration holders may initialize their own fields from
-    // primitive constructor arguments. No inheritance, setters or static code.
-    function configurationClass(item) {
-      if (!item.name || item.heritageClauses || item.modifiers?.length) return false;
-      let ctor;
-      for (const part of item.members) {
-        if (ts.isConstructorDeclaration(part)) {
-          if (ctor || !part.body || part.parameters.some(p => p.initializer || p.dotDotDotToken ||
-              !ts.isIdentifier(p.name) || p.name.text === '__proto__')) return false;
-          ctor = part;
-        } else if (!(ts.isMethodDeclaration(part) || ts.isPropertyDeclaration(part) && !part.initializer) ||
-            !ts.isIdentifier(part.name) || part.name.text === '__proto__') return false;
-      }
-      if (!ctor) return false;
-      const locals = new Set(ctor.parameters.map(p => symbol(p.name)));
-      return ctor.body.statements.every(line => {
-        const op = ts.isExpressionStatement(line) && line.expression;
-        return op && ts.isBinaryExpression(op) && op.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-          ts.isPropertyAccessExpression(op.left) && op.left.expression.kind === ts.SyntaxKind.ThisKeyword &&
-          op.left.name.text !== '__proto__' && scalar(op.right, locals);
-      });
-    }
-    for (const item of m.source.statements) {
-      if (ts.isTypeAliasDeclaration(item) || ts.isInterfaceDeclaration(item) || ts.isFunctionDeclaration(item)) continue;
-      if (ts.isImportDeclaration(item)) {
-        const name = item.moduleSpecifier.text, clause = item.importClause;
-        if (!clause || !name || aliases instanceof Map && aliases.has(`${file}\0${name}`)) return false;
-        if (clause.isTypeOnly) continue;
-        if (official(file, name)) {
-          if (clause.name || !clause.namedBindings || !ts.isNamedImports(clause.namedBindings)) return false;
-          for (const spec of clause.namedBindings.elements) {
-            if (spec.isTypeOnly) continue;
-            if (imported || (spec.propertyName || spec.name).text !== 'test') return false;
-            imported = spec.name;
-          }
-        } else {
-          if (!NODE_BUILTINS.has(name) || !clause.name || clause.namedBindings) return false;
-          if (['path', 'node:path'].includes(name)) paths.add(symbol(clause.name));
-        }
-        continue;
-      }
-      if (ts.isExportDeclaration(item) && item.moduleSpecifier && !item.exportClause &&
-          official(file, item.moduleSpecifier.text)) continue;
-      if (ts.isClassDeclaration(item) && configurationClass(item)) { classes.add(symbol(item.name)); continue; }
-      if (!ts.isVariableStatement(item) || !(item.declarationList.flags & ts.NodeFlags.Const)) return false;
-      for (const decl of item.declarationList.declarations) {
-        const init = decl.initializer;
-        if (!init || !ts.isIdentifier(decl.name)) return false;
-        if (init === extension) exported = decl.name;
-        else if (scalar(init)) scalars.add(symbol(decl.name));
-        else if (!ts.isNewExpression(init) || !ts.isIdentifier(init.expression) || !classes.has(symbol(init.expression)) ||
-                 !init.arguments?.every(arg => scalar(arg))) return false;
-      }
-    }
-    if (!imported || !exported || symbol(imported)?.declarations?.length !== 1 ||
-        symbol(imported) !== symbol(base) || symbol(exported)?.declarations?.length !== 1) return false;
-    const runner = symbol(exported), original = symbol(imported);
-    let safe = true;
-    walk(m.source, item => {
-      if (item.kind === ts.SyntaxKind.Decorator || ts.isWithStatement(item) ||
-          ts.isIdentifier(item) && ['eval','require','globalThis','global','prototype','__proto__'].includes(item.text) ||
-          ts.isCallExpression(item) && item.expression.kind === ts.SyntaxKind.ImportKeyword) safe = false;
-      if (!safe || !ts.isIdentifier(item) || item === imported || item === exported || item === base) return;
-      const access = item.parent;
-      const key = ts.isShorthandPropertyAssignment(access) ? m.checker.getShorthandAssignmentValueSymbol(access) : symbol(item);
-      if (key === runner) safe = false;
-      if (key === original && !(ts.isPropertyAccessExpression(access) && access.expression === item &&
-          access.name.text === 'info' && ts.isCallExpression(access.parent) && access.parent.expression === access &&
-          !access.parent.arguments.length)) safe = false;
-    });
-    return safe;
-  }
-  // A lazy context wrapper is not evidence for an active one. Require
-  // exactly one handoff of the original binding and inspect every use,
-  // including a local listener installer and shorthand property escapes.
-  function observedContext(file, object) {
-    if (!isolatedContextExtension(file, object)) return false;
-    const m = model(file), fn = object.properties[0].initializer;
-    const bindings = fn.parameters[0].name.elements.filter(e => e.name.text === 'context');
-    if (bindings.length !== 1) return false;
-    const symbol = id => m.checker.getSymbolAtLocation(id);
-    const use = symbol(fn.parameters[1].name);
-    let handoffs = 0;
-    function responseListener(listener) {
-      if (!ts.isArrowFunction(listener) || listener.parameters.length !== 1) return false;
-      const param = listener.parameters[0];
-      if (param.initializer || param.dotDotDotToken || !ts.isIdentifier(param.name)) return false;
-      const response = symbol(param.name);
-      if (response?.declarations?.length !== 1) return false;
-      let safe = true;
-      walk(listener.body, id => {
-        if (!safe || !ts.isIdentifier(id)) return;
-        const access = id.parent;
-        if (ts.isShorthandPropertyAssignment(access) && m.checker.getShorthandAssignmentValueSymbol(access) === response)
-          safe = false;
-        if (symbol(id) !== response) return;
-        safe = ts.isPropertyAccessExpression(access) && access.expression === id && !access.questionDotToken &&
-          ['url', 'status', 'ok', 'json'].includes(access.name.text) && ts.isCallExpression(access.parent) &&
-          access.parent.expression === access && !access.parent.questionDotToken && !access.parent.arguments.length;
-      });
-      return safe;
-    }
-    function inspect(owner, id) {
-      const key = symbol(id);
-      if (key?.declarations?.length !== 1 || written(m, key)) return false;
-      let safe = true;
-      walk(owner, ref => {
-        if (!safe || ref === id || !ts.isIdentifier(ref)) return;
-        const parent = ref.parent;
-        if (owner === fn && ref !== fn.parameters[1].name && symbol(ref) === use &&
-            !(ts.isCallExpression(parent) && parent.expression === ref && parent.arguments.length === 1 &&
-              ts.isIdentifier(parent.arguments[0]) && symbol(parent.arguments[0]) === key)) {
-          safe = false; return;
-        }
-        if (ref.text === 'arguments' || ref.text === 'newPage' ||
-            ts.isShorthandPropertyAssignment(parent) && [key, use].includes(m.checker.getShorthandAssignmentValueSymbol(parent))) {
-          safe = false; return;
-        }
-        if (symbol(ref) !== key) return;
-        safe = false;
-        if (ts.getContainingFunction(ref) !== owner) return;
-        if (ts.isPropertyAccessExpression(parent) && parent.expression === ref && !parent.questionDotToken) {
-          const call = parent.parent;
-          if (!ts.isCallExpression(call) || call.expression !== parent || call.questionDotToken) return;
-          if (parent.name.text === 'storageState' && ts.isAwaitExpression(call.parent) &&
-              ts.isExpressionStatement(call.parent.parent)) { safe = true; return; }
-          const [event, listener] = call.arguments;
-          safe = parent.name.text === 'on' && ts.isExpressionStatement(call.parent) &&
-            call.arguments.length === 2 && ts.isStringLiteral(event) && event.text === 'response' &&
-            responseListener(listener);
-          return;
-        }
-        if (owner !== fn || !ts.isCallExpression(parent) || parent.questionDotToken ||
-            parent.arguments.length !== 1 || parent.arguments[0] !== ref || !ts.isIdentifier(parent.expression)) return;
-        const target = symbol(parent.expression);
-        if (target === use) {
-          handoffs++;
-          safe = ts.isAwaitExpression(parent.parent) && ts.isExpressionStatement(parent.parent.parent);
-          return;
-        }
-        const helper = target?.declarations?.length === 1 && target.declarations[0];
-        if (!helper || !ts.isFunctionDeclaration(helper) || helper.parent !== m.source || !helper.body ||
-            helper.asteriskToken || written(m, target) || helper.parameters.length !== 1 ||
-            !ts.isExpressionStatement(parent.parent)) return;
-        const param = helper.parameters[0];
-        safe = !param.initializer && !param.dotDotDotToken && ts.isIdentifier(param.name) && inspect(helper, param.name);
-      });
-      return safe;
-    }
-    return use?.declarations?.length === 1 && inspect(fn, bindings[0].name) && handoffs === 1;
-  }
-  // Prove inheritance only through a directly imported extension module.
-  // Allow independent scalar metadata or an unused context extension.
-  // Neither may install hooks or run arbitrary module initializers.
-  function independentExtension(file, selected, siblings, activeContext = false, capture = false, immediate = false) {
-    if (!ts.isIdentifier(selected)) return false;
-    const caller = model(file);
-    const symbol = caller.checker.getSymbolAtLocation(selected);
-    const spec = symbol?.declarations?.length === 1 && symbol.declarations[0];
-    if (!spec || !ts.isImportSpecifier(spec)) return false;
-    const chain = extendChain(file, selected);
-    if (!chain || (chain.length !== 1 && !(activeContext && chain.length === 0))) return false;
-    const {file: origin, object} = chain[0] ?? {};
-    const statement = spec.parent.parent.parent;
-    const imports = statement.importClause.namedBindings;
-    // A cleanup-only helper cannot receive the test's page. Keep this
-    // exception local to capture provenance, never request or child-page proofs.
-    function cleanupOnly(entry) {
-      if (!capture || !object || !model(origin).source.statements.some(fn =>
-        ts.isFunctionDeclaration(fn) && fn.name?.text === (entry.propertyName || entry.name).text &&
-        fn.body && !fn.parameters.length && fn.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword))) return false;
-      const key = caller.checker.getSymbolAtLocation(entry.name);
-      let safe = !!key && key.declarations?.length === 1;
-      walk(caller.source, id => {
-        if (!safe || !ts.isIdentifier(id) || id === entry.name) return;
-        if (ts.isShorthandPropertyAssignment(id.parent) && caller.checker.getShorthandAssignmentValueSymbol(id.parent) === key)
-          safe = false;
-        if (caller.checker.getSymbolAtLocation(id) !== key) return;
-        const invoke = id.parent, fn = ts.getContainingFunction(id), hook = fn?.parent;
-        safe = ts.isCallExpression(invoke) && invoke.expression === id && !invoke.arguments.length &&
-          !!hook && ts.isCallExpression(hook) && ts.isPropertyAccessExpression(hook.expression) &&
-          (hook.expression.name.text === 'afterAll' || immediate && ['beforeAll', 'afterEach'].includes(hook.expression.name.text) &&
-            ts.isArrowFunction(fn) && !fn.parameters.length && hook.arguments.length === 1 && hook.arguments[0] === fn) &&
-          caller.checker.getSymbolAtLocation(hook.expression.expression) === symbol;
-      });
-      return safe;
-    }
-    if (statement.importClause.name || !ts.isNamedImports(imports) ||
-        imports.elements.some(entry => entry !== spec && !(immediate && entry.isTypeOnly) &&
-          (entry.propertyName || entry.name).text !== 'expect' && !cleanupOnly(entry)) ||
-        (object ? resolveModule(file, statement.moduleSpecifier.text).file !== origin :
-          !official(file, statement.moduleSpecifier.text))) return false;
-    let safe = true;
-    walk(caller.source, item => {
-      if (!safe) return;
-      if (ts.isImportDeclaration(item) && item !== statement && !item.importClause?.isTypeOnly &&
-          !(capture && NODE_BUILTINS.has(item.moduleSpecifier.text) && item.importClause?.name &&
-            !item.importClause.namedBindings && !(aliases instanceof Map && aliases.has(`${file}\0${item.moduleSpecifier.text}`)))) safe = false;
-      if (ts.isCallExpression(item) && (item.expression.kind === ts.SyntaxKind.ImportKeyword ||
-          ts.isIdentifier(item.expression) && item.expression.text === 'require')) safe = false;
-      if (!ts.isIdentifier(item) || item === spec.name) return;
-      if (caller.checker.getSymbolAtLocation(item) !== symbol &&
-          !(ts.isShorthandPropertyAssignment(item.parent) &&
-            caller.checker.getShorthandAssignmentValueSymbol(item.parent) === symbol)) return;
-      const ref = item.parent;
-      if (ts.isCallExpression(ref) && ref.expression === item) return;
-      if (ts.isPropertyAccessExpression(ref) && ref.expression === item &&
-          ts.isCallExpression(ref.parent) && ref.parent.expression === ref &&
-          ['describe', 'only', 'skip', 'fixme', 'fail'].includes(ref.name.text)) return;
-      if (capture && ts.isPropertyAccessExpression(ref) && ref.expression === item && !ref.questionDotToken &&
-          ts.isCallExpression(ref.parent) && ref.parent.expression === ref && !ref.parent.questionDotToken) {
-        const args = ref.parent.arguments;
-        if (ref.name.text === 'slow' && !args.length) return;
-        if ((['beforeAll', 'afterAll'].includes(ref.name.text) || immediate && ref.name.text === 'afterEach') && args.length === 1 &&
-            ts.isArrowFunction(args[0]) && !args[0].parameters.length) return;
-      }
-      if (activeContext && ts.isPropertyAccessExpression(ref) && ref.expression === item &&
-          !ref.questionDotToken && ref.name.text === 'describe' && ts.isPropertyAccessExpression(ref.parent) &&
-          !ref.parent.questionDotToken && ref.parent.name.text === 'serial' &&
-          ts.isCallExpression(ref.parent.parent) && ref.parent.parent.expression === ref.parent) return;
-      safe = false;
-    });
-    if (!safe) return false;
-    if (activeContext) return !object || observedContext(origin, object);
-    if (!siblings.length && isolatedContextExtension(origin, object)) return true;
-    const m = model(origin);
-    const constants = new Set();
-    const scalar = node => ts.isStringLiteral(node) || ts.isNumericLiteral(node) ||
-      node.kind === ts.SyntaxKind.TrueKeyword || node.kind === ts.SyntaxKind.FalseKeyword;
-    let found = false;
-    for (const item of m.source.statements) {
-      if (ts.isTypeAliasDeclaration(item) || ts.isInterfaceDeclaration(item)) continue;
-      if (ts.isImportDeclaration(item) || ts.isExportDeclaration(item)) {
-        if (!item.moduleSpecifier || !official(origin, item.moduleSpecifier.text)) return false;
-        continue;
-      }
-      if (!ts.isVariableStatement(item) || !(item.declarationList.flags & ts.NodeFlags.Const)) return false;
-      for (const decl of item.declarationList.declarations) {
-        if (!ts.isIdentifier(decl.name) || !decl.initializer) return false;
-        if (scalar(decl.initializer)) constants.add(decl.name.text);
-        else if (decl.initializer === object.parent && ts.isCallExpression(decl.initializer) &&
-                 ts.isPropertyAccessExpression(decl.initializer.expression) &&
-                 ts.isIdentifier(decl.initializer.expression.expression)) found = true;
-        else return false;
-      }
-    }
-    if (!found) return false;
-    const keys = new Set();
-    return object.properties.every(entry => {
-      if (!ts.isPropertyAssignment(entry) || !ts.isIdentifier(entry.name) ||
-          BUILT_IN_FIXTURES.has(entry.name.text) || entry.name.text.startsWith('_') ||
-          keys.has(entry.name.text)) return false;
-      keys.add(entry.name.text);
-      let fn = entry.initializer;
-      if (ts.isArrayLiteralExpression(fn)) {
-        const [body, options] = fn.elements;
-        if (fn.elements.length !== 2 || !ts.isObjectLiteralExpression(options) || options.properties.length !== 1) return false;
-        const scope = options.properties[0];
-        if (!ts.isPropertyAssignment(scope) || !ts.isIdentifier(scope.name) || scope.name.text !== 'scope' ||
-            !ts.isStringLiteral(scope.initializer) || !['test', 'worker'].includes(scope.initializer.text)) return false;
-        fn = body;
-      }
-      if (!ts.isArrowFunction(fn) || !ts.isBlock(fn.body) || ![2, 3].includes(fn.parameters.length) ||
-          fn.parameters.some(p => p.initializer || p.dotDotDotToken)) return false;
-      const [deps, use, info] = fn.parameters;
-      if (!ts.isObjectBindingPattern(deps.name) || deps.name.elements.length || !ts.isIdentifier(use.name) ||
-          (info && !ts.isIdentifier(info.name))) return false;
-      const data = new Set(constants);
-      data.delete(use.name.text);
-      if (info) data.delete(info.name.text);
-      const value = expr => scalar(expr) || (ts.isIdentifier(expr) && data.has(expr.text)) ||
-        (info && ts.isTemplateExpression(expr) && expr.templateSpans.every(({expression: part}) =>
-          ts.isPropertyAccessExpression(part) && ts.isIdentifier(part.expression) &&
-          part.expression.text === info.name.text && ['workerIndex', 'parallelIndex', 'testId', 'retry'].includes(part.name.text)));
-      const statements = fn.body.statements;
-      for (const local of statements.slice(0, -1)) {
-        if (!ts.isVariableStatement(local) || !(local.declarationList.flags & ts.NodeFlags.Const)) return false;
-        for (const d of local.declarationList.declarations) {
-          if (!ts.isIdentifier(d.name) || !d.initializer || !value(d.initializer)) return false;
-          data.add(d.name.text);
-        }
-      }
-      const last = statements.at(-1);
-      if (!last || !ts.isExpressionStatement(last) || !ts.isAwaitExpression(last.expression)) return false;
-      const call = last.expression.expression;
-      return ts.isCallExpression(call) && ts.isIdentifier(call.expression) && call.expression.text === use.name.text &&
-        call.arguments.length === 1 && value(call.arguments[0]);
-    }) && siblings.every(name => keys.has(name));
-  }
   // Memoized per (module, name): layered `export *` graphs stay linear.
   const exportedNodes = new Map();
   function exportedNode(file, name, depth) {
@@ -1437,32 +1107,15 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
     }
     return found.length === 1 ? found[0] : null;
   }
-  // Follow one explicit binding at a time. Cache the final answer for the
-  // entire path, never a caller-dependent depth failure. A repeated pair
-  // is a cycle; a derived export is not a forwarding edge.
-  function exportedFunction(file, name) {
-    const path = new Set();
-    let result = null;
-    for (;;) {
-      const key = file + '\0' + name;
-      if (path.has(key)) break;
-      if (exportedFunctions.has(key)) {
-        result = exportedFunctions.get(key);
-        break;
-      }
-      path.add(key);
-      const edge = functionExportEdge(file, name);
-      if (!edge || edge.fn) {
-        result = edge;
-        break;
-      }
-      file = edge.file;
-      name = edge.name;
-    }
-    for (const key of path) exportedFunctions.set(key, result);
-    return result;
+  function exportedFunction(file, name, depth = 0) {
+    const key = `${file}\0${name}`;
+    if (exportedFunctions.has(key)) return exportedFunctions.get(key);
+    exportedFunctions.set(key, null);
+    const value = depth > 8 ? null : exportedFunctionUncached(file, name, depth);
+    exportedFunctions.set(key, value);
+    return value;
   }
-  function functionExportEdge(file, name) {
+  function exportedFunctionUncached(file, name, depth) {
     const m = model(file);
     if (!m) return null;
     const exported = node => node.modifiers?.some(item => item.kind === ts.SyntaxKind.ExportKeyword) &&
@@ -1475,12 +1128,6 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
       const initial = ts.isVariableDeclaration(declaration) && declaration.parent.flags & ts.NodeFlags.Const && declaration.initializer && unwrap(declaration.initializer);
       return initial && (ts.isArrowFunction(initial) || ts.isFunctionExpression(initial)) && !initial.asteriskToken ? initial : null;
     };
-    const forward = (statement, original) => {
-      if (!ts.isStringLiteral(statement.moduleSpecifier) || statement.attributes ||
-          official(file, statement.moduleSpecifier.text)) return null;
-      const resolved = resolveModule(file, statement.moduleSpecifier.text);
-      return resolved.file ? { file: resolved.file, name: original } : null;
-    };
     const found = [];
     for (const statement of m.source.statements) {
       if (ts.isFunctionDeclaration(statement) && statement.name?.text === name && exported(statement)) found.push(() => local(statement.name));
@@ -1491,16 +1138,14 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
         for (const element of statement.exportClause.elements) {
           if (element.isTypeOnly || element.name.text !== name) continue;
           const original = (element.propertyName || element.name).text;
-          if (statement.moduleSpecifier) found.push(() => forward(statement, original));
+          if (statement.moduleSpecifier) found.push(() => {
+            if (official(file, statement.moduleSpecifier.text)) return null;
+            const resolved = resolveModule(file, statement.moduleSpecifier.text);
+            return resolved.error ? null : exportedFunction(resolved.file, original, depth + 1);
+          });
           else found.push(() => {
             const symbol = m.checker.getExportSpecifierLocalTargetSymbol(element);
             const declaration = symbol?.declarations?.length === 1 ? symbol.declarations[0] : null;
-            if (declaration && ts.isImportSpecifier(declaration)) {
-              const clause = declaration.parent.parent;
-              if (declaration.isTypeOnly || clause.isTypeOnly || !ts.isImportDeclaration(clause.parent) ||
-                  isWritten(m.source, m.checker, symbol, { properties: true })) return null;
-              return forward(clause.parent, (declaration.propertyName ?? declaration.name).text);
-            }
             const binding = declaration && (ts.isFunctionDeclaration(declaration) ? declaration.name : ts.isVariableDeclaration(declaration) ? declaration.name : null);
             return binding && ts.isIdentifier(binding) ? local(binding) : null;
           });
@@ -1509,76 +1154,21 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
     }
     if (found.length !== 1) return null;
     const result = found[0]();
-    return result && ts.isFunctionLike(result) ? { file, fn: result, model: m } : result;
+    return result ? (result.fn ? result : { file, fn: result, model: m }) : null;
   }
   // Built-in fixtures whose value kind the receiver model tracks. Every other
   // built-in or custom name has no proven kind unless an extension proves it.
-  const BUILT_IN_FIXTURES = new Map([['page', 'page'], ['context', 'context'], ['request', 'request'], ['browser', 'browser'], ['playwright', 'playwright']]);
+  const BUILT_IN_FIXTURES = new Map([['page', 'page'], ['context', 'context'], ['request', 'request'], ['browser', 'browser']]);
   // What a fixture name holds for a test built by extend: a kind only when
   // every `use(...)` of its definition passes a value of that one proven kind:
   // a destructured base fixture (down to Playwright's own built-in), a const
   // alias of one, or `await <context>.newPage()` on a proven BrowserContext.
   // Any other value, including a fixture object or a helper result, is null.
   const fixtureMemo = new WeakMap(), propertyWrites = new Map(), pageObjectKinds = new Map();
-  function workerFieldType(instance, field) {
-    const info = instance.pageObject;
-    const summary = summaries.member(info, field);
-    const source = summary?.chain;
-    if (!source?.root || source.instance ||
-        instance.args[source.root.parameter] !== 'page') return null;
-    let expected = 'Page';
-    for (const step of source.steps) {
-      if (step === 'frameLocator' || !(LOCATORS.has(step) || expected === 'Locator' && REFINEMENTS.has(step))) return null;
-      expected = 'Locator';
-    }
-    const property = info.node.members.find(item => (ts.isPropertyDeclaration(item) ||
-      ts.isGetAccessorDeclaration(item)) && memberKey(item.name) === field);
-    if (!property || property.questionToken ||
-        ts.isPropertyDeclaration(property) && !property.modifiers?.some(m => m.kind === ts.SyntaxKind.ReadonlyKeyword) ||
-        !property.type || !ts.isTypeReferenceNode(property.type) || property.type.typeArguments ||
-        !ts.isIdentifier(property.type.typeName)) return null;
-    const definitions = info.m.checker.getSymbolAtLocation(property.type.typeName)?.declarations;
-    const spec = definitions?.length === 1 && definitions[0];
-    if (!spec || !ts.isImportSpecifier(spec) || (spec.propertyName || spec.name).text !== expected) return null;
-    const statement = spec.parent.parent.parent;
-    return ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier) &&
-      PLAYWRIGHT_TEST_MODULES.has(statement.moduleSpecifier.text) &&
-      official(info.file, statement.moduleSpecifier.text) ? expected : null;
-  }
-  // A second fixture may configure the browser through evaluate(). The
-  // callback executes in the page, and the discarded result cannot hand
-  // a worker reference to use(). Require the same pinned Page field proof
-  // as at the candidate and reject every other read of this binding.
-  function setupEvaluations(file, fn, element, worker) {
-    if (!worker || worker.file !== file || !ts.isArrowFunction(fn) || !ts.isBlock(fn.body) ||
-        fn.parameters.some(p => p.initializer || p.dotDotDotToken) ||
-        element.initializer || !ts.isIdentifier(element.name)) return false;
-    const m = model(file), symbol = m.checker.getSymbolAtLocation(element.name);
-    if (!symbol || symbol.declarations?.length !== 1 || written(m, symbol)) return false;
-    let safe = true, seen = false;
-    walk(fn, ref => {
-      if (!safe || !ts.isIdentifier(ref) || ref === element.name) return;
-      if (ref.text === 'arguments' || ref.text === 'eval' ||
-          ts.isShorthandPropertyAssignment(ref.parent) &&
-          m.checker.getShorthandAssignmentValueSymbol(ref.parent) === symbol) safe = false;
-      if (m.checker.getSymbolAtLocation(ref) !== symbol) return;
-      seen = true;
-      const field = ref.parent, method = field.parent, call = method.parent;
-      if (!ts.isPropertyAccessExpression(field) || field.expression !== ref || field.questionDotToken ||
-          workerFieldType(worker.instance, field.name.text) !== 'Page' ||
-          !ts.isPropertyAccessExpression(method) || method.expression !== field || method.questionDotToken ||
-          method.name.text !== 'evaluate' || !ts.isCallExpression(call) || call.expression !== method ||
-          call.questionDotToken || ![1, 2].includes(call.arguments.length) ||
-          !ts.isArrowFunction(call.arguments[0]) || call.arguments.some(ts.isSpreadElement) ||
-          !ts.isAwaitExpression(call.parent) || !ts.isExpressionStatement(call.parent.parent) ||
-          call.parent.parent.parent !== fn.body) safe = false;
-    });
-    return seen && safe;
-  }
   // Whether another fixture of the chain consumes `name`: it could mutate
   // the shared page object before the test reads it.
-  function dependents(chain, name, worker = null) {
-    return chain.some(({ file, object }) => object.properties.some(item => {
+  function dependents(chain, name) {
+    return chain.some(({ object }) => object.properties.some(item => {
       let fn = ts.isMethodDeclaration(item) ? item : ts.isPropertyAssignment(item) ? unwrap(item.initializer) : null;
       if (fn && ts.isArrayLiteralExpression(fn)) fn = fn.elements.length ? unwrap(fn.elements[0]) : null;
       if (!fn || !ts.isFunctionLike(fn)) return false;
@@ -1586,87 +1176,10 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
       if (!pattern) return false;
       if (!ts.isObjectBindingPattern(pattern)) return true;
       return pattern.elements.some(element => element.dotDotDotToken || !element.propertyName && !ts.isIdentifier(element.name) ||
-        element.propertyName && memberKey(element.propertyName) === '\0computed' ||
-        (element.propertyName || element.name).text === name && !setupEvaluations(file, fn, element, worker));
+        [name, '\0computed'].includes(element.propertyName ? memberKey(element.propertyName) : element.name.text));
     }));
   }
   const memberKey = key => ts.isIdentifier(key) || ts.isStringLiteral(key) ? key.text : '\0computed';
-  // A suite hook can receive a Page directly from a worker. Check
-  // the whole producer chain separately from the runtime fixture memo.
-  // This supports a review hint only: another spec may share the worker.
-  function workerHandoffs(chain, names) {
-    const seen = new Set();
-    for (const { file, object } of chain) {
-      const m = model(file);
-      for (const entry of object.properties) {
-        if (!ts.isPropertyAssignment(entry)) return false;
-        const name = memberKey(entry.name), value = unwrap(entry.initializer);
-        if (!ts.isArrayLiteralExpression(value) || value.elements.length !== 2) return false;
-        const fn = unwrap(value.elements[0]);
-        if (!ts.isArrowFunction(fn) || !ts.isBlock(fn.body) || fn.parameters.length < 2 ||
-            !ts.isObjectBindingPattern(fn.parameters[0].name) || !ts.isIdentifier(fn.parameters[1].name) ||
-            fn.parameters.some(p => p.initializer || p.dotDotDotToken)) return false;
-        const use = m.checker.getSymbolAtLocation(fn.parameters[1].name);
-        if (!use || written(m, use)) return false;
-        const tracked = new Set();
-        for (const param of fn.parameters[0].name.elements) {
-          if (!ts.isIdentifier(param.name) || param.dotDotDotToken || param.initializer) return false;
-          if (names.has(memberKey(param.propertyName || param.name))) tracked.add(m.checker.getSymbolAtLocation(param.name));
-        }
-        const producer = names.has(name);
-        if (!producer && !tracked.size) continue;
-        if (seen.has(name)) return false;
-        seen.add(name);
-        const options = unwrap(value.elements[1]);
-        if (!ts.isObjectLiteralExpression(options) || options.properties.length !== 1) return false;
-        const config = options.properties[0];
-        if (!ts.isPropertyAssignment(config) || memberKey(config.name) !== 'scope' ||
-            !ts.isStringLiteral(config.initializer) || config.initializer.text !== 'worker') return false;
-        const handoffs = fn.body.statements.flatMap(line => {
-          if (!ts.isExpressionStatement(line) || !ts.isAwaitExpression(line.expression)) return [];
-          const call = line.expression.expression;
-          return ts.isCallExpression(call) && ts.isIdentifier(call.expression) &&
-            m.checker.getSymbolAtLocation(call.expression) === use ? [call] : [];
-        });
-        const [call] = handoffs;
-        if (handoffs.length !== 1 || call.questionDotToken || call.arguments.length !== 1) return false;
-        const arg = call.arguments[0];
-        if (producer) {
-          if (!ts.isIdentifier(arg)) return false;
-          const binding = m.checker.getSymbolAtLocation(arg);
-          const decl = binding?.declarations?.length === 1 && binding.declarations[0];
-          if (!decl || !ts.isVariableDeclaration(decl) || !ts.isIdentifier(decl.name) ||
-              decl.parent.parent.parent !== fn.body || !decl.initializer || !ts.isAwaitExpression(decl.initializer) ||
-              !ts.isCallExpression(decl.initializer.expression)) return false;
-          tracked.add(binding);
-        } else {
-          const info = ts.isNewExpression(arg) && summaries.constructed(file, arg);
-          if (!info || info.base || !info.constructor || !arg.arguments ||
-              arg.arguments.some(ts.isSpreadElement)) return false;
-          for (const [i, item] of arg.arguments.entries()) {
-            if (ts.isIdentifier(item) && tracked.has(m.checker.getSymbolAtLocation(item)) &&
-                info.parameterIndex.get(info.constructor.parameters[i]) !== i) return false;
-          }
-        }
-        for (const binding of tracked) if (!binding || written(m, binding)) return false;
-        let safe = true;
-        walk(fn.body, ref => {
-          if (!safe || !ts.isIdentifier(ref)) return;
-          const parent = ref.parent;
-          const binding = ts.isShorthandPropertyAssignment(parent) ?
-            m.checker.getShorthandAssignmentValueSymbol(parent) : m.checker.getSymbolAtLocation(ref);
-          if (ref.text === 'eval' || ref.text === 'arguments' || binding === use && ref !== call.expression) safe = false;
-          if (!tracked.has(binding) || ref === arg || ref === binding.declarations[0].name) return;
-          if (!producer && parent === arg && arg.arguments?.includes(ref)) return;
-          if (!ts.isPropertyAccessExpression(parent) || parent.expression !== ref || parent.questionDotToken ||
-              !['firstWindow', 'newPage', 'newContext', 'waitForSelector', 'waitForLoadState', 'evaluate', 'close'].includes(parent.name.text) ||
-              !ts.isCallExpression(parent.parent) || parent.parent.expression !== parent || parent.parent.questionDotToken) safe = false;
-        });
-        if (!safe) return false;
-      }
-    }
-    return [...names].every(name => seen.has(name));
-  }
   function cachedPropertyWrites(m, symbol) {
     if (!propertyWrites.has(symbol)) propertyWrites.set(symbol, propertyWriteNames(m.source, m.checker, symbol));
     return propertyWrites.get(symbol);
@@ -1769,7 +1282,7 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
     for (const item of ownNames) names.add(item);
     return kind;
   }
-  function fixtureKindUncached(chain, index, name, depth, patched, names, workerHint = false) {
+  function fixtureKindUncached(chain, index, name, depth, patched, names) {
     if (depth > 16) return null;
     for (let i = index; i < chain.length; i++) {
       const { file, object } = chain[i];
@@ -1789,16 +1302,6 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
       // A fixture with options (worker scope, auto) may share its value
       // beyond one test, so only a plain definition hands out a page object.
       const plain = !(fn && ts.isArrayLiteralExpression(fn));
-      // A shared object can support a declared-field hint only. Never
-      // allow it through the normal test-scoped fixture proof or its memo.
-      if (workerHint) {
-        if (plain || fn.elements.length !== 2) return null;
-        const options = unwrap(fn.elements[1]);
-        if (!ts.isObjectLiteralExpression(options) || options.properties.length !== 1) return null;
-        const entry = options.properties[0];
-        if (!ts.isPropertyAssignment(entry) || memberKey(entry.name) !== 'scope' ||
-            !ts.isStringLiteral(entry.initializer) || entry.initializer.text !== 'worker') return null;
-      }
       if (fn && ts.isArrayLiteralExpression(fn)) fn = fn.elements.length ? unwrap(fn.elements[0]) : null;
       if (!fn || !(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn) || ts.isMethodDeclaration(fn)) || !fn.body ||
           fn.asteriskToken || fn.parameters.length < 2 || !ts.isIdentifier(fn.parameters[1].name)) return null;
@@ -1817,7 +1320,7 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
         if (steps > 8) return null;
         // `use(new C(<proven page>))`: a page object of a proven class. The
         // kind is one interned object per construction site and argument kinds.
-        if (ts.isNewExpression(node) && (plain || workerHint) && steps === 0 && (workerHint || !dependents(chain, name))) {
+        if (ts.isNewExpression(node) && plain && steps === 0 && !dependents(chain, name)) {
           const info = summaries.constructed(file, node);
           if (!info) return null;
           const args = (node.arguments ?? []).map(argument => ts.isSpreadElement(argument) ? null : valueKind(argument, steps + 1));
@@ -1825,24 +1328,6 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
           const key = `${file}\0${node.pos}\0${args.join(',')}`;
           if (!pageObjectKinds.has(key)) pageObjectKinds.set(key, Object.freeze({ pageObject: info, args: Object.freeze(args) }));
           return pageObjectKinds.get(key);
-        }
-        // The request factory belongs to the actual playwright fixture.
-        // Reject all producer writes, including writes to nested members.
-        if (ts.isPropertyAccessExpression(node) && !node.questionDotToken && node.name.text === 'request' &&
-            ts.isIdentifier(unwrap(node.expression))) {
-          const owner = unwrap(node.expression), symbol = m.checker.getSymbolAtLocation(owner);
-          if (!symbol || written(m, symbol)) return null;
-          // The producer must be a direct fixture binding used only at
-          // this site. An alias can replace newContext without writing it here.
-          const binding = symbol.declarations?.length === 1 && symbol.declarations[0];
-          if (!binding || !ts.isBindingElement(binding) || binding.parent !== fixtures ||
-              !ts.isIdentifier(binding.name) || valueKind(owner, steps + 1) !== 'playwright') return null;
-          let escaped = false;
-          walk(fn.body, item => {
-            if (!ts.isIdentifier(item) || item === owner || item.text !== owner.text) return;
-            if (m.checker.getSymbolAtLocation(item) === symbol || ts.isShorthandPropertyAssignment(item.parent)) escaped = true;
-          });
-          return escaped ? null : 'request-factory';
         }
         if (ts.isAwaitExpression(node)) {
           const call = unwrap(node.expression);
@@ -1854,7 +1339,7 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
           if (['newPage', 'newContext'].includes(access.name) && call.arguments.length <= 1) {
             const owner = valueKind(access.object, steps + 1);
             if (access.name === 'newPage') return owner === 'browser' || owner === 'context' && !call.arguments.length ? 'page' : null;
-            return owner === 'browser' ? 'context' : owner === 'request-factory' ? 'request' : null;
+            return owner === 'browser' ? 'context' : null;
           }
           // Electron: _electron.launch() opens an ElectronApplication whose
           // firstWindow() is a Page.
@@ -1919,39 +1404,6 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
     // request, or null when the extension chain does not prove one.
     // `patched` lists plain property writes on the handed-down value; a
     // patched member is not the Playwright method.
-    workerPageHint(file, node, name) {
-      const selected = !failures.length && pinnedExpression(file, node);
-      const chain = selected && extendChain(file, selected);
-      if (!chain) return null;
-      const patched = new Set(), names = new Set([name]);
-      const kind = fixtureKindUncached(chain, 0, name, 0, patched, names, true);
-      return kind === 'page' && !patched.size && workerHandoffs(chain, names) ? [...names] : null;
-    },
-    workerMemberHint(file, node, name, field) {
-      const selected = !failures.length && pinnedExpression(file, node);
-      const chain = selected && extendChain(file, selected);
-      if (!chain) return null;
-      const patched = new Set(), names = new Set([name]);
-      const instance = fixtureKindUncached(chain, 0, name, 0, patched, names, true);
-      const info = instance?.pageObject;
-      if (!info || patched.size) return null;
-      const shared = dependents(chain, name);
-      if (shared && dependents(chain, name, { file, instance })) return null;
-      const type = workerFieldType(instance, field);
-      return type ? { names: [...names], type, shared } : null;
-    },
-    captureContext(file, node, immediate = false) {
-      const selected = !failures.length && pinnedExpression(file, node);
-      return Boolean(selected && independentExtension(file, selected, [], true, true, immediate));
-    },
-    childPageContext(file, node) {
-      const selected = !failures.length && pinnedExpression(file, node);
-      return Boolean(selected && independentExtension(file, selected, [], true));
-    },
-    inheritsRequest(file, node, siblings = []) {
-      const selected = !failures.length && pinnedExpression(file, node);
-      return Boolean(selected && independentExtension(file, selected, siblings));
-    },
     fixtureProof(file, node, name) {
       const selected = pinnedExpression(file, node);
       const chain = selected && failures.length === 0 ? extendChain(file, selected) : null;
@@ -1968,71 +1420,9 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
     // inside its body.
     classOf(file, node) { const selected = !failures.length && pinnedExpression(file, node); return selected ? summaries.classOf(file, selected) : null; },
     member(info, name) { return info ? summaries.member(info, name) : null; },
-    jsonClient(info, names) { return summaries.jsonClient(info, names); },
-    requestView(info, uses, optionCount) { return summaries.requestView(info, uses, optionCount); },
     quietConstruction(info) { return summaries.quietConstruction(info); },
     dataMember(info, name) { return Boolean(info) && summaries.dataMember(info, name); },
-    requestHelper(file, node) {
-      const selected = !failures.length && pinnedExpression(file, node);
-      return selected ? summaries.requestHelper(file, selected) : null;
-    },
-    queryRecord(file, node, awaited = false) {
-      const selected = !failures.length && pinnedExpression(file, node);
-      return selected ? summaries.queryRecord(file, selected, awaited) : null;
-    },
-    // A test-scoped, freshly constructed client with exclusive access to
-    // the built-in request. A fixture type or an arbitrary factory cannot
-    // supply the same evidence.
-    requestRecord(file, root, name, instance, methods, field) {
-      const selected = !failures.length && pinnedExpression(file, root);
-      const chain = selected && extendChain(file, selected);
-      if (chain?.length !== 1 || name === 'request' || instance.args[0] !== 'request') return false;
-      const { file: origin, object } = chain[0], m = model(origin);
-      const entry = object.properties[0];
-      if (!m || object.properties.length !== 1 || !ts.isPropertyAssignment(entry) ||
-          memberKey(entry.name) !== name || !ts.isArrowFunction(entry.initializer)) return false;
-      const fn = entry.initializer, [param, use] = fn.parameters;
-      if (fn.parameters.length !== 2 || !ts.isBlock(fn.body) || !ts.isObjectBindingPattern(param.name) ||
-          param.name.elements.length !== 1 || !ts.isIdentifier(use.name) ||
-          fn.parameters.some(p => p.dotDotDotToken || p.initializer)) return false;
-      const binding = param.name.elements[0], last = fn.body.statements.at(-1);
-      if (!last || !ts.isExpressionStatement(last) || !ts.isAwaitExpression(last.expression) ||
-          !ts.isIdentifier(binding.name) || binding.initializer || binding.dotDotDotToken ||
-          memberKey(binding.propertyName ?? binding.name) !== 'request') return false;
-      const call = last.expression.expression;
-      if (!ts.isCallExpression(call) || call.questionDotToken || !ts.isIdentifier(call.expression) ||
-          call.arguments.length !== 1 || !ts.isNewExpression(call.arguments[0])) return false;
-      const creation = call.arguments[0], args = creation.arguments;
-      if (!args?.length || !args.every(ts.isIdentifier) ||
-          summaries.constructed(origin, creation) !== instance.pageObject) return false;
-      const exclusive = (id, ref) => {
-        const symbol = m.checker.getSymbolAtLocation(id);
-        if (!symbol || symbol.declarations?.length !== 1 || m.checker.getSymbolAtLocation(ref) !== symbol) return false;
-        let safe = true;
-        walk(fn, item => {
-          if (!ts.isIdentifier(item) || item === id || item === ref) return;
-          if (['eval','arguments'].includes(item.text) || m.checker.getSymbolAtLocation(item) === symbol ||
-              ts.isShorthandPropertyAssignment(item.parent) &&
-              m.checker.getShorthandAssignmentValueSymbol(item.parent) === symbol) safe = false;
-        });
-        return safe;
-      };
-      if (!exclusive(binding.name, args[0]) || !exclusive(use.name, call.expression)) return false;
-      let safe = true;
-      walk(m.source, item => {
-        if (['use', 'beforeEach', 'afterEach'].includes(member(item)?.name) ||
-            ts.isElementAccessExpression(item) || ts.isIdentifier(item) && item.text === 'eval') safe = false;
-      });
-      return safe && summaries.requestRecord(instance.pageObject, methods, field);
-    },
-    dataReadChains(file, node) {
-      const selected = !failures.length && pinnedExpression(file, node);
-      return selected ? summaries.called(file, selected, true, true)?.chains : null;
-    },
-    called(file, node, awaited = false) {
-      const selected = !failures.length && pinnedExpression(file, node);
-      return selected ? summaries.called(file, selected, awaited) : null;
-    },
+    called(file, node) { const selected = !failures.length && pinnedExpression(file, node); return selected ? summaries.called(file, selected) : null; },
     // Boolean state-read summaries: a helper call or page-object method whose
     // every return is `<chain>.isVisible()`-style read on its arguments.
     calledStateRead(file, node) { const selected = !failures.length && pinnedExpression(file, node); return selected ? summaries.calledStateRead(file, selected) : null; },
@@ -2056,27 +1446,6 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
     // Ordered candidates are visible for differential resolver checks. No file
     // is opened or executable configuration evaluated by this operation.
     resolve(file, specifier) { return resolveModule(file, specifier); },
-    // Positive witnesses only. Unlike importersOf this index cannot
-    // establish that a helper has no other callers, even for a full scan.
-    *namedImportSources(target, name) {
-      if (failures.length || !records.has(target) || isExcluded(target)) return;
-      for (const [file, record] of records) {
-        if (file === target || isExcluded(file) || !record.bytes.includes(name)) continue;
-        const m = model(file);
-        if (!m) continue;
-        for (const line of m.source.statements) {
-          if (!ts.isImportDeclaration(line) || !ts.isStringLiteral(line.moduleSpecifier) ||
-              !line.importClause || line.importClause.isTypeOnly) continue;
-          const bindings = line.importClause.namedBindings;
-          if (!bindings || !ts.isNamedImports(bindings) || !bindings.elements.some(item =>
-              !item.isTypeOnly && (item.propertyName || item.name).text === name)) continue;
-          const specifier = line.moduleSpecifier.text;
-          if (official(file, specifier) || resolveModule(file, specifier).file !== target) continue;
-          yield { file, bytes: Buffer.from(record.bytes) };
-          break;
-        }
-      }
-    },
     importersOf(target) { return importersOf(target); },
     // The one pinned `Cypress.Commands.add('<name>', fn)` registration of a
     // custom command, as { file, fn, model }, or null (none, several, an

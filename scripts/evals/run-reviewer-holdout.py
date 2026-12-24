@@ -241,7 +241,6 @@ PROBE_RUNTIME_FILES = frozenset({
     "scripts/run-probe.mjs",
     "scripts/probe-lifecycle.mjs",
     "scripts/probe-anchor.mjs",
-    "scripts/harm-actions.mjs",
     "scripts/probe-cypress.mjs",
     "scripts/probe-cypress-node.mjs",
 })

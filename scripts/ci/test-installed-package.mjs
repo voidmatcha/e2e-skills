@@ -93,8 +93,6 @@ test('the review aids work', () => {
   const file = path.join('tests', 'broken.spec.ts');
   const { report } = scan('tests', '--changed-lines', `${file}:8`);
   assert.deepEqual(report.reviewView.changedLines.indexes.map(index => report.findings[index].patternId), ['#4f']);
-  const again = run(['scan', 'tests', '--format', 'json', '--previous-review'], JSON.stringify(report));
-  assert.equal(JSON.parse(again.stdout).reviewView.previous.repeated.length, EXPECTED.length, again.stderr);
   assert.match(run(['explain', '#4f']).stdout, /Locator/);
 });
 test('the text report names the file and the pattern', () => {

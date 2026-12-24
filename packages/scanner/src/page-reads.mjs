@@ -50,31 +50,6 @@ export function pageReads(bytes, filename, { scope } = {}) {
     const statement = imported.parent.parent.parent;
     return ts.isImportDeclaration(statement) && PLAYWRIGHT_TEST_MODULES.has(statement.moduleSpecifier.text);
   }
-  const witnessed = new Map(), callers = new Map();
-  function witnessedParameter(id) {
-    if (!ts.isIdentifier(id) || !scope.namedImportSources) return false;
-    const defs = receivers.checker.getSymbolAtLocation(id)?.declarations;
-    const param = defs?.length === 1 && defs[0];
-    if (!param || !ts.isParameter(param) || !officialPageType(param.type)) return false;
-    const fn = param.parent;
-    if (fn.parameters[0] !== param || ts.getContainingFunction(id) !== fn) return false;
-    const name = ts.isFunctionDeclaration(fn) ? fn.name :
-      ts.isArrowFunction(fn) && ts.isVariableDeclaration(fn.parent) && fn.parent.name;
-    if (!name || !ts.isIdentifier(name)) return false;
-    if (witnessed.has(fn)) return witnessed.get(fn);
-    for (const { file, bytes } of scope.namedImportSources(filename, name.text)) {
-      if (!callers.has(file)) callers.set(file, createReceivers(bytes, file, { scope }));
-      const caller = callers.get(file);
-      if (caller.diagnostics.length) continue;
-      let found = false;
-      walk(caller.source, item => {
-        if (!found && ts.isCallExpression(item) && caller.selectorCaller(item, filename, fn)) found = true;
-      });
-      if (found) { witnessed.set(fn, true); return true; }
-    }
-    witnessed.set(fn, false);
-    return false;
-  }
   function unresolvedModulePage(node) {
     node = unwrap(node);
     if (!ts.isIdentifier(node)) return false;
@@ -186,29 +161,14 @@ export function pageReads(bytes, filename, { scope } = {}) {
     const cypress = chains.expression(access.object);
     if (!cypress.complete) { diagnostic(access.object, cypress.reasons.join('; ')); return; }
     if (cypress.kind === 'cypress-runtime') return;
-    if (receivers.factoryOwnMethod(access.object, access.name)) return;
-    // The hook establishes a source-level Page hint only. Keep the runtime
-    // binding as an explicit review obligation, just as for this.page.
-    if (!node.questionDotToken && ts.isPropertyAccessExpression(node.expression) && !node.expression.questionDotToken &&
-        node.arguments.length === 1 && ts.isStringLiteral(node.arguments[0]) && ts.isAwaitExpression(node.parent) &&
-        ts.isExpressionStatement(node.parent.parent) && ts.isIdentifier(access.object)) {
-      const owner = receivers.expression(access.object);
-      if ((owner.kind === 'page-type' || !owner.complete && owner.reasons.length === 1 &&
-          owner.reasons[0] === 'mutable receiver binding') && receivers.hookPageHint(access.object, true)) {
-        record('#17', node, node.end, 'candidate', 'unresolved-page');
-        return;
-      }
-    }
     const receiver = kind(access.object);
     if (receiver === 'page-type') {
       const selector = unwrap(node.arguments[0]);
-      // Keep the runtime binding open for review. A signature alone is
-      // insufficient for a helper parameter, even with an official type.
-      const literal = ts.isStringLiteral(selector) || ts.isNoSubstitutionTemplateLiteral(selector);
-      if ((thisMember(access.object) && (literal || ts.isTemplateExpression(selector) || ts.isIdentifier(selector))) ||
-          (literal && !node.questionDotToken && ts.isPropertyAccessExpression(node.expression) &&
-            !node.expression.questionDotToken && witnessedParameter(access.object)))
-        record('#17', node, node.end, 'candidate', 'unresolved-page');
+      // A page-object member declared Page (`this.page`): the POM review
+      // candidate, as for an unresolved module Page. Other type-only Pages
+      // (typed helper parameters) stay gaps.
+      if (thisMember(access.object) && (ts.isStringLiteral(selector) || ts.isNoSubstitutionTemplateLiteral(selector) ||
+          ts.isTemplateExpression(selector) || ts.isIdentifier(selector))) record('#17', node, node.end, 'candidate', 'unresolved-page');
       else diagnostic(access.object, '#17 type-only Page receiver is outside this direct Page slice');
       return;
     }

@@ -371,15 +371,7 @@ export function reviewCandidates(bytes, filename, { scope } = {}) {
   }
   function typedPomPositional(node, access) {
     const pom = pomClass(node);
-    if (!pom || !typedPomLocator(access.object, pom)) {
-      // An unrelated write to another field need not invalidate a
-      // constructor link that the per-member summary proves independently.
-      // Retain the strict diagnostic and its runtime review requirements.
-      if (node.typeArguments || !receivers.classLocatorHint(access.object)) return false;
-      const proof = receivers.expression(access.object);
-      if (proof.complete || proof.reasons.length !== 1 ||
-          proof.reasons[0] !== 'unsupported provenance-producing call') return false;
-    }
+    if (!pom || !typedPomLocator(access.object, pom)) return false;
     // Positional APIs intentionally advertise index access; preserve the
     // documented method-name exemption instead of forcing legacy regex hits.
     let method = node.parent;

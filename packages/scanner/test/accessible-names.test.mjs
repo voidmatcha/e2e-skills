@@ -78,22 +78,3 @@ test('Cypress role-name candidates depend on the regex AST rather than raw-line 
     "function helper(cy){cy . findByRole('link', {name: /Job(s)?/});}",
   ]) assert.deepEqual(run(call,'guard.cy.ts').findings,[],call);
 });
-test('direct Playwright exclusions are independent of receiver provenance',()=>{
-  const helper=expr=>'export function use({page}){\n'+expr+';\n}';
-  for(const expr of ["page.getByRole('dialog')","page.getByPlaceholder('label')",
-    "page.getByRole('button',{name,exact:true})","page.getByLabel('text',{name:label,exact:false})"]){
-    for(const text of [helper(expr),body(expr),"const page={};"+expr])
-      assert.deepEqual(run(text),{findings:[],diagnostics:[]},text);
-  }
-  const candidate="page.getByRole('button',{name:'Save'})";
-  assert.deepEqual(run(body(candidate)).findings.map(f=>f.patternId),['#10c']);
-  for(const expr of [candidate,"page.getByRole(...args)","page.getByRole('button',options)",
-    "page.getByRole('button',{name,exact:flag})","page.getByRole('button',{name,exact:true,...rest})",
-    "page.getByRole('button',{[key]:value,exact:true})","page.getByRole('button',{name,exact:true,exact:false})",
-    "page.getByRole('button',{get name(){return x},exact:true})","page.getByRole('button',{name,exact:true},extra)"]){
-    const result=run(helper("page.getByRole('dialog');\n"+expr));
-    assert.deepEqual(result.findings,[]);
-    assert.equal(result.diagnostics.length,1,expr);
-    assert.equal(result.diagnostics[0].start,helper("page.getByRole('dialog');\n"+expr).indexOf(expr),expr);
-  }
-});

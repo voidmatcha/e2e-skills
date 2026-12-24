@@ -42,6 +42,5 @@ Only when the user asks for a scan, a CI check or a full audit: run `/bin/bash -
 - Pattern names and usual severities: `references/pattern-ids.md`. One pattern's exceptions: `references/patterns/<id>.md` (`#4i` is in `4.md`).
 - An audit against all 24 patterns, only when the user asks for one by name: `references/review-scope.md`.
 - Editing: `references/applying-fixes.md`. Proving a finding by running tests: `references/runtime-probes.md` and `references/verification-rules.md`.
-- A high-harm action list for a full audit: `node <skill-base>/scripts/harm-actions.mjs <test-root> --next <notes-file>` gives it in batches; decide each one.
 
 Playwright and Cypress only; anything else is out of scope.

@@ -14,7 +14,8 @@ export function collections(bytes, filename, { scope } = {}) {
     const start = node.getStart(source);
     diagnostics.push({ start, length: node.end - start, message });
   }
-  function proof(node, expected, value = receivers.expression(node)) {
+  function proof(node, expected) {
+    const value = receivers.expression(node);
     if (!value.complete) diagnostic(node, value.reasons.join('; '));
     if (value.kind === 'locator-type') diagnostic(node, 'type-only collection receiver is outside this runtime slice');
     return value.complete && value.kind === expected;
@@ -54,42 +55,7 @@ export function collections(bytes, filename, { scope } = {}) {
         ts.isNumericLiteral(node.arguments[0]) && node.arguments[0].text === '0');
     if (!matches || !ts.isCallExpression(base) || base.questionDotToken ||
         ![1, 2].includes(base.arguments.length) || base.arguments.some(ts.isSpreadElement)) return;
-    if (!proof(base.expression, 'expect')) return;
-    const subject = base.arguments[0], value = receivers.expression(subject);
-    // Use the pinned worker producer and readonly query chain only to
-    // nominate an absence check. Iteration still needs runtime identity.
-    if (!value.complete && value.reasons.length === 1 &&
-        value.reasons[0] === 'mutable or unsupported destructured provenance' &&
-        receivers.workerLocatorQueryHint(subject)) {
-      record('#4i', node);
-      findings.at(-1).evidence = { kind: 'worker-locator-query',
-        requirements: ['verify-runtime-binding', 'verify-required-test-outcome'] };
-      return;
-    }
-    if (!value.complete && value.reasons.length === 1 &&
-        value.reasons[0] === 'destructured provenance requires a literal require or pinned awaited official namespace' &&
-        receivers.contextAbsenceHint(subject)) {
-      record('#4i', node);
-      findings.at(-1).evidence = { kind: 'context-locator-query',
-        requirements: ['verify-runtime-binding', 'verify-required-test-outcome'] };
-      return;
-    }
-    if (!value.complete && value.reasons.length === 1 &&
-        ['unsupported provenance-producing call', 'mutable receiver binding'].includes(value.reasons[0]) &&
-        receivers.hookAbsenceHint(subject, node)) {
-      record('#4i', node);
-      findings.at(-1).evidence = { kind: 'hook-locator-query',
-        requirements: ['verify-runtime-binding', 'verify-required-test-outcome'] };
-      return;
-    }
-    if (!value.complete && value.reasons.length === 1 && value.reasons[0] === 'mutable receiver binding' &&
-        receivers.hookObjectAbsenceHint(subject, node)) {
-      record('#4i', node);
-      findings.at(-1).evidence = { kind: 'hook-object-query',
-        requirements: ['verify-runtime-binding', 'verify-required-test-outcome'] };
-      return;
-    }
-    if (proof(subject, 'locator', value)) record('#4i', node);
+    if (proof(base.expression, 'expect') && proof(base.arguments[0], 'locator')) record('#4i', node);
   }
   walk(source, node => {
     absence(node);

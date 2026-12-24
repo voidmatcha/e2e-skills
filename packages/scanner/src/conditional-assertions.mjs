@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 // Source-shape #5a candidates, not a decision that a required assertion is bypassed.
-import { failureCollector } from './failure-collector.mjs';
-import { pollingProof, fileReadProof } from './polling-proof.mjs';
 import { createReceivers } from './receivers.mjs';
 import { dot, unwrap, walk, member, isWritten, objectMutationTarget, ts } from './source.mjs';
 import { gateHelper, parameterGates, helperCallSites, staticArgument } from './parameter-gates.mjs';
@@ -148,106 +146,6 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
     if (!value.complete) diagnostic(callee, value.reasons.join('; '));
     return value.complete && value.kind === 'cypress-test';
   }
-  // A deferred expression can call a local type guard without calling an
-  // assertion. Prove the guard from its implementation, not its TS predicate
-  // annotation. Do not generalize this to other calls in the callback.
-  function typeFilter(fn) {
-    const K = ts.SyntaxKind;
-    function parameter(arrow) {
-      if (!ts.isArrowFunction(arrow) || arrow.modifiers?.length || arrow.parameters.length !== 1 ||
-          ts.isBlock(arrow.body)) return null;
-      const p = arrow.parameters[0];
-      return ts.isIdentifier(p.name) && !p.initializer && !p.dotDotDotToken && checker.getSymbolAtLocation(p.name);
-    }
-    for (let at = fn.parent; at; at = at.parent) if (ts.isWithStatement(at)) return false;
-    const input = parameter(fn);
-    if (!input) return false;
-    const bound = (node, symbol) => ts.isIdentifier(node) && checker.getSymbolAtLocation(node) === symbol;
-    function predicate(expr, symbol, outer, depth = 0) {
-      if (depth > 12) return false;
-      const node = unwrap(expr);
-      if (outer && ts.isCallExpression(node) && !node.questionDotToken && ts.isIdentifier(node.expression) &&
-          node.arguments.length === 1 && bound(node.arguments[0], symbol)) {
-        const helper = localConst(node.expression);
-        if (!helper || helper.end >= fn.pos || ['expect', 'assert', 'assertion'].includes(node.expression.text)) return false;
-        const arg = parameter(helper);
-        return !!arg && predicate(helper.body, arg, false, depth + 1);
-      }
-      if (!ts.isBinaryExpression(node)) return false;
-      const op = node.operatorToken.kind;
-      if (op === K.AmpersandAmpersandToken || op === K.BarBarToken)
-        return predicate(node.left, symbol, outer, depth + 1) && predicate(node.right, symbol, outer, depth + 1);
-      if (op !== K.EqualsEqualsEqualsToken && op !== K.ExclamationEqualsEqualsToken) return false;
-      if (node.right.kind === K.NullKeyword) return bound(node.left, symbol);
-      if (!ts.isTypeOfExpression(node.left) || !ts.isStringLiteral(node.right)) return false;
-      const value = node.left.expression;
-      return bound(value, symbol) || outer && ts.isPropertyAccessExpression(value) && !value.questionDotToken &&
-        bound(value.expression, symbol) && jsonItems();
-    }
-    // A typeof property read can invoke a getter. For that case require
-    // that the enclosing filter sees only freshly decoded JSON, with no
-    // intervening writes, aliases to unknown code, or other producers.
-    function jsonItems() {
-      const every = fn.parent;
-      if (!ts.isCallExpression(every) || every.arguments.length !== 1 || every.arguments[0] !== fn ||
-          !ts.isPropertyAccessExpression(every.expression) || every.expression.name.text !== 'every') return false;
-      const owner = ts.getContainingFunction(fn);
-      if (!owner || !ts.isFunctionDeclaration(owner) || !owner.name || owner.parent !== source ||
-          owner.modifiers?.length || owner.parameters.length !== 1 || owner.asteriskToken) return false;
-      const param = owner.parameters[0];
-      if (param.dotDotDotToken || param.initializer || !ts.isIdentifier(param.name)) return false;
-      const symbol = n => checker.getSymbolAtLocation(n);
-      const roots = new Set([symbol(param.name)]);
-      function field(n) {
-        while (ts.isPropertyAccessExpression(n)) n = n.expression;
-        return ts.isIdentifier(n) && roots.has(symbol(n));
-      }
-      function safe(n, depth = 0) {
-        if (depth > 16) return false;
-        n = unwrap(n);
-        if (n === every) return field(every.expression.expression);
-        if (ts.isPrefixUnaryExpression(n)) return n.operator === K.ExclamationToken && safe(n.operand, depth + 1);
-        if (ts.isBinaryExpression(n)) {
-          if ([K.BarBarToken, K.AmpersandAmpersandToken].includes(n.operatorToken.kind))
-            return safe(n.left, depth + 1) && safe(n.right, depth + 1);
-          return n.operatorToken.kind === K.EqualsEqualsEqualsToken && field(n.left) &&
-            (n.right.kind === K.NullKeyword || ts.isIdentifier(n.right) && n.right.text === 'undefined' && !symbol(n.right)?.declarations?.length);
-        }
-        if (!ts.isCallExpression(n) || n.questionDotToken || n.arguments.length !== 1 || !field(n.arguments[0])) return false;
-        const callee = n.expression;
-        if (ts.isPropertyAccessExpression(callee)) return callee.name.text === 'isArray' &&
-          ts.isIdentifier(callee.expression) && callee.expression.text === 'Array' && !symbol(callee.expression);
-        const value = ts.isIdentifier(callee) && localConst(callee);
-        const arg = value && parameter(value);
-        return !!arg && predicate(value.body, arg, false);
-      }
-      for (const stmt of owner.body.statements) {
-        if (ts.isVariableStatement(stmt)) {
-          const list = stmt.declarationList, decl = list.declarations[0];
-          if (!(list.flags & ts.NodeFlags.Const) || list.declarations.length !== 1 ||
-              !ts.isObjectBindingPattern(decl.name) || !decl.initializer || !field(decl.initializer)) return false;
-          for (const part of decl.name.elements) {
-            if (!ts.isIdentifier(part.name) || part.initializer || part.propertyName || part.dotDotDotToken) return false;
-            roots.add(symbol(part.name));
-          }
-        } else if (ts.isIfStatement(stmt)) {
-          const exit = stmt.thenStatement;
-          if (!safe(stmt.expression) || stmt.elseStatement || !ts.isReturnStatement(exit) ||
-              !exit.expression || ![K.TrueKeyword, K.FalseKeyword].includes(exit.expression.kind)) return false;
-        } else if (!ts.isReturnStatement(stmt) || !stmt.expression || !safe(stmt.expression)) return false;
-      }
-      let closed = true, count = 0;
-      walk(source, ref => {
-        if (!closed || !ts.isIdentifier(ref) || ref === owner.name || ref.text !== owner.name.text) return;
-        if (ts.isShorthandPropertyAssignment(ref.parent) || ts.isExportSpecifier(ref.parent)) closed = false;
-        if (symbol(ref) !== symbol(owner.name)) return;
-        count++;
-        if (!receivers.jsonFilterSource(ref)) closed = false;
-      });
-      return closed && count > 0;
-    }
-    return predicate(fn.body, input, true);
-  }
   function potentiallyAsserting(root) {
     let possible = false;
     walk(root, node => {
@@ -257,8 +155,7 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
           (access && ['expect', 'should', 'assert', 'soft', 'poll', 'configure'].includes(access.name)) ||
           kind(callee) === 'expect') possible = true;
       if (ts.isIdentifier(callee) && checker.getSymbolAtLocation(callee)?.declarations?.some(d =>
-          ts.isFunctionDeclaration(d) || (ts.isVariableDeclaration(d) && d.initializer && ts.isFunctionLike(unwrap(d.initializer)))) &&
-          !typeFilter(root)) possible = true;
+          ts.isFunctionDeclaration(d) || (ts.isVariableDeclaration(d) && d.initializer && ts.isFunctionLike(unwrap(d.initializer))))) possible = true;
     });
     return possible;
   }
@@ -327,71 +224,6 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
     return Boolean(access && access.name === 'route' && quietKind(access.object) === 'page' &&
       !isWritten(source, checker, checker.getSymbolAtLocation(identifier), { properties: true }));
   }
-  // Only the inline parameter of a proven Page.waitForResponse receives
-  // a Response. Check the whole predicate so a read cannot license an
-  // additional method call, an alias or a write on another path.
-  const responseFilters = new Map();
-  function responseFilter(root, symbol) {
-    const p = symbol.declarations?.length === 1 && symbol.declarations[0];
-    if (!p || !ts.isParameter(p) || p.initializer || p.dotDotDotToken || !ts.isIdentifier(p.name)) return false;
-    const fn = p.parent, call = fn.parent;
-    if (!ts.isArrowFunction(fn) || fn.parameters.length !== 1 || !ts.isCallExpression(call) ||
-        call.arguments[0] !== fn || call.questionDotToken || !ts.isPropertyAccessExpression(call.expression) ||
-        call.expression.questionDotToken || call.expression.name.text !== 'waitForResponse') return false;
-    if (!responseFilters.has(fn)) responseFilters.set(fn, proveResponseFilter(fn, call.expression.expression, symbol));
-    return responseFilters.get(fn) && root.pos >= fn.body.pos && root.end <= fn.body.end;
-  }
-  function proveResponseFilter(fn, page, symbol) {
-    if (!ts.isIdentifier(page) || quietKind(page) !== 'page' || !receivers.stablePrototypes()) return false;
-    const binding = checker.getSymbolAtLocation(page);
-    const param = binding?.declarations?.length === 1 && binding.declarations[0];
-    if (!param || !ts.isParameter(param) || param.initializer || param.dotDotDotToken ||
-        !ts.isIdentifier(param.name) || isWritten(source, checker, binding, { properties: true })) return false;
-    const helper = gateHelper(param.parent);
-    const sites = helper && helperCallSites(helper, { source, checker });
-    if (!sites?.calls.length || sites.exported) return false;
-    // Do not infer a Response when the helper itself leaks or replaces
-    // the incoming Page before installing the predicate.
-    let isolated = true;
-    walk(param.parent.body, item => {
-      if (!ts.isIdentifier(item)) return;
-      if (item.text === 'arguments' || item !== page && checker.getSymbolAtLocation(item) === binding ||
-          ts.isShorthandPropertyAssignment(item.parent) && checker.getShorthandAssignmentValueSymbol(item.parent) === binding)
-        isolated = false;
-    });
-    if (!isolated) return false;
-    const index = param.parent.parameters.indexOf(param);
-    for (const site of sites.calls) {
-      const arg = site.arguments[index];
-      if (!arg || !ts.isIdentifier(arg) || site.arguments.some(ts.isSpreadElement) || quietKind(arg) !== 'page') return false;
-      const origin = checker.getSymbolAtLocation(arg);
-      if (!origin || origin.declarations?.length !== 1 || !ts.isBindingElement(origin.declarations[0]) ||
-          isWritten(source, checker, origin, { properties: true })) return false;
-    }
-    function value(node) {
-      if (ts.isIdentifier(node) && checker.getSymbolAtLocation(node) === symbol) return 'response';
-      if (ts.isStringLiteral(node)) return 'literal';
-      if (ts.isParenthesizedExpression(node)) return value(node.expression);
-      if (ts.isBinaryExpression(node)) {
-        const left = value(node.left), right = value(node.right);
-        if ([ts.SyntaxKind.AmpersandAmpersandToken, ts.SyntaxKind.BarBarToken].includes(node.operatorToken.kind))
-          return left === 'boolean' && right === 'boolean' && 'boolean';
-        if ([ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken].includes(node.operatorToken.kind))
-          return left === 'string' && right === 'literal' && 'boolean';
-        return false;
-      }
-      if (!ts.isCallExpression(node) || node.questionDotToken || node.typeArguments ||
-          !ts.isPropertyAccessExpression(node.expression) || node.expression.questionDotToken) return false;
-      const receiver = value(node.expression.expression), name = node.expression.name.text;
-      if (!node.arguments.length) {
-        if (receiver === 'response' && name === 'request') return 'request';
-        if (receiver === 'response' && name === 'url' || receiver === 'request' && name === 'method') return 'string';
-      }
-      return receiver === 'string' && ['includes', 'startsWith', 'endsWith'].includes(name) &&
-        node.arguments.length === 1 && ts.isStringLiteral(node.arguments[0]) && 'boolean';
-    }
-    return value(fn.body) === 'boolean';
-  }
   // list.push(x) or seen.add(x) on a const array, Set or Map built in this
   // file: a built-in collection method never asserts.
   const COLLECTION_METHODS = new Set(['push', 'pop', 'shift', 'unshift', 'splice', 'add', 'set', 'get', 'has', 'delete', 'clear', 'includes', 'indexOf', 'join', 'slice', 'concat']);
@@ -408,39 +240,6 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
     return Boolean(constructor && ts.isIdentifier(constructor) && ['Set', 'Map'].includes(constructor.text) &&
       !checker.getSymbolAtLocation(constructor));
   }
-  // A null branch can prevent execution but cannot dispatch an assertion.
-  // Keep this local to the helper effect check: the binding is not a total
-  // Locator, and must not be treated as one by the other detectors.
-  function nullableLocatorCall(root, symbol) {
-    const decl = symbol.declarations?.length === 1 && symbol.declarations[0];
-    if (!decl || !ts.isVariableDeclaration(decl) || !ts.isIdentifier(decl.name) ||
-        !(decl.parent.flags & ts.NodeFlags.Const) || !decl.initializer) return false;
-    const value = unwrap(decl.initializer);
-    if (!ts.isConditionalExpression(value)) return false;
-    const arms = [value.whenTrue, value.whenFalse].map(unwrap);
-    const target = arms.find(arm => arm.kind !== ts.SyntaxKind.NullKeyword);
-    if (!arms.some(arm => arm.kind === ts.SyntaxKind.NullKeyword) || !target ||
-        !ts.isCallExpression(target) || quietKind(target) !== 'locator' ||
-        isWritten(source, checker, symbol, { properties: true })) return false;
-    const block = decl.parent.parent.parent;
-    if (!ts.isBlock(block)) return false;
-    let safe = true, called = false;
-    walk(block, ref => {
-      if (!safe || !ts.isIdentifier(ref) || ref === decl.name || ref.text !== root.text) return;
-      const access = ref.parent;
-      if (ts.isShorthandPropertyAssignment(access)) { safe = false; return; }
-      if (checker.getSymbolAtLocation(ref) !== symbol) return;
-      if (ts.isBinaryExpression(access) && access.left === ref &&
-          access.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) return;
-      const call = access.parent;
-      if (!ts.isPropertyAccessExpression(access) || access.expression !== ref ||
-          !['click', 'count'].includes(access.name.text) || !ts.isCallExpression(call) ||
-          call.expression !== access || call.arguments.length || !ts.isAwaitExpression(call.parent)) {
-        safe = false;
-      } else if (ref === root) called = true;
-    });
-    return safe && called;
-  }
   // The root of a call chain inside a helper runs no assertion only when it
   // is a standard global, a proven Page/Locator, plain data, a page.route
   // handler's Route, or a same-file helper called directly (that call is
@@ -451,140 +250,21 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
     if (!symbol) return STANDARD_GLOBALS.has(root.text);
     if ((symbol.declarations ?? []).some(item => ts.isImportSpecifier(item) || ts.isImportClause(item) ||
         ts.isNamespaceImport(item) || ts.isImportEqualsDeclaration(item))) return false;
-    if (['page', 'locator'].includes(quietKind(root)) || receivers.data(root) || routeParameter(root) || responseFilter(root, symbol) || collectionCall(root, symbol) ||
-        nullableLocatorCall(root, symbol)) return true;
+    if (['page', 'locator'].includes(quietKind(root)) || receivers.data(root) || routeParameter(root) || collectionCall(root, symbol)) return true;
     const call = root.parent;
     return ts.isCallExpression(call) && unwrap(call.expression) === root &&
       (symbol.declarations ?? []).length === 1 && symbol.declarations.some(d => ts.isFunctionDeclaration(d) ||
         (ts.isVariableDeclaration(d) && d.initializer && ts.isFunctionLike(unwrap(d.initializer))));
   }
-  const nativeUtilityCall = pollingProof(source, checker);
-  const fileRead = fileReadProof(source, checker);
   // A same-file helper's calls: 'asserts' when it calls a proven expect (or a
   // helper that does) in its own body, 'clean' when every call is rooted in
   // quietRoot(), and otherwise 'unknown'. An assertion inside a nested
   // function (other than test.step) may run later or never, so it is unknown.
-  // Only a closed computation over primitives. A type annotation cannot
-  // exclude a user-defined conversion hook or an assertion callback.
-  let scalarGlobals;
-  function scalarFormatter(call, fn) {
-    if (!fn || !ts.isFunctionDeclaration(fn) || !fn.body || fn.modifiers?.length || fn.asteriskToken ||
-        fn.parameters.length !== 1 || call.arguments.length !== 1 || call.questionDotToken ||
-        !ts.isIdentifier(call.expression)) return false;
-    const [param] = fn.parameters, [arg] = call.arguments;
-    const symbol = id => checker.getSymbolAtLocation(id);
-    if (!ts.isIdentifier(param.name) || param.initializer || param.dotDotDotToken ||
-        isWritten(source, checker, symbol(call.expression), { properties: true })) return false;
-    // An untagged template always delivers a primitive string to the callee.
-    // This proves only the helper body. Keep visiting argument expressions.
-    if (ts.isStringLiteralLike(arg) || ts.isTemplateExpression(arg)) {
-      // String replacement dispatches through RegExp. Reject aliases and
-      // computed access even when the prototype key is built at runtime.
-      if (!receivers.isolatedBuiltin('RegExp')) return false;
-    } else {
-      if (!ts.isIdentifier(arg) || !symbol(arg)) return false;
-      const decl = symbol(arg).declarations?.length === 1 && symbol(arg).declarations[0];
-      if (!decl || !(ts.isVariableDeclaration(decl) || ts.isParameter(decl)) || !ts.isIdentifier(decl.name) ||
-          ts.getContainingFunction(decl) !== ts.getContainingFunction(call)) return false;
-      const arithmetic = ts.isVariableDeclaration(decl) && (decl.parent.flags & ts.NodeFlags.Const) &&
-        decl.initializer && ts.isBinaryExpression(decl.initializer) &&
-        [ts.SyntaxKind.MinusToken, ts.SyntaxKind.AsteriskToken, ts.SyntaxKind.SlashToken].includes(decl.initializer.operatorToken.kind) &&
-        !isWritten(source, checker, symbol(arg));
-      if (!arithmetic) {
-        let stmt = call.parent;
-        if (ts.isBinaryExpression(stmt) && stmt.right === call && ts.isIdentifier(stmt.left) &&
-            stmt.operatorToken.kind === ts.SyntaxKind.EqualsToken) stmt = stmt.parent;
-        if (!(ts.isReturnStatement(stmt) || ts.isExpressionStatement(stmt))) return false;
-        const branch = ts.isBlock(stmt.parent) && stmt.parent.statements[0] === stmt ? stmt.parent : stmt;
-        const gate = branch.parent;
-        if (!ts.isIfStatement(gate) || gate.thenStatement !== branch) return false;
-        const check = gate.expression;
-        if (!ts.isCallExpression(check) || check.questionDotToken || check.arguments.length !== 1 ||
-            !ts.isIdentifier(check.arguments[0]) || symbol(check.arguments[0]) !== symbol(arg) ||
-            !ts.isPropertyAccessExpression(check.expression) || !ts.isIdentifier(check.expression.expression) ||
-            check.expression.expression.text !== 'Number' || check.expression.questionDotToken ||
-            !['isFinite', 'isInteger', 'isSafeInteger'].includes(check.expression.name.text)) return false;
-      }
-    }
-    if (scalarGlobals === undefined) {
-      scalarGlobals = receivers.stablePrototypes();
-      walk(source, item => {
-        if (!scalarGlobals || !(ts.isIdentifier(item) || ts.isStringLiteralLike(item))) return;
-        if (['globalThis', 'global', 'window', 'self', 'constructor', 'Function', 'eval'].includes(item.text))
-          scalarGlobals = false;
-        if (!['String', 'Number'].includes(item.text)) return;
-        const p = item.parent;
-        if (!ts.isIdentifier(item) || symbol(item)) { scalarGlobals = false; return; }
-        if (ts.isCallExpression(p) && p.expression === item) return;
-        if (item.text === 'Number' && ts.isPropertyAccessExpression(p) && p.expression === item &&
-            (['isSafeInteger', 'isInteger', 'isFinite'].includes(p.name.text) &&
-              ts.isCallExpression(p.parent) && p.parent.expression === p ||
-             ['EPSILON', 'MAX_SAFE_INTEGER', 'MIN_SAFE_INTEGER', 'POSITIVE_INFINITY', 'NEGATIVE_INFINITY'].includes(p.name.text))) return;
-        scalarGlobals = false;
-      });
-    }
-    if (!scalarGlobals) return false;
-    const locals = new Set([symbol(param.name)]), matches = new Set();
-    const literal = e => ts.isNumericLiteral(e) || ts.isStringLiteralLike(e);
-    function scalar(e) {
-      if (literal(e)) return true;
-      if (ts.isIdentifier(e)) return locals.has(symbol(e));
-      if (ts.isTemplateExpression(e)) return e.templateSpans.every(span => scalar(span.expression));
-      if (ts.isConditionalExpression(e)) return scalar(e.condition) && scalar(e.whenTrue) && scalar(e.whenFalse);
-      if (ts.isPrefixUnaryExpression(e)) return e.operator === ts.SyntaxKind.MinusToken && scalar(e.operand) ||
-        e.operator === ts.SyntaxKind.ExclamationToken && ts.isIdentifier(e.operand) && matches.has(symbol(e.operand));
-      if (ts.isBinaryExpression(e)) return [ts.SyntaxKind.PlusToken, ts.SyntaxKind.MinusToken, ts.SyntaxKind.LessThanToken,
-        ts.SyntaxKind.GreaterThanToken, ts.SyntaxKind.LessThanEqualsToken, ts.SyntaxKind.GreaterThanEqualsToken]
-        .includes(e.operatorToken.kind) && scalar(e.left) && scalar(e.right);
-      if (ts.isPropertyAccessExpression(e)) return e.name.text === 'length' && scalar(e.expression);
-      if (!ts.isCallExpression(e) || e.questionDotToken) return false;
-      const callee = e.expression, args = e.arguments;
-      if (ts.isIdentifier(callee)) return ['Number', 'String'].includes(callee.text) && args.length === 1 && scalar(args[0]);
-      if (!ts.isPropertyAccessExpression(callee) || callee.questionDotToken || !scalar(callee.expression)) return false;
-      if (callee.name.text === 'replace') return args.length === 2 && ts.isRegularExpressionLiteral(args[0]) && literal(args[1]);
-      return ['repeat', 'includes', 'slice', 'startsWith', 'endsWith'].includes(callee.name.text) && args.every(scalar);
-    }
-    function statement(s) {
-      if (ts.isBlock(s)) return s.statements.every(statement);
-      if (ts.isReturnStatement(s)) return !!s.expression && scalar(s.expression);
-      if (ts.isIfStatement(s)) return scalar(s.expression) && statement(s.thenStatement) &&
-        (!s.elseStatement || statement(s.elseStatement));
-      if (ts.isExpressionStatement(s)) {
-        const e = s.expression;
-        return ts.isBinaryExpression(e) && e.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-          ts.isIdentifier(e.left) && locals.has(symbol(e.left)) && scalar(e.right);
-      }
-      if (!ts.isVariableStatement(s) || !(s.declarationList.flags & ts.NodeFlags.BlockScoped)) return false;
-      return s.declarationList.declarations.every(d => {
-        const e = d.initializer;
-        if (ts.isArrayBindingPattern(d.name)) {
-          if (!e || !ts.isIdentifier(e) || !matches.has(symbol(e))) return false;
-          return d.name.elements.every(part => {
-            if (ts.isOmittedExpression(part)) return true;
-            if (!ts.isIdentifier(part.name) || part.dotDotDotToken || part.initializer && !literal(part.initializer)) return false;
-            locals.add(symbol(part.name));
-            return true;
-          });
-        }
-        if (!ts.isIdentifier(d.name)) return false;
-        if (e && ts.isCallExpression(e) && ts.isPropertyAccessExpression(e.expression) &&
-            e.expression.name.text === 'match' && e.arguments.length === 1 && ts.isRegularExpressionLiteral(e.arguments[0]) &&
-            scalar(e.expression.expression)) matches.add(symbol(d.name));
-        else {
-          if (e && !scalar(e)) return false;
-          locals.add(symbol(d.name));
-        }
-        return true;
-      });
-    }
-    return statement(fn.body);
-  }
   function helperAssertion(call, seen) {
     const declaration = checker.getSymbolAtLocation(call.expression)?.declarations;
     const single = declaration?.length === 1 ? declaration[0] : null;
     const fn = single && ts.isVariableDeclaration(single) ? single.initializer && unwrap(single.initializer) : single;
-    const result = functionAssertion(fn, seen);
-    return result === 'unknown' && scalarFormatter(call, fn) ? 'clean' : result;
+    return functionAssertion(fn, seen);
   }
   // A same-file function or class an identifier names, run through a
   // reference (`xs.forEach(check)`, `.then(check)`, `new Checker()`, a tagged
@@ -631,7 +311,6 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
         const result = referenceAssertion(value, seen);
         if (result === 'asserts') noteAssertion(node); else if (result === 'unknown') unknown = true;
       }
-      if (nativeUtilityCall(node) || fileRead(node)) return;
       const callee = unwrap(node.expression), access = dot(callee);
       if (ts.isIdentifier(callee) && quietKind(callee) === 'expect') { noteAssertion(node); return; }
       if (access && ['soft', 'poll'].includes(access.name) && ts.isIdentifier(unwrap(access.object)) && quietKind(access.object) === 'expect') { noteAssertion(node); return; }
@@ -736,165 +415,7 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
     }
     return false;
   }
-  // A single zero-argument call to the captured native resolve function
-  // can resume work, but is not itself an assertion. This says nothing about
-  // what a continuation asserts or whether the surrounding test terminates.
-  // Some callers give the resolver slot a no-op default. Both possible
-  // values must be inert with respect to assertions, even on an early call.
-  function signalSlot(decl) {
-    if (!(decl.parent.flags & ts.NodeFlags.Let)) return false;
-    const init = decl.initializer;
-    if (!init) return true;
-    if (!ts.isArrowFunction(init) || init.parameters.length || init.modifiers?.length) return false;
-    const body = init.body;
-    return ts.isBlock(body) && !body.statements.length ||
-      ts.isIdentifier(body) && body.text === 'undefined' && !checker.getSymbolAtLocation(body)?.declarations?.length ||
-      ts.isVoidExpression(body) && ts.isNumericLiteral(body.expression) && body.expression.text === '0';
-  }
-  let signalUses;
-  function promiseSignal(call) {
-    if (!ts.isIdentifier(call.expression) || call.arguments.length || call.typeArguments ||
-        call.questionDotToken || !ts.isExpressionStatement(call.parent) ||
-        ['assert', 'assertion', 'expect'].includes(call.expression.text)) return false;
-    const symbol = checker.getSymbolAtLocation(call.expression);
-    const decl = symbol?.declarations?.length === 1 && symbol.declarations[0];
-    if (!decl || !ts.isVariableDeclaration(decl) || !ts.isIdentifier(decl.name) ||
-        !signalSlot(decl) ||
-        !ts.isVariableStatement(decl.parent.parent)) return false;
-    const body = decl.parent.parent.parent;
-    if (!ts.isBlock(body) || !ts.isFunctionLike(body.parent) || !receivers.stablePrototypes()) return false;
-    if (signalUses === undefined) signalUses = indexSignals();
-    const uses = signalUses?.get(symbol);
-    if (!uses || uses.length !== 2 || uses[1] !== call.expression) return false;
-    const assignment = uses[0].parent;
-    if (!ts.isBinaryExpression(assignment) || assignment.left !== uses[0] ||
-        assignment.operatorToken.kind !== ts.SyntaxKind.EqualsToken ||
-        !ts.isIdentifier(assignment.right) ||
-        !ts.isExpressionStatement(assignment.parent)) return false;
-    const block = assignment.parent.parent, executor = block.parent;
-    if (!ts.isBlock(block) || block.statements.length !== 1 || !ts.isArrowFunction(executor) ||
-        executor.modifiers?.length || executor.parameters.length !== 1) return false;
-    const [param] = executor.parameters, creation = executor.parent;
-    if (!ts.isIdentifier(param.name) || param.initializer || param.dotDotDotToken ||
-        checker.getSymbolAtLocation(assignment.right)?.valueDeclaration !== param ||
-        !ts.isNewExpression(creation) || !ts.isIdentifier(creation.expression) ||
-        creation.expression.text !== 'Promise' || creation.arguments?.length !== 1 ||
-        creation.arguments[0] !== executor) return false;
-    const result = creation.parent;
-    if (!ts.isVariableDeclaration(result) || !ts.isIdentifier(result.name) || result.initializer !== creation ||
-        !(result.parent.flags & ts.NodeFlags.Const) || result.parent.parent.parent !== body ||
-        decl.end >= creation.getStart(source) || call.getStart(source) <= result.end) return false;
-    return true;
-  }
-  // Index eligible local lets once. A third use (even an alias or a
-  // shorthand property) disqualifies the binding instead of expanding it.
-  function indexSignals() {
-    const uses = new Map();
-    let safe = true;
-    walk(source, id => {
-      if (!safe || !(ts.isIdentifier(id) || ts.isStringLiteralLike(id))) return;
-      const parent = id.parent;
-      if (['globalThis', 'global', 'self', 'window', 'eval', 'constructor', 'Function'].includes(id.text))
-        safe = false;
-      if (id.text === 'Promise' && !(ts.isNewExpression(parent) && parent.expression === id &&
-          ts.isIdentifier(id) && !checker.getSymbolAtLocation(id))) safe = false;
-      if (!ts.isIdentifier(id)) return;
-      const symbol = ts.isShorthandPropertyAssignment(parent) && parent.name === id ?
-        checker.getShorthandAssignmentValueSymbol(parent) : checker.getSymbolAtLocation(id);
-      const decl = symbol?.valueDeclaration;
-      if (!decl || !ts.isVariableDeclaration(decl) || decl.name === id || !signalSlot(decl)) return;
-      if (!uses.has(symbol)) uses.set(symbol, []);
-      const refs = uses.get(symbol);
-      if (refs.length < 3) refs.push(id);
-    });
-    return safe ? uses : null;
-  }
-  // Match the result of expect(subject), not a function called "assertion".
-  // Only the immediately following if can consume it, once on each
-  // present path. A missing else still represents a potential bypass.
-  function storedMatchers(statement) {
-    const block = statement.parent;
-    if (!ts.isBlock(block)) return null;
-    const previous = block.statements[block.statements.indexOf(statement) - 1];
-    if (!previous || !ts.isVariableStatement(previous) ||
-        !(previous.declarationList.flags & ts.NodeFlags.Const) ||
-        previous.declarationList.declarations.length !== 1) return null;
-    const decl = previous.declarationList.declarations[0], init = decl.initializer;
-    if (!ts.isIdentifier(decl.name) || !init || !ts.isCallExpression(init) ||
-        !ts.isIdentifier(init.expression) || init.arguments.length !== 1 ||
-        ts.isSpreadElement(init.arguments[0]) || !directExpect(init)) return null;
-    const binding = checker.getSymbolAtLocation(decl.name);
-    const factory = checker.getSymbolAtLocation(init.expression);
-    if (binding?.declarations?.length !== 1 || !factory || !receivers.stablePrototypes() ||
-        isWritten(source, checker, factory, { properties: true })) return null;
-    const spec = factory.declarations[0], origin = spec.parent.parent.parent;
-    if (!ts.isImportDeclaration(origin) || !ts.isStringLiteral(origin.moduleSpecifier) ||
-        origin.moduleSpecifier.text !== '@playwright/test' || source.statements.some(item =>
-          item !== origin && ts.isImportDeclaration(item) && item.moduleSpecifier.text === origin.moduleSpecifier.text) ||
-        spec.parent.elements.some(other => other !== spec && (other.propertyName ?? other.name).text === 'expect')) return null;
-    const calls = new Set(), reads = new Set();
-    for (const branch of [statement.thenStatement, statement.elseStatement]) {
-      if (!branch) continue;
-      const line = ts.isBlock(branch) && branch.statements.length === 1 ? branch.statements[0] : branch;
-      if (!ts.isExpressionStatement(line) || !ts.isAwaitExpression(line.expression)) return null;
-      const call = line.expression.expression;
-      if (!ts.isCallExpression(call) || call.questionDotToken || call.typeArguments ||
-          !ts.isPropertyAccessExpression(call.expression) || call.expression.questionDotToken) return null;
-      const method = call.expression.name.text;
-      if (['toHaveClass', 'toHaveText', 'toContainText'].includes(method)) {
-        if (call.arguments.length !== 1 || !(ts.isStringLiteralLike(call.arguments[0]) ||
-            ts.isRegularExpressionLiteral(call.arguments[0]))) return null;
-      } else if (!['toBeVisible', 'toBeHidden', 'toBeEnabled', 'toBeDisabled'].includes(method) ||
-          call.arguments.length) return null;
-      let owner = call.expression.expression;
-      if (ts.isPropertyAccessExpression(owner) && !owner.questionDotToken && owner.name.text === 'not')
-        owner = owner.expression;
-      if (!ts.isIdentifier(owner) || checker.getSymbolAtLocation(owner) !== binding) return null;
-      reads.add(owner);
-      calls.add(call);
-    }
-    let closed = true;
-    walk(source, id => {
-      if (!closed || !ts.isIdentifier(id) || id === decl.name || reads.has(id)) return;
-      const parent = id.parent;
-      const symbol = ts.isShorthandPropertyAssignment(parent) && parent.name === id ?
-        checker.getShorthandAssignmentValueSymbol(parent) : checker.getSymbolAtLocation(id);
-      if (symbol === binding) closed = false;
-      if (symbol !== factory || ts.isImportSpecifier(parent)) return;
-      if (ts.isCallExpression(parent) && parent.expression === id && !parent.questionDotToken) return;
-      if (ts.isPropertyAccessExpression(parent) && parent.expression === id && !parent.questionDotToken &&
-          ['poll', 'soft'].includes(parent.name.text) && ts.isCallExpression(parent.parent) &&
-          parent.parent.expression === parent) return;
-      closed = false;
-    });
-    if (!closed) return null;
-    // Do not clear a two-arm gate on the strength of two matchers
-    // when the test observes the state that selects its own expectation.
-    // Limit that proof to a separate, locally unwritten parameter.
-    function separateFlag() {
-      const flag = statement.expression;
-      if (!ts.isIdentifier(flag)) return null;
-      const symbol = checker.getSymbolAtLocation(flag);
-      const param = symbol?.declarations?.length === 1 && symbol.declarations[0];
-      if (!param || !ts.isParameter(param) || !ts.isIdentifier(param.name) || param.dotDotDotToken ||
-          param.parent !== ts.getContainingFunction(statement) ||
-          param.initializer && ![ts.SyntaxKind.TrueKeyword, ts.SyntaxKind.FalseKeyword].includes(param.initializer.kind) ||
-          isWritten(source, checker, symbol, { properties: true })) return null;
-      let linked = false;
-      walk(init.arguments[0], id => {
-        if (ts.isIdentifier(id) && id.text === flag.text) linked = true;
-      });
-      return !linked;
-    }
-    if (statement.elseStatement && !separateFlag()) {
-      // A negated matcher has an extra property access and can bypass
-      // generic assertion-name checks. Keep the uncertainty at the gate.
-      diagnostic(statement.expression, '#5a stored matcher branches require independent condition evidence');
-      return null;
-    }
-    return calls;
-  }
-  function assertionIn(root, stored = null) {
+  function assertionIn(root) {
     let found = false;
     function visit(node) {
       if (ts.isFunctionLike(node)) {
@@ -906,8 +427,6 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
         return;
       }
       if (ts.isCallExpression(node) && !node.questionDotToken) {
-        if (stored?.has(node)) found = true;
-        if (promiseSignal(node)) return;
         const access = dot(node.expression);
         const callee = unwrap(node.expression);
         const expectShape = ts.isIdentifier(callee) ||
@@ -926,7 +445,7 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
           else if (access && ['soft', 'poll', 'configure'].includes(access.name) && kind(access.object) === 'expect')
             diagnostic(node, '#5a expect wrapper/modifier provenance is outside this direct-call slice');
           const name = unwrap(access?.object ?? node.expression);
-          if (!stored?.has(node) && ts.isIdentifier(name) && ['assert', 'assertion'].includes(name.text))
+          if (ts.isIdentifier(name) && ['assert', 'assertion'].includes(name.text))
             diagnostic(node, '#5a generic assert/assertion provenance is outside this proven-framework slice');
           if (ts.isIdentifier(node.expression) && !locatorOnlyCall(node)) {
             const declarations = checker.getSymbolAtLocation(node.expression)?.declarations ?? [];
@@ -1529,220 +1048,10 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
     }
     return config(condition, 0) && read;
   }
-  // A hook can attach an artifact without asserting on its contents.
-  // Require the hook's own TestInfo and a single use. In particular, a
-  // callback or helper that builds the attachment may itself assert.
-  function attachmentOnly(branch) {
-    if (!ts.isBlock(branch) || branch.statements.length !== 1) return false;
-    const statement = branch.statements[0];
-    if (!ts.isExpressionStatement(statement) || !ts.isAwaitExpression(statement.expression)) return false;
-    const call = statement.expression.expression;
-    if (!ts.isCallExpression(call) || call.questionDotToken || call.arguments.length !== 2 ||
-        !ts.isStringLiteral(call.arguments[0]) || !ts.isObjectLiteralExpression(call.arguments[1])) return false;
-    const method = dot(call.expression);
-    if (method?.name !== 'attach' || !ts.isIdentifier(method.object)) return false;
-    const fields = new Set();
-    for (const item of call.arguments[1].properties) {
-      if (!ts.isPropertyAssignment(item) || !ts.isIdentifier(item.name) ||
-          !['path', 'body', 'contentType'].includes(item.name.text) || fields.has(item.name.text) ||
-          !(ts.isIdentifier(item.initializer) || ts.isStringLiteral(item.initializer))) return false;
-      fields.add(item.name.text);
-    }
-    if (fields.has('path') === fields.has('body')) return false;
-    const fn = branch.parent.parent?.parent;
-    if (!fn || !(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) || fn.asteriskToken ||
-        fn.parameters.length !== 2 || fn.body !== branch.parent.parent) return false;
-    const info = fn.parameters[1], registration = fn.parent;
-    if (!ts.isIdentifier(info.name) || info.initializer || info.dotDotDotToken ||
-        !ts.isCallExpression(registration) || registration.questionDotToken ||
-        registration.arguments.length !== 1 || registration.arguments[0] !== fn) return false;
-    const hook = dot(registration.expression);
-    if (!hook || !['beforeEach', 'afterEach'].includes(hook.name) || !ts.isIdentifier(hook.object)) return false;
-    const binding = checker.getSymbolAtLocation(hook.object);
-    if (!binding || binding.declarations?.length !== 1 || !ts.isImportSpecifier(binding.declarations[0]) ||
-        binding.declarations[0].isTypeOnly || binding.declarations[0].parent.parent.isTypeOnly) return false;
-    const test = scope.expression(filename, hook.object);
-    if (!test.complete || test.extended || test.kind !== 'playwright-test' ||
-        isWritten(source, checker, binding, { properties: true })) return false;
-    const symbol = checker.getSymbolAtLocation(info.name);
-    if (!symbol || symbol.declarations?.length !== 1 || symbol !== checker.getSymbolAtLocation(method.object)) return false;
-    let isolated = true;
-    walk(fn, node => {
-      if (!ts.isIdentifier(node) || node === info.name || node === method.object) return;
-      if (node.text === info.name.text || node.text === 'arguments' || node.text === 'eval') isolated = false;
-    });
-    return isolated;
-  }
-  const { appendOnly } = failureCollector(receivers);
-  // An awaited pass-through followed by a bare return has no assertion
-  // on this path. Do not generalize this to other Route methods, custom
-  // arguments or a Route that could escape to another function.
-  function routePassThrough(branch) {
-    if (!ts.isBlock(branch) || branch.statements.length !== 2) return false;
-    const [line, exit] = branch.statements;
-    if (!ts.isReturnStatement(exit) || exit.expression || !ts.isExpressionStatement(line) ||
-        !ts.isAwaitExpression(line.expression)) return false;
-    const call = line.expression.expression;
-    if (!ts.isCallExpression(call) || call.questionDotToken ||
-        !ts.isPropertyAccessExpression(call.expression) || call.expression.questionDotToken) return false;
-    const route = call.expression.expression;
-    if (!ts.isIdentifier(route) || !routeParameter(route)) return false;
-    const symbol = checker.getSymbolAtLocation(route), param = symbol.declarations[0];
-    const handler = param.parent;
-    if (param.initializer) return false;
-    if (call.expression.name.text === 'fulfill') {
-      const options = call.arguments[0];
-      if (call.arguments.length !== 1 || !ts.isObjectLiteralExpression(options) ||
-          options.properties.length !== 1) return false;
-      const prop = options.properties[0];
-      if (!ts.isShorthandPropertyAssignment(prop) || prop.objectAssignmentInitializer || prop.name.text !== 'response')
-        return false;
-      const binding = checker.getShorthandAssignmentValueSymbol(prop);
-      const response = binding?.declarations?.length === 1 && binding.declarations[0];
-      if (!response || !ts.isVariableDeclaration(response) ||
-          !(response.parent.flags & ts.NodeFlags.Const) || !response.initializer || !ts.isAwaitExpression(response.initializer) ||
-          response.parent.parent.parent !== handler.body || response.end >= branch.pos) return false;
-      const fetch = response.initializer.expression;
-      if (!ts.isCallExpression(fetch) || fetch.questionDotToken || fetch.arguments.length ||
-          !ts.isPropertyAccessExpression(fetch.expression) || fetch.expression.questionDotToken ||
-          fetch.expression.name.text !== 'fetch' || checker.getSymbolAtLocation(fetch.expression.expression) !== symbol)
-        return false;
-    } else if (call.expression.name.text !== 'continue' || call.arguments.length !== 0) return false;
-    let safe = true;
-    walk(handler, ref => {
-      if (!safe || !ts.isIdentifier(ref) || ref === param.name) return;
-      const access = ref.parent;
-      if (ref.text === 'arguments' || ref.text === 'eval' ||
-          ts.isShorthandPropertyAssignment(access) && checker.getShorthandAssignmentValueSymbol(access) === symbol)
-        safe = false;
-      if (checker.getSymbolAtLocation(ref) !== symbol) return;
-      if (!ts.isPropertyAccessExpression(access) || access.expression !== ref || access.questionDotToken ||
-          !['request','fetch','fallback','abort','continue','fulfill'].includes(access.name.text) ||
-          !ts.isCallExpression(access.parent) || access.parent.expression !== access || access.parent.questionDotToken)
-        safe = false;
-    });
-    return safe;
-  }
-  // Subtraction already produces a numeric value (or throws). Only
-  // classify the surrounding native call, never its arguments or siblings.
-  let mathIsolated;
-  function absoluteDifference(call) {
-    const access = call.expression;
-    if (!ts.isPropertyAccessExpression(access) || access.questionDotToken || call.questionDotToken ||
-        !ts.isIdentifier(access.expression) || access.expression.text !== 'Math' ||
-        access.name.text !== 'abs' || call.arguments.length !== 1 || call.typeArguments) return false;
-    const delta = call.arguments[0];
-    if (!ts.isBinaryExpression(delta) || delta.operatorToken.kind !== ts.SyntaxKind.MinusToken) return false;
-    if (mathIsolated !== undefined) return mathIsolated;
-    let safe = true;
-    walk(source, item => {
-      if (!safe) return;
-      if (ts.isWithStatement(item) || ts.isElementAccessExpression(item) ||
-          ts.isIdentifier(item) && ['eval', 'Function', 'globalThis', 'global', 'self', 'prototype',
-            '__proto__', 'getPrototypeOf', 'setPrototypeOf'].includes(item.text)) { safe = false; return; }
-      if (!ts.isIdentifier(item)) return;
-      if (item.text === 'window') {
-        // A direct read of an unrelated named property is not a global
-        // namespace alias. Reject window.Math, destructuring and escapes.
-        let ref = item;
-        while (ts.isAsExpression(ref.parent) || ts.isParenthesizedExpression(ref.parent)) ref = ref.parent;
-        safe = ts.isPropertyAccessExpression(ref.parent) && ref.parent.expression === ref &&
-          !['Math', 'globalThis', 'window', 'self'].includes(ref.parent.name.text);
-        return;
-      }
-      if (item.text !== 'Math') return;
-      const prop = item.parent;
-      safe = !checker.getSymbolAtLocation(item) && ts.isPropertyAccessExpression(prop) &&
-        prop.expression === item && !prop.questionDotToken &&
-        (['E', 'LN2', 'LN10', 'LOG2E', 'LOG10E', 'PI', 'SQRT1_2', 'SQRT2'].includes(prop.name.text) &&
-          ts.isPrefixUnaryExpression(prop.parent) &&
-          [ts.SyntaxKind.PlusToken, ts.SyntaxKind.MinusToken].includes(prop.parent.operator) ||
-         prop.name.text === 'abs' && ts.isCallExpression(prop.parent) &&
-          prop.parent.expression === prop && !prop.parent.questionDotToken);
-    });
-    mathIsolated = safe;
-    return safe;
-  }
-  // A clean helper verdict alone does not prove that an awaited gate is
-  // action-only. Check the entire statement sequence and all its callers.
-  const interactions = new Map();
-  function interactionCall(call) {
-    if (call.questionDotToken || call.typeArguments || !ts.isIdentifier(call.expression) ||
-        !ts.isAwaitExpression(call.parent) || !ts.isExpressionStatement(call.parent.parent)) return false;
-    const declarations = checker.getSymbolAtLocation(call.expression)?.declarations;
-    const decl = declarations?.length === 1 && declarations[0];
-    const fn = decl && ts.isVariableDeclaration(decl) ? decl.initializer : decl;
-    if (!fn || !gateHelper(fn) || !ts.isBlock(fn.body) ||
-        !fn.modifiers?.some(m => m.kind === ts.SyntaxKind.AsyncKeyword) ||
-        !receivers.helperCalls(fn)?.includes(call)) return false;
-    if (!interactions.has(fn)) interactions.set(fn, interactionSequence(fn));
-    return interactions.get(fn);
-  }
-  function interactionSequence(fn) {
-    const inputs = new Map();
-    for (const param of fn.parameters) {
-      if (!ts.isIdentifier(param.name) || param.initializer || param.dotDotDotToken || param.questionToken) return false;
-      const symbol = checker.getSymbolAtLocation(param.name);
-      if (symbol?.declarations?.length !== 1) return false;
-      inputs.set(symbol, fn.parameters.indexOf(param));
-    }
-    const sites = receivers.helperCalls(fn);
-    if (sites.some(site => site.arguments.length !== inputs.size || site.arguments.some(ts.isSpreadElement))) return false;
-    function receiver(ref, kind) {
-      if (!ts.isIdentifier(ref)) return false;
-      const index = inputs.get(checker.getSymbolAtLocation(ref));
-      return index !== undefined && quietKind(ref) === kind &&
-        sites.every(site => quietKind(site.arguments[index]) === kind);
-    }
-    const pending = new Set();
-    let acted = false;
-    for (const line of fn.body.statements) {
-      if (ts.isVariableStatement(line)) {
-        const list = line.declarationList;
-        if ((list.flags & ts.NodeFlags.BlockScoped) !== ts.NodeFlags.Const || list.declarations.length !== 1) return false;
-        const {name, initializer: wait} = list.declarations[0];
-        if (!ts.isIdentifier(name) || !wait || !ts.isCallExpression(wait) || wait.questionDotToken || wait.typeArguments ||
-            !ts.isPropertyAccessExpression(wait.expression) || wait.expression.questionDotToken ||
-            wait.expression.name.text !== 'waitForResponse' || !receiver(wait.expression.expression, 'page')) return false;
-        const [filter, options] = wait.arguments;
-        if (!filter || !ts.isArrowFunction(filter) || filter.parameters.length !== 1 || filter.modifiers?.length ||
-            wait.arguments.length > 2) return false;
-        if (options) {
-          if (!ts.isObjectLiteralExpression(options) || options.properties.length !== 1) return false;
-          const prop = options.properties[0];
-          if (!ts.isPropertyAssignment(prop) || !ts.isIdentifier(prop.name) || prop.name.text !== 'timeout' ||
-              !ts.isNumericLiteral(prop.initializer)) return false;
-        }
-        const symbol = checker.getSymbolAtLocation(filter.parameters[0].name);
-        const binding = checker.getSymbolAtLocation(name);
-        if (!symbol || !responseFilter(filter.body, symbol) || binding?.declarations?.length !== 1) return false;
-        pending.add(binding);
-        continue;
-      }
-      if (!ts.isExpressionStatement(line) || !ts.isAwaitExpression(line.expression)) return false;
-      const op = line.expression.expression;
-      if (ts.isIdentifier(op) && pending.delete(checker.getSymbolAtLocation(op))) continue;
-      if (!ts.isCallExpression(op) || op.questionDotToken || op.typeArguments || op.arguments.length ||
-          !ts.isPropertyAccessExpression(op.expression) || op.expression.questionDotToken ||
-          !['click','focus','blur','check','uncheck','hover','dblclick','tap'].includes(op.expression.name.text) ||
-          !receiver(op.expression.expression, 'locator')) return false;
-      acted = true;
-    }
-    return acted && !pending.size;
-  }
   function proveActionOnly(branch) {
-    if (routePassThrough(branch)) return true;
-    let proven = true, checkedBuiltin = false, unknownConstruction = false;
-    let difference = false, returns = false;
+    let proven = true;
     walk(branch, node => {
-      if (!proven) return;
-      if (ts.isReturnStatement(node)) returns = true;
-      if (ts.isNewExpression(node) && !receivers.ambientError(node.expression) ||
-          ts.isTaggedTemplateExpression(node)) unknownConstruction = true;
-      if (!ts.isCallExpression(node)) return;
-      if (interactionCall(node)) { checkedBuiltin = true; return; }
-      if (absoluteDifference(node)) { difference = true; return; }
-      if (receivers.responseMessageRead(node)) { checkedBuiltin = true; return; }
+      if (!proven || !ts.isCallExpression(node)) return;
       let root = unwrap(node.expression);
       while (ts.isPropertyAccessExpression(root) || ts.isCallExpression(root) || ts.isElementAccessExpression(root))
         root = unwrap(ts.isCallExpression(root) ? root.expression : root.expression);
@@ -1751,84 +1060,7 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
       const value = receivers.expression(root);
       if (!value.complete || !['page', 'locator'].includes(value.kind)) proven = false;
     });
-    if (!proven || ((checkedBuiltin || difference) && unknownConstruction)) return false;
-    if (difference && returns) {
-      // A successful tolerance check may return before a later assertion.
-      // Only accept a fail-closed helper with no apparent assertion to skip.
-      let fn = branch.parent;
-      while (fn && !ts.isFunctionLike(fn)) fn = fn.parent;
-      if (!fn?.body || !ts.isBlock(fn.body) || !fn.body.statements.length ||
-          !ts.isThrowStatement(fn.body.statements.at(-1))) return false;
-      // Only this branch may return successfully. Reject alternate exits
-      // and assertion references without reclassifying unrelated receivers.
-      walk(fn.body, node => {
-        if (ts.isTryStatement(node) || ts.isReturnStatement(node) &&
-            (node.expression || node.pos < branch.pos || node.end > branch.end) ||
-            ts.isIdentifier(node) && ['expect', 'assert', 'assertion', 'should'].includes(node.text))
-          proven = false;
-      });
-    }
     return proven;
-  }
-  // A direct skip with a literal true condition ends the current test as
-  // skipped. On the other path the test continues normally. Neither path
-  // can pass by returning early, irrespective of the condition's receiver.
-  // Keep this separate from #3 catch recovery and #11c skip review.
-  const runnerUses = new Map();
-  function directRunner(symbol) {
-    if (runnerUses.has(symbol)) return runnerUses.get(symbol);
-    const spec = symbol?.declarations?.length === 1 && symbol.declarations[0];
-    if (!spec || !ts.isImportSpecifier(spec) || spec.isTypeOnly || spec.parent.parent.isTypeOnly ||
-        (spec.propertyName ?? spec.name).text !== 'test' ||
-        spec.parent.parent.parent.moduleSpecifier.text !== '@playwright/test' ||
-        isWritten(source, checker, symbol, { properties: true })) return false;
-    let safe = true;
-    walk(source, item => {
-      if (!safe || item === spec.name) return;
-      if (ts.isExportSpecifier(item) && (item.propertyName ?? item.name).text === spec.name.text ||
-          ts.isImportDeclaration(item) && item.importClause?.name &&
-          ['@playwright/test', 'playwright/test', 'playwright'].includes(item.moduleSpecifier.text) ||
-          ts.isWithStatement(item) || ts.isCallExpression(item) && item.expression.kind === ts.SyntaxKind.ImportKeyword ||
-          ts.isNamespaceImport(item) || ts.isImportEqualsDeclaration(item)) { safe = false; return; }
-      if (!ts.isIdentifier(item)) return;
-      const use = item.parent;
-      if (['eval', 'require'].includes(item.text) || ts.isShorthandPropertyAssignment(use) &&
-          checker.getShorthandAssignmentValueSymbol(use) === symbol) { safe = false; return; }
-      if (ts.isImportSpecifier(use) && use !== spec && ['test', 'default'].includes((use.propertyName ?? use.name).text)) {
-        safe = false; return;
-      }
-      if (checker.getSymbolAtLocation(item) !== symbol) return;
-      let callee = item;
-      if (ts.isPropertyAccessExpression(use) && use.expression === item && !use.questionDotToken &&
-          ['describe','beforeEach','afterEach','beforeAll','afterAll','info','skip','fixme'].includes(use.name.text)) {
-        callee = use;
-        if (use.name.text === 'describe' && ts.isPropertyAccessExpression(use.parent) &&
-            !use.parent.questionDotToken && use.parent.name.text === 'configure') callee = use.parent;
-      }
-      const call = callee.parent;
-      if (!ts.isCallExpression(call) || call.expression !== callee || call.questionDotToken) safe = false;
-    });
-    runnerUses.set(symbol, safe);
-    return safe;
-  }
-  function skipsCurrentTest(statement) {
-    const branch = statement.thenStatement;
-    if (statement.elseStatement || !ts.isBlock(branch) || branch.statements.length !== 2) return false;
-    const [first, exit] = branch.statements;
-    if (!ts.isReturnStatement(exit) || exit.expression || !ts.isExpressionStatement(first)) return false;
-    const call = first.expression;
-    if (!ts.isCallExpression(call) || call.questionDotToken || call.arguments.length !== 2 ||
-        call.arguments[0].kind !== ts.SyntaxKind.TrueKeyword || !ts.isStringLiteralLike(call.arguments[1]) ||
-        !call.arguments[1].text.trim() || !ts.isPropertyAccessExpression(call.expression) ||
-        call.expression.questionDotToken || !['skip', 'fixme'].includes(call.expression.name.text)) return false;
-    const runner = call.expression.expression, fn = statement.parent.parent;
-    if (!ts.isIdentifier(runner) || !fn || !ts.isArrowFunction(fn) || fn.body !== statement.parent ||
-        !ts.isCallExpression(fn.parent) || fn.parent.questionDotToken || fn.parent.arguments.length !== 2 ||
-        fn.parent.arguments[1] !== fn || !ts.isStringLiteralLike(fn.parent.arguments[0]) ||
-        !ts.isIdentifier(fn.parent.expression)) return false;
-    const symbol = checker.getSymbolAtLocation(runner);
-    return !!symbol && checker.getSymbolAtLocation(fn.parent.expression) === symbol &&
-      testRoot(runner) && testRoot(fn.parent.expression) && directRunner(symbol);
   }
   function booleanCondition(statement, pending) {
     function visit(node) {
@@ -3096,16 +2328,14 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
     if (ts.isIfStatement(node)) earlyReturnGate(node);
     if (ts.isIfStatement(node)) {
       const before = diagnostics.length, pending = [];
-      const terminalSkip = skipsCurrentTest(node);
-      if (!terminalSkip) booleanCondition(node, pending);
+      booleanCondition(node, pending);
       const conditionEnd = diagnostics.length;
       // Calls into readable helper, page-object and custom-command bodies
       // count as assertions only under a UI state-read gate.
       const gateRead = stateRead(node.expression, localState);
       stateGate = gateRead === 'proven';
-      const stored = storedMatchers(node);
-      const thenAssertion = assertionIn(node.thenStatement, stored);
-      const elseAssertion = Boolean(node.elseStatement && !ts.isIfStatement(node.elseStatement) && assertionIn(node.elseStatement, stored));
+      const thenAssertion = assertionIn(node.thenStatement);
+      const elseAssertion = Boolean(node.elseStatement && !ts.isIfStatement(node.elseStatement) && assertionIn(node.elseStatement));
       stateGate = false;
       // A state read the scanner cannot prove over a branch that asserts only
       // through a readable helper or page-object method: the gate stays open.
@@ -3124,11 +2354,11 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
       // "Assertion-free" must be proven: every call in the branch acts on a
       // proven Page or Locator, or is console output. An unresolved helper
       // (an imported screenshot check, say) may assert, so it keeps the gate.
-      const actionOnly = branch => !branch || proveActionOnly(branch) || attachmentOnly(branch) || appendOnly(branch);
+      const actionOnly = branch => !branch || proveActionOnly(branch);
       // An else that throws on every path fails the test whenever the
       // asserting branch is skipped, so the condition gates nothing.
       const elseFails = thenAssertion && !elseAssertion && throwsOnEveryPath(node.elseStatement);
-      const notBypass = terminalSkip || thenAssertion && elseAssertion || elseFails ||
+      const notBypass = thenAssertion && elseAssertion || elseFails ||
         !thenAssertion && !elseAssertion && actionOnly(node.thenStatement) && actionOnly(node.elseStatement);
       const recorded = findings.length;
       if (!notBypass) for (const [anchor, variant] of pending) record(anchor, variant);
@@ -3154,7 +2384,7 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
       // together with the condition-read anchors recorded for the same if.
       const gated = findings.at(-1);
       if (gated?.variant === 'conditional-assertion' && gated.start === node.getStart(source) &&
-          diagnostics.length === before && !stored && confirmedGate(node)) {
+          diagnostics.length === before && confirmedGate(node)) {
         for (const finding of findings.slice(recorded)) {
           finding.disposition = 'confirmed';
           finding.evidence = { kind: 'state-read-gates-every-assertion' };

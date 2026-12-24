@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
 import fs from 'node:fs';
-import { previousReview, reviewView } from './review-view.mjs';
+import { reviewView } from './review-view.mjs';
 import { createSourcePool, withSharedSource } from './source.mjs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -156,7 +156,7 @@ const SCAN_MODES = {
 
 function argumentsFor(argv) {
   // --help anywhere is help, unless it is the value of an option that takes one.
-  const takesValue = ['--changed-lines', '--review-call', '--format', '--fail-on', '--report-file', '--trust-module'];
+  const takesValue = ['--changed-lines', '--format', '--fail-on', '--report-file', '--trust-module'];
   if (argv.some((arg, index) => ['--help', '-h'].includes(arg) && !takesValue.includes(argv[index - 1]))) return null;
   // Retired backend controls are rejected, including formerly inert values.
   for (const key of Object.keys(process.env)) {
@@ -166,7 +166,7 @@ function argumentsFor(argv) {
   let root, failOn = process.env.E2E_SMELL_FAIL_ON || 'p0', experimental, seenPolicy = false, projectEslintEnabled = false, trustProject = false;
   let format = 'json', seenFormat = false, reportFile, verbose = false, allowIncomplete = false, priority = false;
   const trustModules = [];
-  const view = { explain: false, previous: false, lines: [], calls: [] };
+  const view = { explain: false, lines: [] };
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index];
     if (Object.hasOwn(SCAN_MODES, arg) && !experimental) experimental = arg;
@@ -175,11 +175,10 @@ function argumentsFor(argv) {
     else if (arg === '--verbose' && !verbose) verbose = true;
     else if (arg === '--allow-incomplete' && !allowIncomplete) allowIncomplete = true;
     else if (arg === '--explain' && !view.explain) view.explain = true;
-    else if (arg === '--previous-review' && !view.previous) view.previous = true;
-    else if (arg === '--changed-lines' || arg === '--review-call') {
+    else if (arg === '--changed-lines') {
       const value = argv[++index];
       if (!value || value.startsWith('-')) throw new Error(arg + ' needs a value');
-      (arg === '--changed-lines' ? view.lines : view.calls).push(value);
+      view.lines.push(value);
     }
     else if (arg === '--priority' && !priority) priority = true;
     else if (arg === '--trust-module') {
@@ -213,7 +212,7 @@ function argumentsFor(argv) {
   if (allowIncomplete && !mode.scan) throw new Error('--allow-incomplete requires --scan');
   if (priority && !mode.scan) throw new Error('--priority requires --scan');
   if (trustModules.length && !mode.scan) throw new Error('--trust-module requires --scan');
-  const requested = view.explain || view.previous || view.lines.length || view.calls.length;
+  const requested = view.explain || view.lines.length;
   if (requested && (!mode.scan || format !== 'json')) throw new Error('Review options require scan --format json');
   return { view: requested ? view : null, root, failOn, mode, projectEslintEnabled, format, reportFile, verbose, allowIncomplete, priority, trustModules };
 }
@@ -250,7 +249,6 @@ if (process.argv.slice(2).includes('--check-report')) {
   // `scan.sh --help` and `e2e-skills scan --help` describe the scan contract, not the development modes.
   if (!args) process.stdout.write(process.argv.includes('--scan') ? SCAN_HELP : HELP);
   else {
-    const prior = args.view?.previous ? await previousReview() : null;
     const scanContract = args.mode.scan;
     // A mistyped path is a missing input: no report, the plain reason and the usage (exit 2).
     if (scanContract) {
@@ -559,7 +557,7 @@ if (process.argv.slice(2).includes('--check-report')) {
       duplicates: deduplicated.duplicates.map(({ finding, retained, reason, ruleClass }) => ({
         finding: publicFinding(finding), retained: publicFinding(retained), reason, ruleClass })),
       suppressed: suppressed.map(publicFinding), ...(!bounded ? summary : {}) };
-    if (args.view) report.reviewView = reviewView(report, sources, args.view, prior);
+    if (args.view) report.reviewView = reviewView(report, sources, args.view);
     // --allow-incomplete can exit 0; say on stderr, in either format, that this is not a clean result.
     const warning = args.allowIncomplete ? incompleteWarning(report) : null;
     if (warning) process.stderr.write(`${warning}\n`);

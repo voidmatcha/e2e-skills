@@ -32,4 +32,5 @@ An earlier set of 20 other repositories compared the long skill body with the sa
 - The 20 repositories were also used to choose the final wording from four candidates, by totals only. Treat the figures as a check, not as an estimate for new repositories.
 - Every known gap is of the kind the skill asks about. Flaky waits, slow tests and style are not measured.
 - Small folders, Codex models and one run per cell. The short text was not measured on Claude or on large suites.
+- The measured text had one more line, a pointer to a helper script for full audits. We removed the script and that line before the release and did not repeat the runs.
 - The ordering rule was not given to the plain agent. Its advantage in the top three comes from that rule, and you can get much of it by writing those two lines in your own prompt.

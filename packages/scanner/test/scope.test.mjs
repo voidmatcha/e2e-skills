@@ -460,30 +460,6 @@ test('a locally shadowed module does not contaminate an independent ESM re-expor
   assert.equal(binding(scope, 'consumer.ts', 'test').kind, 'playwright-test');
 });
 
-test('pinned export chains resolve independently of query order and depth', () => {
-  const files = { 'case.ts': '', 'origin.ts': 'export async function run() {}' };
-  for (let i = 0; i < 14; i++)
-    files['step'+i+'.ts'] = "export { run } from './"+(i ? 'step'+(i-1) : 'origin')+"';";
-  for (const order of [['step13','origin'], ['origin','step13']]) {
-    const { scope } = fixture(files);
-    const pair = order.map(name => scope.importedFunction(path.join(root,'case.ts'), './'+name, 'run'));
-    assert.deepEqual(pair.map(hit => hit?.file), order.map(() => path.join(root,'origin.ts')));
-    assert.equal(pair[0].fn, pair[1].fn);
-  }
-});
-
-test('named import then export follows the same pinned symbol across renamed edges', () => {
-  const { scope } = fixture({
-    'case.ts':'',
-    'entry.ts':"import { execute as impl } from './mid'; export { impl as perform };",
-    'mid.ts':"export { run as execute } from './origin';",
-    'origin.ts':'export const run = async () => true;',
-  });
-  const hit = scope.importedFunction(path.join(root,'case.ts'), './entry', 'perform');
-  assert.equal(hit?.file,path.join(root,'origin.ts'));
-  assert.equal(hit.fn.getText(),'async () => true');
-});
-
 test('unresolved, ambiguous, cyclic, type-only and modified bindings stay opaque', () => {
   for (const entry of [
     "export { run } from './absent';",
@@ -517,14 +493,6 @@ function queryProof(helper = scopedQuery, args = "page, 'Name', 'side'") {
   return scope.called(file,call);
 }
 
-test('all alternatives of a scoped query remain relative to the call argument', () => {
-  for (const args of ["page, 'Name'", "page, 'Name', 'side'"]) {
-    assert.deepEqual(queryProof(scopedQuery,args)?.chains,[
-      { root:{parameter:0}, steps:['getByTestId','getByLabel','first'] },
-      { root:{parameter:0}, steps:['getByLabel','first'] },
-    ]);
-  }
-});
 test('a foreign branch, mutation, dynamic input or escape defeats a scoped query', () => {
   for (const [before,after] of [
     [': owner;',': other;'],[': owner;',': label;'],[': owner;',': owner.frameLocator("frame");'],
@@ -545,37 +513,3 @@ test('a foreign branch, mutation, dynamic input or escape defeats a scoped query
     assert.equal(queryProof(scopedQuery,args),null,args);
 });
 
-test('a joined query needs an actual fixture and an assertion on just one path', async () => {
-  const { conditionalAssertions } = await import('../src/conditional-assertions.mjs');
-  const file = path.join(root, 'case.spec.ts');
-  const source = `import { test, expect } from '@playwright/test';
-    import { query } from './ui';
-    test('submit', async ({page}) => {
-      const control = query(page, 'Submit');
-      if (await control.isVisible()) { await expect(page.getByText('Success')).toBeVisible(); }
-    });`;
-  const check = (text, helper = scopedQuery) => {
-    const {scope,sources} = fixture({'case.spec.ts':text,'ui.ts':helper});
-    return conditionalAssertions(sources.get(file),file,{scope});
-  };
-  const yes = check(source);
-  assert.deepEqual(yes.diagnostics,[]);
-  assert.deepEqual(yes.findings.map(f => [f.patternId,f.disposition,f.variant]),[
-    ['#5a','candidate','inline-visibility-condition'],
-    ['#5a','candidate','conditional-assertion'],
-  ]);
-  for (const text of [
-    source.replace('await expect(page.getByText(\'Success\')).toBeVisible();', 'await control.click();'),
-    source.replace('toBeVisible(); }', 'toBeVisible(); } else { await expect(control).toBeHidden(); }'),
-  ]) {
-    assert.notEqual(text,source);
-    const no = check(text);
-    assert.deepEqual(no.findings,[]);
-    assert.deepEqual(no.diagnostics,[]);
-  }
-  for (const unknown of [
-    check(source.replace('query(page,', 'query(external(),')),
-    check(source,scopedQuery.replace(': owner;',': unknown;')),
-    check(source,scopedQuery.replace(': owner;',': external(owner);')),
-  ]) assert.ok(unknown.diagnostics.length);
-});

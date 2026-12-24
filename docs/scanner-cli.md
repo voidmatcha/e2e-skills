@@ -58,20 +58,12 @@ Use a reviewed installation of the CLI. For example, if a pull request adds line
 
 ```bash
 e2e-skills explain '#4f'
-e2e-skills scan tests/ --format json --explain --changed-lines tests/checkout.spec.ts:7-12 --changed-lines tests/checkout.spec.ts:30 --review-call adminWrite
+e2e-skills scan tests/ --format json --explain --changed-lines tests/checkout.spec.ts:7-12 --changed-lines tests/checkout.spec.ts:30
 ```
 
-All four review options add a `reviewView` to JSON. The original findings, full-scan policy and process exit remain intact. Use `--explain` alone for one explanation and suggested repair per pattern and next steps for unresolved diagnostic codes. For individual patterns, quote the ID in the shell.
+Both options add a `reviewView` to JSON. The original findings, full-scan policy and process exit remain intact. Use `--explain` alone for one explanation and suggested repair per pattern and next steps for unresolved diagnostic codes. For individual patterns, quote the ID in the shell.
 
 - **Changed lines.** `changedLines.indexes` refers to zero-based indexes in `findings`. Each reported anchor line must fall inside a supplied inclusive range. Supply the current lines yourself. This does not compute a merge base or catch changes whose anchor lies elsewhere. The separate `changedLines.exitCode` applies the selected failure policy only to matches and is always 2 on incomplete analysis. Missing reports or invalid ranges must fail the integration. For base comparison, use the [GitHub Action](github-action.md).
-- **Project rules.** Repeat `--review-call NAME` to flag direct calls such as `adminWrite()` or `api.adminWrite()` for human review. In a permissions test, verify that privileged writes only arrange data and that the real user performs the action. The name alone cannot establish the role, phase or identity. Computed keys and aliases can be missed. `projectRules.matches` is advisory and `unresolved` lists unparsed sources. No project policy code runs.
-- **Reuse.** Keep a previous JSON report outside the reviewed tree. Optionally add `"outcomes": [{"index": 0, "result": "reproduced"}]` inside its `reviewView` after checking that finding. Allowed labels are `reproduced`, `expected` and `needs-context`. Supply that report on stdin, up to 32 MiB.
-
-```bash
-e2e-skills scan tests/ --format json --previous-review < ../previous-review.json
-```
-
-`reviewView.previous` lists repeated finding indexes and any matching historical labels. A matching file path, SHA-256, source span, pattern, check variant, severity and disposition are required. Dependencies and environments may have changed. Treat labels as unverified history, recheck the evidence and never use them to suppress findings. Protect report paths and keep the original evidence.
 
 ## Installed scanner
 
