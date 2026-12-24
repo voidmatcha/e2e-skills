@@ -3,7 +3,7 @@
 
 This guide installs the three `e2e-skills` agent skills for Playwright and Cypress E2E testing (`e2e-reviewer`, `e2e-debugger` and `playwright-test-generator`) and sets up test generation. To compare them with other skills first, see [which skills help with Playwright and Cypress E2E testing](claude-code-codex-skills-for-playwright-cypress.md).
 
-The standalone npm scanner has experimental support for local drive paths on native Windows x64. Use a compatible WSL distribution with the project inside the WSL filesystem for the bundled shell scripts. It excludes network shares, device paths and alternate data streams.
+The standalone npm scanner accepts local drive paths on native Windows. This is experimental and has not been run on Windows. Use a compatible WSL distribution with the project inside the WSL filesystem for the bundled shell scripts. It excludes network shares, device paths and alternate data streams.
 
 ## Install only the reviewer
 

@@ -7,7 +7,7 @@ Tell the user what you are about to run before each command. Do not treat every 
 ## 1. Check the prerequisites
 
 - Node.js 22.20 or newer: run `node --version`. The pinned skills CLI and the `doctor` check need 22.20+; the scanner alone needs 22+. If it is older than 22.20 or missing, stop and tell the user; do not install Node.js yourself.
-- macOS or Linux. On Windows, continue only inside WSL.
+- macOS or Linux. On Windows, continue only inside WSL; the experimental native path covers the standalone npm scanner only.
 - The project uses Playwright or Cypress. Other frameworks are out of scope; say so and stop.
 
 ## 2. Detect your host

@@ -34,8 +34,12 @@ const fixes = {
   23: 'Make the fixture satisfy the render guard and assert the intended branch.',
 };
 
+// Documented sub-IDs that the scanner reports under another ID or leaves to the review.
+const SUB_IDS = { '4c': '4c-4e', '4d': '4c-4e', '4e': '4c-4e', '4j': '4', '11a': '11', '11b': '11' };
+
 export function explain(id, strict = true) {
-  const key = String(id).replace(/^#/, '');
+  const given = String(id).replace(/^#/, '');
+  const key = Object.hasOwn(SUB_IDS, given) ? SUB_IDS[given] : given;
   if (strict && !Object.hasOwn(PATTERN_TITLES, key) && !Object.hasOwn(CHECK_NOTES, '#' + key))
     throw new Error('Unknown pattern. Use a catalog ID such as "#4" or "#4f".');
   const title = patternLabel(key);
@@ -78,7 +82,10 @@ function projectCalls(names, sources) {
     throw new Error('--review-call expects a simple function or method name (up to 64 names)');
   const matches = [], unresolved = [];
   if (requested.size) for (const [file, bytes] of sources) {
-    const { source, diagnostics } = sourceModel(bytes, file);
+    let model;
+    // The scan already reports a file it cannot decode; this aid must not discard that report.
+    try { model = sourceModel(bytes, file); } catch { unresolved.push(file); continue; }
+    const { source, diagnostics } = model;
     if (diagnostics.length) { unresolved.push(file); continue; }
     walk(source, node => {
       if (!ts.isCallExpression(node)) return;
@@ -93,8 +100,15 @@ function projectCalls(names, sources) {
   return { names: [...requested], matches, unresolved };
 }
 
-function identity(item) {
-  return JSON.stringify([item.file, item.start, item.end, item.patternId, item.severity, item.disposition]);
+// Two checks can report the same span, so the variant and the order of equal findings are part of the identity.
+function identities(findings) {
+  const seen = new Map();
+  return findings.map(item => {
+    const id = JSON.stringify([item.file, item.start, item.end, item.patternId, item.severity, item.disposition, item.variant ?? null]);
+    const nth = seen.get(id) ?? 0;
+    seen.set(id, nth + 1);
+    return `${id}#${nth}`;
+  });
 }
 
 export async function previousReview() {
@@ -122,18 +136,18 @@ export async function previousReview() {
         !/^[a-f0-9]{64}$/.test(entry.sha256)) throw new Error('Invalid previous source identity');
     hashes.set(entry.file, entry.sha256);
   }
-  const outcomes = new Map();
+  const outcomes = new Map(), ids = identities(prior.findings);
   const labels = prior.reviewView?.outcomes ?? [];
   if (!Array.isArray(labels)) throw new Error('Invalid review outcomes');
   for (const label of labels) {
     if (!Number.isSafeInteger(label?.index) || !prior.findings[label.index] ||
         !['reproduced', 'expected', 'needs-context'].includes(label.result))
       throw new Error('Invalid review outcome');
-    const id = identity(prior.findings[label.index]);
+    const id = ids[label.index];
     if (outcomes.has(id)) throw new Error('Duplicate review outcome');
     outcomes.set(id, label.result);
   }
-  return { hashes, outcomes, findings: new Set(prior.findings.map(identity)) };
+  return { hashes, outcomes, findings: new Set(ids) };
 }
 
 export function reviewView(report, sources, options, prior) {
@@ -158,9 +172,9 @@ export function reviewView(report, sources, options, prior) {
   }
   if (prior) {
     const unchanged = new Set(report.sourceHashes.filter(e => prior.hashes.get(e.file) === e.sha256).map(e => e.file));
-    const repeated = [], outcomes = [];
+    const repeated = [], outcomes = [], ids = identities(report.findings);
     report.findings.forEach((f, i) => {
-      const id = identity(f);
+      const id = ids[i];
       if (unchanged.has(f.file) && prior.findings.has(id)) {
         repeated.push(i);
         if (prior.outcomes.has(id)) outcomes.push({ index: i, result: prior.outcomes.get(id) });

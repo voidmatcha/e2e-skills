@@ -56,7 +56,7 @@ The [3.0.0 validation record](https://huggingface.co/datasets/voidmatcha/e2e-ski
 
 ## Does it work on large test suites?
 
-Yes. From 3.10.1 the reviewer is meant to read every spec whole (one measured run read 24 of 26), so cost grows with the suite: in one Sonnet run on a 100-spec suite it read all 100 for $2.77, about 3 times the $0.85 of a 3.10.0 run that read only part of it. These are 3.10.1 figures, not re-measured on 3.11.0, which changes what a review reads and reports. Review one directory at a time to keep cost down. If a run stops early, the report says `sampled k/N`.
+Yes. From 3.10.1 the reviewer is meant to read every spec whole (one measured run read 24 of 26), so cost grows with the suite: in one Sonnet run on a 100-spec suite it read all 100 for $2.77, about 3 times the $0.85 of a 3.10.0 run that read only part of it. These are 3.10.1 figures, not re-measured on 3.11.0 or 3.12.0, which change what a review reads and reports. Review one directory at a time to keep cost down. If a run stops early, the report says `sampled k/N`.
 
 ## Does it run my tests or change my code?
 

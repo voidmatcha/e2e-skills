@@ -69,3 +69,39 @@ test('incomplete inputs cannot pass the changed-line gate',()=>{
   assert.equal(report.reviewView.changedLines.exitCode,2);
   assert.ok(report.reviewView.diagnostics.length);
 });
+
+test('two findings on one span keep their own review outcome',()=>{
+  const name='pair.spec.ts';
+  fs.writeFileSync(path.join(folder,name),`import { test, expect } from '@playwright/test';
+test('a', async ({ page }) => {
+  const box = page.locator('#a');
+  if (await box.isVisible()) { await expect(box).toHaveText('x'); }
+});`);
+  const scan=JSON.parse(run(['scan',name,'--explain']).stdout);
+  const pair=scan.findings.map((f,i)=>[i,f]).filter(([,f])=>f.patternId==='#5a').map(([i])=>i);
+  assert.equal(pair.length,2);
+  assert.equal(scan.findings[pair[0]].start,scan.findings[pair[1]].start);
+  const replay=outcomes=>{
+    const r=run(['scan',name,'--previous-review'],JSON.stringify({...scan,reviewView:{...scan.reviewView,outcomes}}));
+    assert.equal(r.status,1,r.stderr);
+    return JSON.parse(r.stdout).reviewView.previous.outcomes;
+  };
+  const one=[{index:pair[0],result:'expected'}], both=[...one,{index:pair[1],result:'reproduced'}];
+  assert.deepEqual(replay(one),one);
+  assert.deepEqual(replay(both),both);
+});
+test('an undecodable file keeps the report when calls are listed',()=>{
+  const dir=fs.mkdtempSync(path.join(folder,'bytes-'));
+  fs.writeFileSync(path.join(dir,'good.spec.ts'),body);
+  fs.writeFileSync(path.join(dir,'bad.spec.ts'),Buffer.from([0xff,0xfe,0xfa]));
+  const r=run(['scan',dir,'--review-call','adminSave']);
+  assert.equal(r.status,2);
+  const { reviewView, ...report }=JSON.parse(r.stdout);
+  assert.deepEqual(report,JSON.parse(run(['scan',dir]).stdout));
+  assert.equal(reviewView.projectRules.matches.length,1);
+  assert.match(reviewView.projectRules.unresolved.join(),/bad\.spec\.ts/);
+});
+test('explain knows the documented sub-IDs',()=>{
+  for (const id of ['#4c','#4d','#4e','#4j','#11a','#11b']) assert.equal(run(['explain',id]).status,0,id);
+  assert.equal(run(['explain','#4z']).status,2);
+});

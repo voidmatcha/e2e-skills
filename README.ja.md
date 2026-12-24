@@ -22,7 +22,7 @@
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <strong>日本語</strong> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=c16cdad40de04e61d6e5399e466eb7a12e391db0b511a854f990870c3423b413; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=0a8da9ed31de33dde9e8d50517200ca6db66e3345c89ab27be09b5bff4787fc3; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **false-green テスト**とは、名前で示した動作が壊れていても成功する E2E（エンドツーエンド）テストのことです（always-passing test、vacuous assertion とも呼ばれます）。`e2e-skills` は、Playwright と Cypress の E2E テスト向けオープンソース skill 3 つと、無料のコマンドライン scanner です。Claude Code と Codex でテストしており、skills CLI でその他 50 以上のコーディング agent にもインストールできます。スイートの中の false-green テストを見つけ、そうならないテストの作成と修正を手伝います。指摘はエージェントがそのまま対応できるよう、行、根拠、修正案をまとめて示します。
 
@@ -115,7 +115,7 @@ macOS と Linux（Windows は下記参照）、scanner は Node.js 22+、イン�
 
 実際のアプリケーションとその E2E suite と併せて使ってください。レビューと失敗テストの修正は Playwright/Cypress、生成は Playwright のみを対象とします。
 
-同梱のシェルスクリプトは、`/bin/bash` と、ランチャーが要求する固定のシステム実行ファイルパスを使う一般的な macOS/Linux 構成を対象としています。Windows でこれらのスクリプトを実行するには、互換性のある WSL ディストリビューションと WSL ファイルシステム内のプロジェクトが必要です。単体の npm スキャナーは Windows x64 でのローカルドライブの直接検査を試験的にサポートしています。ネットワーク共有とデバイスパスは対象外です。NixOS や、Nix・pyenv・Conda・nvm だけで導入したツールは、すべてが自動検出されるわけではありません。scanner には、こうしたマネージャーで入れた Node.js 22+ の実行ファイルの絶対パスを `E2E_SKILLS_NODE_BIN` に設定してください。`e2e-skills doctor` がそれを確認し、ホームディレクトリの nvm・fnm・volta・mise・asdf で見つけた場合は、追加すべき `export` 行をそのまま表示します。Ubuntu 24.04 の `nodejs` パッケージ (18.19) は古すぎます。Alpine では `bash` のインストールが必要で、NixOS には `/bin/bash` がありません。信頼できるツールが見つからない場合は、該当の操作が停止します。環境の `PATH` を探索してこの境界を回避しないでください。スキルのリソースは、推測したホームディレクトリではなく、プラグインキャッシュやカスタムインストールを含め、ホストが実際に提供するスキルの場所から解決してください。
+同梱のシェルスクリプトは、`/bin/bash` と、ランチャーが要求する固定のシステム実行ファイルパスを使う一般的な macOS/Linux 構成を対象としています。Windows でこれらのスクリプトを実行するには、互換性のある WSL ディストリビューションと WSL ファイルシステム内のプロジェクトが必要です。単体の npm スキャナーは Windows のローカルドライブのパスも受け付けます。これは試験的な機能で、実際の Windows ではまだ実行していません。ネットワーク共有とデバイスパスは対象外です。NixOS や、Nix・pyenv・Conda・nvm だけで導入したツールは、すべてが自動検出されるわけではありません。scanner には、こうしたマネージャーで入れた Node.js 22+ の実行ファイルの絶対パスを `E2E_SKILLS_NODE_BIN` に設定してください。`e2e-skills doctor` がそれを確認し、ホームディレクトリの nvm・fnm・volta・mise・asdf で見つけた場合は、追加すべき `export` 行をそのまま表示します。Ubuntu 24.04 の `nodejs` パッケージ (18.19) は古すぎます。Alpine では `bash` のインストールが必要で、NixOS には `/bin/bash` がありません。信頼できるツールが見つからない場合は、該当の操作が停止します。環境の `PATH` を探索してこの境界を回避しないでください。スキルのリソースは、推測したホームディレクトリではなく、プラグインキャッシュやカスタムインストールを含め、ホストが実際に提供するスキルの場所から解決してください。
 
 生成には、承認済みの loopback origin と、書き込み用に隔離されたテストデータが必要です。[生成時の安全ルール](skills/playwright-test-generator/SKILL.md)と[信頼の境界](SECURITY.md)を参照してください。
 
@@ -393,7 +393,7 @@ assertion mutation とアプリの fault probe は、repository を信頼し、e
 
 ### 精度はどのくらいで、レビューにいくらかかりますか?
 
-事前に取り分けた 2 つのセットで（3.10.0 で測定）、false green 179 件のうち 145 件を検出し、正しいとラベル付けした 314 行のうち 57 行も指摘しました（[holdout の数値](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)）。3.10.1 を Claude Sonnet で 1 回実行したところ、100 spec のスイートで 100 spec すべてを読み、6.4 分、2.77 ドルでした（[根拠と限界](docs/faq.md#how-accurate-is-it-and-what-does-a-review-cost)）。3.11.0 ではレビューが読む内容と報告する内容が変わりましたが、これらの数値は 3.11.0 で測り直していません。
+事前に取り分けた 2 つのセットで（3.10.0 で測定）、false green 179 件のうち 145 件を検出し、正しいとラベル付けした 314 行のうち 57 行も指摘しました（[holdout の数値](docs/benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)）。3.10.1 を Claude Sonnet で 1 回実行したところ、100 spec のスイートで 100 spec すべてを読み、6.4 分、2.77 ドルでした（[根拠と限界](docs/faq.md#how-accurate-is-it-and-what-does-a-review-cost)）。3.11.0 と 3.12.0 ではレビューが読む内容と報告する内容が変わりましたが、これらの数値はどちらでも測り直していません。
 
 ### テストを実行したり、コードを変更したりしますか?
 

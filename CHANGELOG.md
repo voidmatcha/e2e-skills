@@ -2,15 +2,20 @@
 
 ## [3.12.0] - 2026-12-24
 
+In short:
+
+- Scans finish sooner on most projects and leave fewer locations undecided. Detection on our labelled lines is unchanged, and slightly more correct lines are flagged.
+- New review aids for pull requests: `explain`, `--changed-lines`, `--review-call` and `--previous-review`.
+
 ### Added
 
 - `e2e-skills explain '#4f'` describes one pattern and a suggested repair. `scan --format json` accepts `--explain`, `--changed-lines`, `--review-call` and `--previous-review`, which add a `reviewView` without changing findings or exit codes. See [Review a pull request](docs/scanner-cli.md#review-a-pull-request).
 
 ### Changed
 
-- The scanner follows more fixtures, helpers and data values to a decision, so fewer locations are left unresolved. On 12 open-source test folders, unresolved locations fell from 2,974 in 3.11.0 to 1,367. A labelled sample of 224 false-green lines shows no change in detection: 177 are flagged in both versions.
+- The scanner follows more fixtures, helpers and data values to a decision, so fewer locations are left unresolved. On 12 open-source test folders, unresolved locations fell from 2,974 in 3.11.0 to 1,367. We developed against these folders, so expect less elsewhere. On labelled lines, detection is unchanged (177 of 224 false greens in both versions), and 81 of 403 correct lines are now flagged (76 in 3.11.0). `--fail-on any` can therefore report new findings on unchanged tests.
 - The scanner reuses parsed files, call lists, fixture proofs and framework checks within a scan. Reuse requires the same path and source text.
-- The npm scanner has experimental support for local drive paths on native Windows x64.
+- The npm scanner accepts local drive paths on native Windows. This is experimental: it has unit tests but has not been run on Windows.
 - Experimental V3 probes recheck observation hashes before reporting a result. When a selected test survives a reached fault, the report points to its source promise and observations for human review. A neighboring test may already cover that behavior.
 - PHP server probes handle shared tokenizer installations and multibyte comments before a namespace without loading project PHP configuration.
 - The Like demo now removes only the rollback while keeping the error message. It checks optimistic state, retry, reload and rejection of an already saved like.
