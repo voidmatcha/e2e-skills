@@ -15,7 +15,7 @@ In short:
 
 - The scanner follows more fixtures, helpers and data values to a decision, so fewer locations are left unresolved. On 12 open-source test folders, unresolved locations fell from 2,974 in 3.11.0 to 1,367. We developed against these folders, so expect less elsewhere. On labelled lines, detection is unchanged (177 of 224 false greens in both versions), and 81 of 403 correct lines are now flagged (76 in 3.11.0). `--fail-on any` can therefore report new findings on unchanged tests.
 - The scanner reuses parsed files, call lists, fixture proofs and framework checks within a scan. Reuse requires the same path and source text.
-- The npm scanner accepts local drive paths on native Windows. This is experimental: it has unit tests but has not been run on Windows.
+- The npm scanner accepts local drive paths on native Windows. This is experimental: CI installs it on Windows Server x64 and runs a small scan, and larger projects are untested there.
 - Experimental V3 probes recheck observation hashes before reporting a result. When a selected test survives a reached fault, the report points to its source promise and observations for human review. A neighboring test may already cover that behavior.
 - PHP server probes handle shared tokenizer installations and multibyte comments before a namespace without loading project PHP configuration.
 - The Like demo now removes only the rollback while keeping the error message. It checks optimistic state, retry, reload and rejection of an already saved like.

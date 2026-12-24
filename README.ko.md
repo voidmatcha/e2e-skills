@@ -22,7 +22,7 @@
 <a href="README.md">English</a> | <strong>한국어</strong> | <a href="README.ja.md">日本語</a> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=0a8da9ed31de33dde9e8d50517200ca6db66e3345c89ab27be09b5bff4787fc3; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=6cb4ffc2682d96deecfd2f95f46baeb2107154060a15082588fe8f2abec4714e; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **false-green 테스트**는 이름에 적힌 동작이 제대로 동작하지 않는데도 통과하는 E2E 테스트입니다(always-passing test, vacuous assertion이라고도 합니다). `e2e-skills`는 Playwright와 Cypress E2E 테스트용 오픈소스 skill 3개와 무료 command line scanner로 구성됩니다. Claude Code와 Codex에서 테스트했고, skills CLI로 50개 이상의 다른 coding agent에도 설치할 수 있습니다. 테스트에서 false-green 테스트를 찾고, 그렇게 통과할 수 없는 테스트를 작성하고 고치도록 돕습니다. 결과는 agent가 바로 처리할 수 있도록 문제마다 줄, 근거, 수정안을 담습니다.
 
@@ -115,7 +115,7 @@ macOS와 Linux(Windows는 아래 참고), scanner는 Node.js 22+, 설치와 `doc
 
 프로젝트의 E2E 테스트를 작성하고 리뷰할 때 사용하세요. 리뷰와 실패 테스트 수정은 Playwright와 Cypress를, 생성은 Playwright만 지원합니다.
 
-함께 제공되는 shell script는 일반적인 macOS/Linux 환경을 지원하며, `/bin/bash`와 launcher에 지정된 시스템 실행 파일 경로를 사용합니다. Windows에서 이 스크립트를 실행하려면 호환되는 WSL 배포판을 사용하고 프로젝트도 WSL 파일 시스템에 두세요. 독립형 npm 스캐너는 Windows의 로컬 드라이브 경로도 받습니다. 실험적 기능이며 실제 Windows에서 실행해 보지는 않았습니다. 네트워크 공유와 장치 경로는 지원하지 않습니다. NixOS, 그리고 Nix, pyenv, Conda, nvm으로만 설치한 tool은 모두 자동으로 찾을 수 있는 것은 아닙니다. scanner에는 이런 관리자로 설치한 Node.js 22+ 실행 파일의 절대 경로를 `E2E_SKILLS_NODE_BIN`에 지정해주세요. `e2e-skills doctor`가 이를 확인하고, 홈 디렉터리의 nvm, fnm, volta, mise, asdf에서 찾으면 추가할 `export` 줄을 그대로 출력합니다. Ubuntu 24.04의 `nodejs` 패키지(18.19)는 너무 오래된 버전입니다. Alpine은 `bash`를 설치해야 하고, NixOS에는 `/bin/bash`가 없습니다. 신뢰할 수 있는 tool이 없으면 중단합니다. `PATH`에서 다른 실행 파일을 찾아 우회하지 마세요. skill 리소스는 추측한 홈 디렉터리가 아니라, plugin 캐시와 사용자 지정 설치를 포함해 host가 실제로 제공한 skill 위치에서 찾으세요.
+함께 제공되는 shell script는 일반적인 macOS/Linux 환경을 지원하며, `/bin/bash`와 launcher에 지정된 시스템 실행 파일 경로를 사용합니다. Windows에서 이 스크립트를 실행하려면 호환되는 WSL 배포판을 사용하고 프로젝트도 WSL 파일 시스템에 두세요. 독립형 npm 스캐너는 Windows의 로컬 드라이브 경로도 받습니다. 실험적 기능입니다. CI가 Windows Server x64에 설치해 작은 스캔을 실행하며, 큰 프로젝트에서는 아직 시험하지 않았습니다. 네트워크 공유와 장치 경로는 지원하지 않습니다. NixOS, 그리고 Nix, pyenv, Conda, nvm으로만 설치한 tool은 모두 자동으로 찾을 수 있는 것은 아닙니다. scanner에는 이런 관리자로 설치한 Node.js 22+ 실행 파일의 절대 경로를 `E2E_SKILLS_NODE_BIN`에 지정해주세요. `e2e-skills doctor`가 이를 확인하고, 홈 디렉터리의 nvm, fnm, volta, mise, asdf에서 찾으면 추가할 `export` 줄을 그대로 출력합니다. Ubuntu 24.04의 `nodejs` 패키지(18.19)는 너무 오래된 버전입니다. Alpine은 `bash`를 설치해야 하고, NixOS에는 `/bin/bash`가 없습니다. 신뢰할 수 있는 tool이 없으면 중단합니다. `PATH`에서 다른 실행 파일을 찾아 우회하지 마세요. skill 리소스는 추측한 홈 디렉터리가 아니라, plugin 캐시와 사용자 지정 설치를 포함해 host가 실제로 제공한 skill 위치에서 찾으세요.
 
 생성에는 승인된 loopback origin이 필요하며, 쓰기 작업에는 격리된 테스트 데이터가 필요합니다. [generator 안전 규칙](skills/playwright-test-generator/SKILL.md)과 [실행 허용 범위](SECURITY.md)를 참고해주세요.
 

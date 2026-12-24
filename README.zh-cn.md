@@ -21,7 +21,7 @@
 <p align="center">
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <a href="README.ja.md">日本語</a> | <strong>简体中文</strong>
 </p>
-<!-- README-CANONICAL-REVISION: sha256=0a8da9ed31de33dde9e8d50517200ca6db66e3345c89ab27be09b5bff4787fc3; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=6cb4ffc2682d96deecfd2f95f46baeb2107154060a15082588fe8f2abec4714e; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **false green 测试**指的是，即使它所命名的行为已经损坏，测试仍然通过的端到端测试（也称为 always-passing test 或 vacuous assertion）。`e2e-skills` 提供三个面向 Playwright 和 Cypress 端到端（E2E）测试的开源 skill，已在 Claude Code 和 Codex 上测试，也可以通过 skills CLI 安装到 50 多种其他 AI 编程 agent，另附一个免费的命令行 scanner。它们帮你找出测试集中的 false green 测试，并协助编写和修复不会这样通过的测试。每条发现都写给 agent 直接处理：包含行号、证据和修复方法。
 
@@ -118,7 +118,7 @@ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.0 e2e-skills doctor --ho
 
 请用这些 skill 配合真实应用及其 E2E 测试集使用。审查和修复失败测试支持 Playwright 与 Cypress，生成仅支持 Playwright。
 
-随附的 shell 脚本面向常规的 macOS/Linux 布局，使用 `/bin/bash` 以及启动器所需的固定系统可执行文件路径。要在 Windows 上运行这些脚本，请使用兼容的 WSL 发行版，并将项目放在 WSL 文件系统内。独立的 npm 扫描器也接受 Windows 本地驱动器路径。这是实验性功能，尚未在真实的 Windows 上运行过。不支持网络共享和设备路径。NixOS，以及仅通过 Nix、pyenv、Conda 或 nvm 安装的工具，并不都能被自动发现。对于 scanner，请把 `E2E_SKILLS_NODE_BIN` 设为这类管理器安装的 Node.js 22+ 可执行文件的绝对路径；`e2e-skills doctor` 会检查它，并在主目录下的 nvm、fnm、volta、mise 或 asdf 中找到时，打印需要添加的完整 `export` 行。Ubuntu 24.04 的 `nodejs` 软件包（18.19）版本过旧。Alpine 需要先安装 `bash`；NixOS 没有 `/bin/bash`。缺少受信任的工具时，相关操作会停止；不要通过环境中的 `PATH` 查找绕过这一边界。请从宿主实际提供的 skill 位置解析 skill 资源，包括插件缓存和自定义安装位置，而不是猜测的主目录。
+随附的 shell 脚本面向常规的 macOS/Linux 布局，使用 `/bin/bash` 以及启动器所需的固定系统可执行文件路径。要在 Windows 上运行这些脚本，请使用兼容的 WSL 发行版，并将项目放在 WSL 文件系统内。独立的 npm 扫描器也接受 Windows 本地驱动器路径。这是实验性功能：CI 会在 Windows Server x64 上安装并运行一次小型扫描，尚未在大型项目上测试。不支持网络共享和设备路径。NixOS，以及仅通过 Nix、pyenv、Conda 或 nvm 安装的工具，并不都能被自动发现。对于 scanner，请把 `E2E_SKILLS_NODE_BIN` 设为这类管理器安装的 Node.js 22+ 可执行文件的绝对路径；`e2e-skills doctor` 会检查它，并在主目录下的 nvm、fnm、volta、mise 或 asdf 中找到时，打印需要添加的完整 `export` 行。Ubuntu 24.04 的 `nodejs` 软件包（18.19）版本过旧。Alpine 需要先安装 `bash`；NixOS 没有 `/bin/bash`。缺少受信任的工具时，相关操作会停止；不要通过环境中的 `PATH` 查找绕过这一边界。请从宿主实际提供的 skill 位置解析 skill 资源，包括插件缓存和自定义安装位置，而不是猜测的主目录。
 
 生成需要获批的 loopback origin，写入还需要隔离的测试数据；请参阅[生成安全规则](skills/playwright-test-generator/SKILL.md)和[信任边界](SECURITY.md)。
 
