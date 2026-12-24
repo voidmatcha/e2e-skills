@@ -28,11 +28,11 @@ export function resetReceivers(bytes) {
   const batch = batches.get(bytes);
   if (batch) batch.receivers = undefined;
 }
-export function withSharedSource(bytes, run, index, models) {
+export function withSharedSource(bytes, run, models) {
   const saved = active;
   active = undefined;
   const previous = batches.get(bytes);
-  batches.set(bytes, { index, models });
+  batches.set(bytes, { models });
   try { return run(); }
   finally {
     active = saved;
@@ -72,7 +72,6 @@ export function sourceModel(bytes, filename, models) {
   if (!batch) return models ? copyModel(models(text, canonical, bytes.length)) : parseSource(text, canonical);
   if (batch.canonical !== canonical || batch.model.text !== text) {
     const model = batch.models ? batch.models(text, canonical, bytes.length) : parseSource(text, canonical);
-    if (batch.index && !model.diagnostics.length) hints.set(model.source, batch.index);
     batch.canonical = canonical;
     batch.model = model;
     batch.filename = filename;
@@ -155,7 +154,7 @@ export function member(node) {
   return null;
 }
 
-// Reuse only the active file's validated pre-order, never an arbitrary subtree.
+// Reuse only the active file's own pre-order, never an arbitrary subtree.
 let active;
 export function walk(node, visit) {
   if (active && node === active.source) {
@@ -169,22 +168,7 @@ function visitTree(node, visit) {
   ts.forEachChild(node, child => visitTree(child, visit));
 }
 
-// Only the npm entry point installs a provider. A rejected batch cannot
-// suppress a diagnostic or change a project's completeness.
-let provider;
-export function setCallIndexProvider(run) { provider = run; }
-export function prepareCallIndexes(sources) {
-  try { return provider?.(sources) ?? new Map(); }
-  catch { return new Map(); }
-}
-
-const hints = new WeakMap();
 const callsBySource = new WeakMap();
-function directSoft(node) {
-  const callee = unwrap(node.expression);
-  return ts.isPropertyAccessExpression(callee) && !callee.questionDotToken && callee.name.text === 'soft';
-}
-
 const methodKinds = new Map(Object.entries({"wait": 4, "waitForTimeout": 4, "goto": 5, "waitForURL": 5, "reload": 5, "goBack": 5, "goForward": 5, "waitForLoadState": 5, "getByRole": 6, "getByLabel": 6, "getByPlaceholder": 6, "findByRole": 6, "click": 7, "dblclick": 7, "tap": 7, "fill": 7, "clear": 7, "type": 7, "press": 7, "pressSequentially": 7, "check": 7, "uncheck": 7, "setChecked": 7, "selectOption": 7, "setInputFiles": 7, "hover": 7, "focus": 7, "dragTo": 7, "drop": 7, "dispatchEvent": 7, "scrollIntoViewIfNeeded": 7, "selectText": 7, "serial": 8, "configure": 8}));
 function methodKind(node) {
   if (node.questionDotToken) return 0;
@@ -196,45 +180,30 @@ function methodKind(node) {
   return methodKinds.get(name) ?? (/^to[A-Z]/.test(name) ? 9 : 1);
 }
 
+// Kinds: 0 optional call, 2 `.soft()`, 3 computed callee (may be any method),
+// 4 and up the method groups above.
 export function walkMethodCalls(source, kind, visit) {
-  const calls = callsFor(source);
-  for (const node of calls.buckets?.[kind] ?? calls.direct) visit(node);
+  for (const node of callsFor(source).buckets[kind]) visit(node);
 }
 
-// Require agreement on every span, order and bucket before trusting a
-// native index. Otherwise use the complete TypeScript traversal for this file.
 function callsFor(source) {
   const previous = callsBySource.get(source);
   if (previous) return previous;
-  const all = [];
-  const nodes = [];
+  const nodes = [], all = [], direct = [], soft = [];
+  const buckets = Array.from({ length: 10 }, () => []);
   walk(source, node => {
     if (nodes.length <= 65536) nodes.push(node);
-    if (ts.isCallExpression(node)) all.push(node);
+    if (!ts.isCallExpression(node)) return;
+    const kind = methodKind(node);
+    all.push(node);
+    if (kind !== 0) direct.push(node);
+    if (kind === 2) soft.push(node);
+    if (kind === 3) for (let k = 4; k <= 9; k++) buckets[k].push(node);
+    else if (kind >= 4) buckets[kind].push(node);
   });
-  const hint = hints.get(source);
-  hints.delete(source);
-  const rows = hint?.rows;
-  const accepted = Array.isArray(rows) && rows.length === all.length && all.every((node, i) => {
-    const row = rows[i];
-    return Array.isArray(row) && row.length === 3 && row[0] === node.getStart(source) &&
-      row[1] === node.end && row[2] === methodKind(node);
-  });
-  const direct = all.filter((node, i) => accepted ? rows[i][2] !== 0 : !node.questionDotToken);
-  const soft = accepted ? all.filter((_, i) => rows[i][2] === 2) : direct.filter(directSoft);
-  if (accepted && nodes.length <= 65536) active = {source, nodes};
-  const buckets = accepted ? Array.from({length:10}, () => []) : null;
-  if (buckets) {
-    for (let i = 0; i < rows.length; i++) {
-      const kind = rows[i][2];
-      if (kind === 3) {
-        for (let k = 4; k <= 9; k++) buckets[k].push(all[i]);
-      } else if (kind >= 4) buckets[kind].push(all[i]);
-    }
-  }
+  if (nodes.length <= 65536) active = { source, nodes };
   const calls = { all, direct, soft, buckets };
   callsBySource.set(source, calls);
-  if (hint) hint.record?.(accepted);
   return calls;
 }
 

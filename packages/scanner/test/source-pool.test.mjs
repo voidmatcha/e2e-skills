@@ -24,21 +24,18 @@ test('scan models require the same path and valid, unchanged bytes', () => {
   assert.throws(() => sourceModel(bytes, 'spec.ts', pool), /invalid UTF-8/);
 });
 
-test('a reused source still verifies native rows and falls back on a mismatch', () => {
+test('a batch reuses the source of its scan and keeps every call', () => {
   const bytes = Buffer.from('f()');
-  for (const rows of [[[0, 3, 1]], []]) {
-    const pool = createSourcePool();
-    const initial = sourceModel(Buffer.from(bytes), 'spec.ts', pool);
-    const seen = [], accepted = [];
-    withSharedSource(bytes, () => {
-      const { source } = sourceModel(bytes, 'spec.ts');
-      assert.equal(source, initial.source);
-      walkCalls(source, node => seen.push(node.getText(source)));
-    }, { rows, record: ok => accepted.push(ok) }, pool);
-    assert.deepEqual(seen, ['f()']);
-    assert.deepEqual(accepted, [rows.length === 1]);
-    assert.notEqual(sourceModel(bytes, 'spec.ts').source, initial.source);
-  }
+  const pool = createSourcePool();
+  const initial = sourceModel(Buffer.from(bytes), 'spec.ts', pool);
+  const seen = [];
+  withSharedSource(bytes, () => {
+    const { source } = sourceModel(bytes, 'spec.ts');
+    assert.equal(source, initial.source);
+    walkCalls(source, node => seen.push(node.getText(source)));
+  }, pool);
+  assert.deepEqual(seen, ['f()']);
+  assert.notEqual(sourceModel(bytes, 'spec.ts').source, initial.source);
 });
 
 test('the pool stops retaining programs when its source byte budget is exhausted', () => {

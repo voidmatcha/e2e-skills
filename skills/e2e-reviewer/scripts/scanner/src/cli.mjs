@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import fs from 'node:fs';
 import { previousReview, reviewView } from './review-view.mjs';
-import { createSourcePool, prepareCallIndexes, withSharedSource } from './source.mjs';
+import { createSourcePool, withSharedSource } from './source.mjs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { excludedTree, inventory, revalidate } from './inventory.mjs';
@@ -369,7 +369,6 @@ if (process.argv.slice(2).includes('--check-report')) {
         isolated('playwrightWaitTimeouts', baseline.root.canonical,
           () => playwrightWaitTimeouts({ configurationAnalysis, sources: importSnapshot?.sources ?? sources }),
           { known: false, reason: 'timeout analysis failed' });
-      const callIndexes = prepareCallIndexes(sources);
       for (const candidate of baseline.candidates) {
         try {
           if (!sources.has(candidate.path)) continue;
@@ -390,7 +389,7 @@ if (process.argv.slice(2).includes('--check-report')) {
               for (const detector of [waits, assertions, suiteData, controlFlow, networkIdle, actions, promises, pageReads, cypressAssignment, domQueries, catchHandlers, timeoutZero, softAssertions, cypressCallbacks, stateReads, collections, accessibleNames, conditionalAssertions, credentials, reviewCandidates]) batch.push(runDetector(detector.name, () => detector(bytes, candidate.path, { scope, waitTimeouts })));
             }
             return batch;
-          }, callIndexes.get(candidate.path), sourcePool);
+          }, sourcePool);
           // (f) P0 candidates in a file outside every E2E test directory that
           // no E2E file imports are review hints, not P0 (scope.outsideE2EScope).
           if (scan && scope && results.some(result => result.findings.some(finding => finding.severity === 'P0' && finding.disposition === 'candidate')) &&

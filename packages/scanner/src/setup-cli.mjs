@@ -705,11 +705,11 @@ export async function main(args = process.argv.slice(2), hooks = {}) {
     // A one-shot npm scan already owns this process. Preserve process
     // isolation for callers that import main() and for check subcommands.
     if (command === 'scan' && hooks.cliEntry) {
-      process.argv = [process.execPath, path.join(here, 'npm-scan.mjs'), ...forwarded];
-      await import('./npm-scan.mjs');
+      process.argv = [process.execPath, path.join(here, 'cli.mjs'), ...forwarded];
+      await import('./cli.mjs');
       return process.exitCode ?? 0;
     }
-    const result = (hooks.spawnSync ?? spawnSync)(process.execPath, [path.join(here, command === 'scan' ? 'npm-scan.mjs' : 'check-cli.mjs'), ...forwarded], { stdio: 'inherit' });
+    const result = (hooks.spawnSync ?? spawnSync)(process.execPath, [path.join(here, command === 'scan' ? 'cli.mjs' : 'check-cli.mjs'), ...forwarded], { stdio: 'inherit' });
     if (result.error) throw result.error;
     if (result.signal) { process.kill(process.pid, result.signal); return 2; }
     return result.status ?? 2;

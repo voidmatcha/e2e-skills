@@ -2,10 +2,15 @@
 
 ## [3.12.0] - Unreleased
 
+### Added
+
+- `e2e-skills explain '#4f'` describes one pattern and a suggested repair. `scan --format json` accepts `--explain`, `--changed-lines`, `--review-call` and `--previous-review`, which add a `reviewView` without changing findings or exit codes. See [Review a pull request](docs/scanner-cli.md#review-a-pull-request).
+
 ### Changed
 
-- The npm scanner uses a Rust call index by default on supported macOS and glibc Linux hosts. Native Windows x64 scans of local drive paths are experimental. Node checks the index against TypeScript and falls back when the native package is absent, damaged or incompatible. Set `E2E_SKILLS_ENGINE=node` to force Node. The bundled skill scanner continues to use Node. Both parsers run on the native path, so scan times vary.
-- The scanner reuses parsed files and framework checks within a scan. Reuse requires the same path and source text, and the scanner still checks native call spans before using them.
+- The scanner follows more fixtures, helpers and data values to a decision, so fewer locations are left unresolved. On 12 open-source test folders, unresolved locations fell from 2,974 in 3.11.0 to 1,367. A labelled sample of 224 false-green lines shows no change in detection: 177 are flagged in both versions.
+- The scanner reuses parsed files, call lists, fixture proofs and framework checks within a scan. Reuse requires the same path and source text.
+- The npm scanner has experimental support for local drive paths on native Windows x64.
 - Experimental V3 probes recheck observation hashes before reporting a result. When a selected test survives a reached fault, the report points to its source promise and observations for human review. A neighboring test may already cover that behavior.
 - PHP server probes handle shared tokenizer installations and multibyte comments before a namespace without loading project PHP configuration.
 - The Like demo now removes only the rollback while keeping the error message. It checks optimistic state, retry, reload and rejection of an already saved like.

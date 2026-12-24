@@ -7,7 +7,7 @@
     "node": ">=22"
   },
   "bin": {
-    "e2e-skills-scan": "src/npm-scan.mjs",
+    "e2e-skills-scan": "src/cli.mjs",
     "e2e-skills-check": "src/check-cli.mjs",
     "e2e-skills": "src/setup-cli.mjs"
   },
