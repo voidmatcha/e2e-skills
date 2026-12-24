@@ -8,7 +8,7 @@
 // wrappers and unsupported matcher signatures remain outside confirmed coverage.
 // Suppression (including documented enclosing deadlines) belongs to the caller.
 import { createReceivers } from './receivers.mjs';
-import { member, unwrap, walk, isWritten, ts, PLAYWRIGHT_TEST_MODULES } from './source.mjs';
+import { arithmeticValue, member, unwrap, walkDirectCalls, isWritten, ts, PLAYWRIGHT_TEST_MODULES } from './source.mjs';
 
 const MATCHERS = new Map([
   ['toHaveText', ['locator', 1]], ['toHaveCount', ['locator', 1]],
@@ -37,7 +37,7 @@ export function timeoutZero(bytes, filename, { scope } = {}) {
     if (!node) return null;
     node = unwrap(node);
     // A literal scalar cannot supply an options object's timeout property.
-    if (ts.isLiteralExpression(node) || [ts.SyntaxKind.TrueKeyword, ts.SyntaxKind.FalseKeyword,
+    if (ts.isLiteralExpression(node) || arithmeticValue(node) || [ts.SyntaxKind.TrueKeyword, ts.SyntaxKind.FalseKeyword,
       ts.SyntaxKind.NullKeyword].includes(node.kind)) return null;
     if (!ts.isObjectLiteralExpression(node)) return { unresolved: true, node };
     const entries = node.properties.filter(property => ts.isPropertyAssignment(property) &&
@@ -149,8 +149,7 @@ export function timeoutZero(bytes, filename, { scope } = {}) {
     }
     return subject.kind === signature[0] ? signature[1] : null;
   }
-  walk(source, node => {
-    if (!ts.isCallExpression(node) || node.questionDotToken) return;
+  walkDirectCalls(source, node => {
     const access = member(node.expression);
     if (!access || !ts.isPropertyAccessExpression(unwrap(node.expression)) || node.expression.questionDotToken) return;
     // No argument can supply a timeout. Avoid resolving unrelated helper calls

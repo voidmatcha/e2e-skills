@@ -22,7 +22,7 @@
 <a href="README.md">English</a> | <strong>한국어</strong> | <a href="README.ja.md">日本語</a> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=cb15bad9268230fdba706bb141e076cafacd76d510bc7668e3e1819c16d9d2bf; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=c16cdad40de04e61d6e5399e466eb7a12e391db0b511a854f990870c3423b413; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **false-green 테스트**는 이름에 적힌 동작이 제대로 동작하지 않는데도 통과하는 E2E 테스트입니다(always-passing test, vacuous assertion이라고도 합니다). `e2e-skills`는 Playwright와 Cypress E2E 테스트용 오픈소스 skill 3개와 무료 command line scanner로 구성됩니다. Claude Code와 Codex에서 테스트했고, skills CLI로 50개 이상의 다른 coding agent에도 설치할 수 있습니다. 테스트에서 false-green 테스트를 찾고, 그렇게 통과할 수 없는 테스트를 작성하고 고치도록 돕습니다. 결과는 agent가 바로 처리할 수 있도록 문제마다 줄, 근거, 수정안을 담습니다.
 
@@ -39,22 +39,24 @@
 설치도, 프로젝트 변경도 없고 읽기만 합니다(Node.js 22 이상):
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills scan tests/ --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.0 e2e-skills scan tests/ --format text
 ```
 
 확정된 문제를 먼저 보여주고, 그다음 리뷰가 필요한 후보를 보여줍니다. 종료 코드 1은 확정된 핵심(P0) 문제를 찾았다는 뜻입니다. `INCOMPLETE`는 코드 일부를 분석하지 못했다는 뜻이니, 저장소 루트 대신 E2E 폴더를 지정해 주세요([scanner 가이드](docs/scanner-cli.md)).
 
+**Green Isn’t Proof.** [좋아요 데모](examples/optimistic-like-demo/README.md)에서는 앱이 POST를 보내지 않아도 하트가 채워집니다. 다음 PR에서는 저장 요청이 사라지거나 서버가 거부하면 어떤 검증이 실패할지 확인해 보세요.
+
 ## skill 설치
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.11.0 --skill '*' -g -a claude-code   # Claude Code
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.11.0 --skill '*' -g -a codex         # Codex
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.0 --skill '*' -g -a claude-code   # Claude Code
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.0 --skill '*' -g -a codex         # Codex
 ```
 
 또는 coding agent에게 이 prompt를 주세요.
 
 ```text
-Read https://github.com/voidmatcha/e2e-skills/blob/v3.11.0/SETUP.md, set up e2e-skills, then review my E2E tests.
+Read https://github.com/voidmatcha/e2e-skills/blob/v3.12.0/SETUP.md, set up e2e-skills, then review my E2E tests.
 ```
 
 설치에는 Node.js 22.20+가 필요합니다. 리뷰와 실패 테스트 수정은 바로 쓸 수 있습니다. 테스트 생성은 프로젝트마다 한 번 설정이 필요합니다. 다른 agent, [plugin 설치](docs/installation.md#plugin-install), `e2e-skills doctor`로 문제 해결하기는 [설치 가이드](docs/installation.md)를 참고해주세요. 선택 사항: 프로젝트의 `AGENTS.md`나 `CLAUDE.md`에 [테스트 작성 메모](docs/test-authoring-memo.md#the-memo)를 추가할 수 있습니다([방법](docs/installation.md#optional-memo-and-failure-policy)).
@@ -78,7 +80,7 @@ npx --no-install playwright init-agents --loop=codex    # Codex
 <details>
 <summary>다른 agent, plugin 설치, 문제 해결</summary>
 
-다른 [지원 agent](https://github.com/vercel-labs/skills#supported-agents)에는 같은 명령에 `-a <agent>`를 사용해주세요. 모든 agent가 필요한 경우가 아니라면 `--all`(`npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.11.0 -g --all`)은 피해주세요. 지원하는 50개 이상의 agent마다 홈 폴더에 dot 디렉터리를 만들고, 전역 설치를 지원하지 않는 agent에 대해서는 실패를 보고합니다. 새 agent 세션을 시작한 뒤 skill 목록(예: Claude Code의 `/skills`)에 `e2e-reviewer`, `e2e-debugger`, `playwright-test-generator`가 보이는지 확인해주세요. CLI와 skills 릴리스(`#v3.11.0`, scanner와 같은 릴리스)는 고정되어 있습니다.
+다른 [지원 agent](https://github.com/vercel-labs/skills#supported-agents)에는 같은 명령에 `-a <agent>`를 사용해주세요. 모든 agent가 필요한 경우가 아니라면 `--all`(`npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.0 -g --all`)은 피해주세요. 지원하는 50개 이상의 agent마다 홈 폴더에 dot 디렉터리를 만들고, 전역 설치를 지원하지 않는 agent에 대해서는 실패를 보고합니다. 새 agent 세션을 시작한 뒤 skill 목록(예: Claude Code의 `/skills`)에 `e2e-reviewer`, `e2e-debugger`, `playwright-test-generator`가 보이는지 확인해주세요. CLI와 skills 릴리스(`#v3.12.0`, scanner와 같은 릴리스)는 고정되어 있습니다.
 
 skills CLI 대신 같은 세 skill을 plugin으로 설치할 수도 있습니다. 둘 중 하나만 사용해주세요. plugin skill은 namespace가 붙기 때문에 둘 다 설치하면 모든 skill이 두 번 로드됩니다.
 
@@ -97,7 +99,7 @@ codex plugin add e2e-skills@voidmatcha
 skill이 보이지 않거나 생성이 계속 준비되지 않으면 설치된 skill, 공식 agent와 MCP 설정을 확인하는 읽기 전용 진단을 실행해주세요.
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills doctor --host claude --project /path/to/playwright-project
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.0 e2e-skills doctor --host claude --project /path/to/playwright-project
 ```
 
 `doctor`는 Node.js 22.20+가 필요합니다. Codex에서는 `--host codex`를 사용해주세요. 이 명령은 JSON 보고서를 출력한 뒤, 다음에 할 일을 번호로 정리한 짧은 요약을 보여줍니다. 종료 코드 1은 확인한 항목 중 빠졌거나 다른 것이 있다는 뜻입니다. 이 패키지와 다르다고 나온 skill(다른 릴리스이거나 직접 수정한 경우)도 그대로 로드됩니다. 사전 요구 사항, 프로젝트 설정까지 준비하는 installer, 수동 설정은 [설치 가이드](docs/installation.md)를 참고해주세요.
@@ -113,7 +115,7 @@ macOS와 Linux(Windows는 아래 참고), scanner는 Node.js 22+, 설치와 `doc
 
 프로젝트의 E2E 테스트를 작성하고 리뷰할 때 사용하세요. 리뷰와 실패 테스트 수정은 Playwright와 Cypress를, 생성은 Playwright만 지원합니다.
 
-함께 제공되는 shell script는 일반적인 macOS/Linux 환경을 지원하며, `/bin/bash`와 launcher에 지정된 시스템 실행 파일 경로를 사용합니다. Windows에서는 호환되는 WSL 배포판을 사용하고 프로젝트도 WSL 파일 시스템에 두세요. 네이티브 Windows는 지원하지 않습니다. NixOS, 그리고 Nix, pyenv, Conda, nvm으로만 설치한 tool은 모두 자동으로 찾을 수 있는 것은 아닙니다. scanner에는 이런 관리자로 설치한 Node.js 22+ 실행 파일의 절대 경로를 `E2E_SKILLS_NODE_BIN`에 지정해주세요. `e2e-skills doctor`가 이를 확인하고, 홈 디렉터리의 nvm, fnm, volta, mise, asdf에서 찾으면 추가할 `export` 줄을 그대로 출력합니다. Ubuntu 24.04의 `nodejs` 패키지(18.19)는 너무 오래된 버전입니다. Alpine은 `bash`를 설치해야 하고, NixOS에는 `/bin/bash`가 없습니다. 신뢰할 수 있는 tool이 없으면 중단합니다. `PATH`에서 다른 실행 파일을 찾아 우회하지 마세요. skill 리소스는 추측한 홈 디렉터리가 아니라, plugin 캐시와 사용자 지정 설치를 포함해 host가 실제로 제공한 skill 위치에서 찾으세요.
+함께 제공되는 shell script는 일반적인 macOS/Linux 환경을 지원하며, `/bin/bash`와 launcher에 지정된 시스템 실행 파일 경로를 사용합니다. Windows에서 이 스크립트를 실행하려면 호환되는 WSL 배포판을 사용하고 프로젝트도 WSL 파일 시스템에 두세요. 독립형 npm 스캐너는 Windows x64에서 로컬 드라이브를 직접 검사하는 기능을 실험적으로 지원합니다. 네트워크 공유와 장치 경로는 지원하지 않습니다. NixOS, 그리고 Nix, pyenv, Conda, nvm으로만 설치한 tool은 모두 자동으로 찾을 수 있는 것은 아닙니다. scanner에는 이런 관리자로 설치한 Node.js 22+ 실행 파일의 절대 경로를 `E2E_SKILLS_NODE_BIN`에 지정해주세요. `e2e-skills doctor`가 이를 확인하고, 홈 디렉터리의 nvm, fnm, volta, mise, asdf에서 찾으면 추가할 `export` 줄을 그대로 출력합니다. Ubuntu 24.04의 `nodejs` 패키지(18.19)는 너무 오래된 버전입니다. Alpine은 `bash`를 설치해야 하고, NixOS에는 `/bin/bash`가 없습니다. 신뢰할 수 있는 tool이 없으면 중단합니다. `PATH`에서 다른 실행 파일을 찾아 우회하지 마세요. skill 리소스는 추측한 홈 디렉터리가 아니라, plugin 캐시와 사용자 지정 설치를 포함해 host가 실제로 제공한 skill 위치에서 찾으세요.
 
 생성에는 승인된 loopback origin이 필요하며, 쓰기 작업에는 격리된 테스트 데이터가 필요합니다. [generator 안전 규칙](skills/playwright-test-generator/SKILL.md)과 [실행 허용 범위](SECURITY.md)를 참고해주세요.
 
@@ -234,7 +236,7 @@ test('shows the welcome message', async ({ page }) => {
 함께 제공되는 scanner는 별도 설정 없이, 실제 결과를 확인하지 않고도 통과하는 테스트 코드를 찾아냅니다. 아래는 텍스트 보고서입니다(`--format text`를 빼면 같은 결과를 JSON으로 출력합니다).
 
 ```console
-$ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills scan tests/ --format text
+$ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.0 e2e-skills scan tests/ --format text
 Node source scan (canonical report view)
 Status: COMPLETE; confirmed P0: 2, P0 candidates: 0, unresolved locations: 0.
 Next:
@@ -448,7 +450,7 @@ jobs:
 skill을 설치하지 않고 로컬이나 CI에서 scanner를 실행할 수 있습니다(Node.js 22+ 필요).
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills scan path/to/tests --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.0 e2e-skills scan path/to/tests --format text
 ```
 
 reviewer에도 같은 scanner가 포함되어 있습니다. scanner는 코드 형태가 규칙과 일치한다고 확인한 항목과 아직 확인이 필요한 후보를 구분해 보고합니다. 테스트를 실행하거나 테스트가 의도한 동작을 검증하는지 판단하지는 않습니다. TypeScript 파서는 함께 제공됩니다. 기본 설정에서 번들 scanner는 tool을 내려받거나 프로젝트 설정을 불러오지 않습니다.

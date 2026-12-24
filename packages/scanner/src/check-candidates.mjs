@@ -6,7 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { isDeepStrictEqual } from 'node:util';
-import ts from 'typescript';
+import { ts } from './source.mjs';
 import { inventory } from './inventory.mjs';
 import { readCandidate } from './read-candidate.mjs';
 import { validateSourceBytes } from './source.mjs';

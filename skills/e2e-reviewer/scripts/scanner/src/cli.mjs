@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
 import fs from 'node:fs';
+import { previousReview, reviewView } from './review-view.mjs';
+import { createSourcePool, prepareCallIndexes, withSharedSource } from './source.mjs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { excludedTree, inventory, revalidate } from './inventory.mjs';
@@ -153,7 +155,7 @@ const SCAN_MODES = {
 
 function argumentsFor(argv) {
   // --help anywhere is help, unless it is the value of an option that takes one.
-  const takesValue = ['--format', '--fail-on', '--report-file', '--trust-module'];
+  const takesValue = ['--changed-lines', '--review-call', '--format', '--fail-on', '--report-file', '--trust-module'];
   if (argv.some((arg, index) => ['--help', '-h'].includes(arg) && !takesValue.includes(argv[index - 1]))) return null;
   // Retired backend controls are rejected, including formerly inert values.
   for (const key of Object.keys(process.env)) {
@@ -163,6 +165,7 @@ function argumentsFor(argv) {
   let root, failOn = process.env.E2E_SMELL_FAIL_ON || 'p0', experimental, seenPolicy = false, projectEslintEnabled = false, trustProject = false;
   let format = 'json', seenFormat = false, reportFile, verbose = false, allowIncomplete = false, priority = false;
   const trustModules = [];
+  const view = { explain: false, previous: false, lines: [], calls: [] };
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index];
     if (Object.hasOwn(SCAN_MODES, arg) && !experimental) experimental = arg;
@@ -170,6 +173,13 @@ function argumentsFor(argv) {
     else if (arg === '--trust-project' && !trustProject) trustProject = true;
     else if (arg === '--verbose' && !verbose) verbose = true;
     else if (arg === '--allow-incomplete' && !allowIncomplete) allowIncomplete = true;
+    else if (arg === '--explain' && !view.explain) view.explain = true;
+    else if (arg === '--previous-review' && !view.previous) view.previous = true;
+    else if (arg === '--changed-lines' || arg === '--review-call') {
+      const value = argv[++index];
+      if (!value || value.startsWith('-')) throw new Error(arg + ' needs a value');
+      (arg === '--changed-lines' ? view.lines : view.calls).push(value);
+    }
     else if (arg === '--priority' && !priority) priority = true;
     else if (arg === '--trust-module') {
       const value = argv[++index];
@@ -202,7 +212,9 @@ function argumentsFor(argv) {
   if (allowIncomplete && !mode.scan) throw new Error('--allow-incomplete requires --scan');
   if (priority && !mode.scan) throw new Error('--priority requires --scan');
   if (trustModules.length && !mode.scan) throw new Error('--trust-module requires --scan');
-  return { root, failOn, mode, projectEslintEnabled, format, reportFile, verbose, allowIncomplete, priority, trustModules };
+  const requested = view.explain || view.previous || view.lines.length || view.calls.length;
+  if (requested && (!mode.scan || format !== 'json')) throw new Error('Review options require scan --format json');
+  return { view: requested ? view : null, root, failOn, mode, projectEslintEnabled, format, reportFile, verbose, allowIncomplete, priority, trustModules };
 }
 
 // The lexical helper retains reasons for local analysis. Public JSON records
@@ -237,6 +249,7 @@ if (process.argv.slice(2).includes('--check-report')) {
   // `scan.sh --help` and `e2e-skills scan --help` describe the scan contract, not the development modes.
   if (!args) process.stdout.write(process.argv.includes('--scan') ? SCAN_HELP : HELP);
   else {
+    const prior = args.view?.previous ? await previousReview() : null;
     const scanContract = args.mode.scan;
     // A mistyped path is a missing input: no report, the plain reason and the usage (exit 2).
     if (scanContract) {
@@ -337,11 +350,12 @@ if (process.argv.slice(2).includes('--check-report')) {
           if (bounded) diagnostics.push(analysisDiagnostic(diagnostic, 'runnerExits', diagnostic.file, sources.get(diagnostic.file)));
         }
       }
+      const sourcePool = scan ? createSourcePool() : undefined;
       const importSnapshot = scan ? isolated('importSnapshot', baseline.root.canonical,
-        () => prepareImportSnapshot({ manifest: baseline, sources }), null) : null;
+        () => prepareImportSnapshot({ manifest: baseline, sources, sourcePool }), null) : null;
       importSnapshotView = importSnapshot?.unresolvedImports ?? [];
       const scope = isolated('scope', baseline.root.canonical,
-        () => createScope({ ...(importSnapshot ?? { manifest: baseline, sources }), trustedModules }), null);
+        () => createScope({ ...(importSnapshot ?? { manifest: baseline, sources }), trustedModules, sourcePool }), null);
       if (importSnapshot?.diagnostics.length) {
         incomplete.push('relative import snapshot incomplete');
         diagnostics.push(...importSnapshot.diagnostics.map(item => ({ ...item, detector: 'importSnapshot' })));
@@ -355,6 +369,7 @@ if (process.argv.slice(2).includes('--check-report')) {
         isolated('playwrightWaitTimeouts', baseline.root.canonical,
           () => playwrightWaitTimeouts({ configurationAnalysis, sources: importSnapshot?.sources ?? sources }),
           { known: false, reason: 'timeout analysis failed' });
+      const callIndexes = prepareCallIndexes(sources);
       for (const candidate of baseline.candidates) {
         try {
           if (!sources.has(candidate.path)) continue;
@@ -365,12 +380,17 @@ if (process.argv.slice(2).includes('--check-report')) {
           if (foreignRunner) { outOfScope.push({ file: candidate.path, framework: foreignRunner }); continue; }
           // Each detector is isolated: one that throws is recorded as an
           // unresolved diagnostic for itself and never drops the others.
-          const runDetector = (name, run) => ({ detector: name, ...isolated(name, candidate.path, run,
+          const runDetector = (name, run) => ({ detector: name, ...isolated(name, candidate.path, () => {
+            try { return run(); } catch (error) { resetReceivers(bytes); throw error; }
+          },
             { findings: [], diagnostics: [] }) });
-          const results = [runDetector('focusedTests', () => focusedTests(bytes, candidate.path, { scope }))];
-          if (staticMode) {
-            for (const detector of [waits, assertions, suiteData, controlFlow, networkIdle, actions, promises, pageReads, cypressAssignment, domQueries, catchHandlers, timeoutZero, softAssertions, cypressCallbacks, stateReads, collections, accessibleNames, conditionalAssertions, credentials, reviewCandidates]) results.push(runDetector(detector.name, () => detector(bytes, candidate.path, { scope, waitTimeouts })));
-          }
+          const results = withSharedSource(bytes, () => {
+            const batch = [runDetector('focusedTests', () => focusedTests(bytes, candidate.path, { scope }))];
+            if (staticMode) {
+              for (const detector of [waits, assertions, suiteData, controlFlow, networkIdle, actions, promises, pageReads, cypressAssignment, domQueries, catchHandlers, timeoutZero, softAssertions, cypressCallbacks, stateReads, collections, accessibleNames, conditionalAssertions, credentials, reviewCandidates]) batch.push(runDetector(detector.name, () => detector(bytes, candidate.path, { scope, waitTimeouts })));
+            }
+            return batch;
+          }, callIndexes.get(candidate.path), sourcePool);
           // (f) P0 candidates in a file outside every E2E test directory that
           // no E2E file imports are review hints, not P0 (scope.outsideE2EScope).
           if (scan && scope && results.some(result => result.findings.some(finding => finding.severity === 'P0' && finding.disposition === 'candidate')) &&
@@ -536,6 +556,7 @@ if (process.argv.slice(2).includes('--check-report')) {
       duplicates: deduplicated.duplicates.map(({ finding, retained, reason, ruleClass }) => ({
         finding: publicFinding(finding), retained: publicFinding(retained), reason, ruleClass })),
       suppressed: suppressed.map(publicFinding), ...(!bounded ? summary : {}) };
+    if (args.view) report.reviewView = reviewView(report, sources, args.view, prior);
     // --allow-incomplete can exit 0; say on stderr, in either format, that this is not a clean result.
     const warning = args.allowIncomplete ? incompleteWarning(report) : null;
     if (warning) process.stderr.write(`${warning}\n`);
@@ -557,3 +578,5 @@ if (process.argv.slice(2).includes('--check-report')) {
   process.stderr.write(`${error.message}\n${process.argv.includes('--scan') ? SCAN_USAGE : HELP}`);
   process.exitCode = 2;
 }
+
+import { resetReceivers } from './source.mjs';

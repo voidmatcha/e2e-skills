@@ -3,12 +3,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { discoverProjectContext, revalidateProjectContext } from './project-context.mjs';
+import { validSourcePath, openSourceFile, discoverProjectContext, revalidateProjectContext } from './project-context.mjs';
 
 const EXTENSIONS = new Set(['ts', 'js', 'tsx', 'jsx', 'mts', 'mjs', 'cts', 'cjs']);
 const EXCLUDED = new Set(['node_modules', '.git', 'playwright-report', 'test-results', 'dist', 'build', '.next', 'out', 'coverage']);
 const SOURCE_ROOTS = new Set(['src', 'test', 'tests', 'e2e', 'spec', 'specs', 'playwright', 'cypress', 'support', 'fixtures']);
 const INTENTIONAL_FIXTURES = /(?:^|\/)evals\/files(?:\/|$)|(?:^|\/)scripts\/evals\/skills\/(?:e2e-reviewer|playwright-test-generator)\/files(?:\/|$)|(?:^|\/)scripts\/ci\/fixtures(?:\/|$)/;
+const intentionalFixture = file => INTENTIONAL_FIXTURES.test(file.split(path.sep).join('/'));
 const BUNDLED_PARSER = 'skills/e2e-reviewer/scripts/scanner/vendor/typescript/typescript.cjs';
 const BUNDLED_PARSER_SHA256 = '569177652966bd528c319171c7dd22860dbf72bde116cbc4f644f1d02bb12e39';
 const FIELDS = ['dev', 'ino', 'mode', 'size', 'mtimeNs', 'ctimeNs'];
@@ -57,11 +58,11 @@ function excludedSpecs(start, unanalyzed, base) {
 // and .git, and outside intentional self-repository fixtures; bounded walk.
 function specLikeFiles(start, context) {
   let visited = 0, count = 0;
-  const selfExclude = context?.selfRepositoryScope && !INTENTIONAL_FIXTURES.test(start);
+  const selfExclude = context?.selfRepositoryScope && !intentionalFixture(start);
   (function visit(file) {
     if (++visited > EXCLUDED_SPEC_LIMIT) return;
     const name = path.basename(file);
-    if (file !== start && (name === 'node_modules' || name === '.git' || selfExclude && INTENTIONAL_FIXTURES.test(file))) return;
+    if (file !== start && (name === 'node_modules' || name === '.git' || selfExclude && intentionalFixture(file))) return;
     let stat;
     try { stat = fs.lstatSync(file); } catch { return; }
     if (stat.isDirectory()) {
@@ -74,6 +75,7 @@ function specLikeFiles(start, context) {
 }
 function error(code, file, detail) { return { code, path: file, detail }; }
 function inspectRoot(requested) {
+  if (process.platform === 'win32' && !validSourcePath(requested)) throw new Error('unsupported Windows scan root');
   const stat = fs.lstatSync(requested, { bigint: true });
   if (stat.isSymbolicLink()) throw new Error('symbolic-link scan root');
   if (!stat.isDirectory() && !stat.isFile()) throw new Error('non-regular scan root');
@@ -86,9 +88,6 @@ function guardRoot(root) {
   }
 }
 function fingerprint(file) {
-  if (fs.constants.O_NOFOLLOW === undefined) throw new Error('O_NOFOLLOW unavailable');
-  // Nonblocking prevents an intervening FIFO replacement from hanging open().
-  const flags = fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK;
   const parent = path.dirname(file);
   const parentBefore = fs.statSync(parent, { bigint: true });
   if (fs.realpathSync(parent) !== parent) throw new Error('candidate parent changed');
@@ -98,7 +97,7 @@ function fingerprint(file) {
       throw new Error('candidate parent changed while fingerprinting');
     }
   };
-  const fd = fs.openSync(file, flags);
+  const fd = openSourceFile(file);
   try {
     // Reject a persistent parent swap before reading contents from the opened fd.
     guardParent();
@@ -124,13 +123,13 @@ function specialCanHideSource(file, stat) {
   return SOURCE_ROOTS.has(path.basename(file));
 }
 function walk(root, errors, context, unanalyzed, aliased) {
-  const directFixture = INTENTIONAL_FIXTURES.test(root.canonical);
+  const directFixture = intentionalFixture(root.canonical);
   const selfExclude = context.selfRepositoryScope && !directFixture;
   const files = [];
   const directories = new Set();
   const links = [];
   function visit(file) {
-    if (selfExclude && INTENTIONAL_FIXTURES.test(file)) return;
+    if (selfExclude && intentionalFixture(file)) return;
     const relative = relativeTo(root.canonical, file);
     if (excludedTree(relative)) { if (softExcludedOnly(relative)) excludedSpecs(file, unanalyzed, root.canonical); return; }
     const stat = fs.lstatSync(file, { bigint: true });
@@ -205,7 +204,7 @@ export function inventory(requested) {
       if (skipped) report.unanalyzed.push(error('no-files-analysed', root.canonical, `${skipped} spec-like file(s) under the scan root were not analysed`));
     }
     for (const file of files) {
-      if (/[:\n]/.test(file)) { report.errors.push(error('unsupported-filename', file, 'colon/newline transport boundary')); return report; }
+      if (!validSourcePath(file)) { report.errors.push(error('unsupported-filename', file, 'colon/newline transport boundary')); return report; }
     }
     for (const file of files) {
       try { report.candidates.push({ path: file, identity: fingerprint(file) }); }

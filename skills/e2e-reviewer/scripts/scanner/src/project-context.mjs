@@ -1,8 +1,57 @@
 // SPDX-License-Identifier: Apache-2.0
-// Marker discovery only. Never executes or parses project configuration.
+// File identity checks and marker discovery. Never executes or parses project configuration.
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
+
+// Keep the filesystem checks here so marker discovery also works as a single file.
+// Only ordinary drive-qualified files. Exclude device namespaces, alternate
+// streams and names Windows would silently reinterpret.
+export function localWindowsPath(file) {
+  return /^[a-z]:\\/i.test(file) && file.slice(3).split('\\').every(part =>
+    part && !/[<>:"|?*/\x00-\x1f]|[. ]$/.test(part) &&
+    !/^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[1-9¹²³]) *(?:\.|$)/i.test(part));
+}
+
+export function validSourcePath(file) {
+  return process.platform === 'win32' ? localWindowsPath(file) : !/[:\r\n\0]/.test(file);
+}
+
+function checkedEntry(file) {
+  const stat = fs.lstatSync(file, { bigint: true });
+  if (!stat.isFile() || stat.isSymbolicLink() || !stat.ino ||
+      fs.realpathSync(file) !== file || fs.realpathSync.native(file) !== file) {
+    throw new Error('unsafe Windows source path');
+  }
+  return stat;
+}
+
+// Windows lacks O_NOFOLLOW. Pin the path before open and verify both the
+// opened handle and the current entry before any caller can read a byte.
+export function openWindowsFile(file) {
+  if (!localWindowsPath(file)) throw new Error('unsupported Windows source path');
+  const before = checkedEntry(file);
+  const fd = fs.openSync(file, fs.constants.O_RDONLY);
+  try {
+    const opened = fs.fstatSync(fd, { bigint: true });
+    const after = checkedEntry(file);
+    if (!opened.isFile() || FIELDS.some(k => before[k] !== opened[k] || after[k] !== opened[k])) {
+      throw new Error('Windows source identity drift');
+    }
+    return fd;
+  } catch (cause) {
+    fs.closeSync(fd);
+    throw cause;
+  }
+}
+
+export function openSourceFile(file) {
+  if (process.platform === 'win32') return openWindowsFile(file);
+  if (fs.constants.O_NOFOLLOW === undefined) throw new Error('O_NOFOLLOW unavailable');
+  // Prevent a FIFO replacement from hanging open on POSIX.
+  return fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+}
+
 const FRAMEWORK= ['playwright','cypress'].flatMap(name=>['ts','js','mts','mjs','cts','cjs'].map(ext=>`${name}.config.${ext}`));
 const PROJECT=['package.json',...FRAMEWORK];
 const SELF=['AGENTS.md','skills/e2e-reviewer/SKILL.md','scripts/ci/test-reviewer-scanner.py'];
@@ -27,8 +76,7 @@ function observe(file,{git=false}={}){
     if(fs.realpathSync(parent)!==parent||!sameDirectory(parentBefore,directoryIdentity(fs.statSync(parent,{bigint:true}))))throw new Error(`marker parent drift: ${file}`);
   }
   guard();
-  if(fs.constants.O_NOFOLLOW===undefined)throw new Error('O_NOFOLLOW unavailable');
-  const fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
+  const fd=openSourceFile(file);
   try{
     guard();const before=fs.fstatSync(fd,{bigint:true});
     if(!before.isFile()||!same(identity(stat),identity(before)))throw new Error(`marker identity drift: ${file}`);

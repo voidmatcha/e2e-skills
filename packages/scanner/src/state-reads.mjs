@@ -2,7 +2,7 @@
 // Bounded #4c-4e direct awaited reads. These are review candidates: an
 // intentionally stable value read is not necessarily a defect.
 import { createReceivers } from './receivers.mjs';
-import { dot, unwrap, walk, isWritten, ts } from './source.mjs';
+import { dot, unwrap, walkMethodCalls, walk, isWritten, ts } from './source.mjs';
 const READS = new Set(['isVisible', 'isDisabled', 'isEnabled', 'isChecked', 'isHidden',
   'isEditable', 'textContent', 'innerText', 'getAttribute', 'inputValue',
   'allTextContents', 'allInnerTexts', 'count']);
@@ -206,8 +206,7 @@ export function stateReads(bytes, filename, { scope } = {}) {
         start, end: node.end });
     }
   });
-  walk(source, node => {
-    if (!ts.isCallExpression(node) || node.questionDotToken) return;
+  walkMethodCalls(source, 9,  node => {
     const matcher = dot(node.expression);
     if (!matcher || !/^to[A-Z]/.test(matcher.name)) return;
     let base = unwrap(matcher.object);
@@ -258,7 +257,17 @@ export function stateReads(bytes, filename, { scope } = {}) {
         }
       }
     }
-    const receiver = direct ? kind(direct.access.object) : 'locator';
+    // A worker's readonly query can nominate an immediate count check.
+    // Keep the runtime identity and retry boundary for manual review.
+    const value = direct && receivers.expression(direct.access.object);
+    const workerCount = direct && direct.access.name === 'count' && !direct.call.arguments.length &&
+      !direct.call.typeArguments && !node.typeArguments && node.arguments.length === 1 &&
+      !ts.isSpreadElement(node.arguments[0]) && ['toBe', 'toEqual', 'toBeGreaterThan', 'toBeGreaterThanOrEqual',
+        'toBeLessThan', 'toBeLessThanOrEqual'].includes(matcher.name) &&
+      !value.complete && value.reasons.length === 1 &&
+      value.reasons[0] === 'mutable or unsupported destructured provenance' &&
+      receivers.workerLocatorQueryHint(direct.access.object);
+    const receiver = workerCount ? 'unknown' : direct ? kind(direct.access.object) : 'locator';
     if (receiver === 'page-type' || receiver === 'locator-type') {
       diagnostic(direct.access.object, '#4c-4e type-only receiver is outside this runtime-proven slice');
       return;
@@ -266,7 +275,7 @@ export function stateReads(bytes, filename, { scope } = {}) {
     let evidence;
     if (!['page', 'locator'].includes(receiver)) {
       if (receiver !== 'unknown') diagnostic(direct.access.object, '#4c-4e unproven receiver/POM is outside this runtime-proven slice');
-      const candidateKind = direct && (importedPomLocator(direct.access.object) ? 'imported-pom-state-read' :
+      const candidateKind = workerCount ? 'worker-locator-count' : direct && (importedPomLocator(direct.access.object) ? 'imported-pom-state-read' :
         elementCollectionItem(direct.access.object) ? 'element-handle-collection-state-read' : null);
       if (!candidateKind) return;
       evidence = { kind: candidateKind,

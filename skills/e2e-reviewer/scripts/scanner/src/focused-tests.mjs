@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Bounded #7 detector: shared Playwright provenance and proven Cypress globals.
 // Without shared scope, only the direct-import fallback is available.
-import { sourceModel, member, unwrap, walk, isWritten, literalString, ts, PLAYWRIGHT_TEST_MODULES } from './source.mjs';
+import { sourceModel, member, unwrap, walkCalls, walk, isWritten, literalString, ts, PLAYWRIGHT_TEST_MODULES } from './source.mjs';
 
 export function focusedTests(bytes, filename, { scope } = {}) {
   const model = sourceModel(bytes, filename);
@@ -24,8 +24,7 @@ export function focusedTests(bytes, filename, { scope } = {}) {
     hasCypressModule ||= statement.moduleSpecifier.text === 'cypress';
     hasForeignModule ||= foreignModules.has(statement.moduleSpecifier.text);
   }
-  walk(source, node => {
-    if (!ts.isCallExpression(node)) return;
+  walkCalls(source, node => {
     const called = unwrap(node.expression);
     if ((called.kind === ts.SyntaxKind.ImportKeyword ||
         (ts.isIdentifier(called) && called.text === 'require' && !checker.getSymbolAtLocation(called))) &&
@@ -368,8 +367,7 @@ export function focusedTests(bytes, filename, { scope } = {}) {
   function singleCypressTest() {
     if (singleTestFile !== undefined) return singleTestFile;
     let count = 0, plain = true;
-    walk(source, node => {
-      if (!ts.isCallExpression(node)) return;
+    walkCalls(source, node => {
       let callee = unwrap(node.expression), access;
       while ((access = member(callee)) && ['only', 'skip'].includes(access.name)) callee = unwrap(access.object);
       const name = cypressGlobalRoot(callee);
@@ -390,8 +388,7 @@ export function focusedTests(bytes, filename, { scope } = {}) {
     return singleTestFile;
   }
   const findings = [];
-  walk(source, node => {
-    if (!ts.isCallExpression(node)) return;
+  walkCalls(source, node => {
     const access = member(node.expression);
     const expression = unwrap(node.expression);
     const alias = ts.isIdentifier(expression) && aliases.get(checker.getSymbolAtLocation(expression));

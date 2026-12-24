@@ -441,12 +441,27 @@ export function assertions(bytes, filename, { scope } = {}) {
       while ((modifier = dot(base))) { chain.unshift(modifier.name); base = modifier.object; }
       if (chain.join('.') !== 'not.to.be.null') return null;
     }
+    // Equality with true can only match #4f via explicit !! coercion.
+    // Keep spread diagnostics and let #4a check invariant comparisons separately.
+    if (trueMatcher) {
+      const subjectCall = unwrap(base);
+      if (ts.isCallExpression(subjectCall) && subjectCall.arguments.length &&
+          !subjectCall.arguments.some(ts.isSpreadElement) && !doubleNegation(subjectCall.arguments[0])) return null;
+    }
     const call = expectCall(base, { soft: true, relevant: true });
     if (!call) return null;
     const negated = doubleNegation(call.arguments[0]);
     if (negated) return proven(negated, 'locator') ? { call, disposition: 'confirmed' } : null;
     // `toBe(true)` on anything but a boolean coercion is a real comparison.
     if (trueMatcher) return null;
+    if (['toBeTruthy', 'not.toBeFalsy'].includes(chain.join('.')) && receivers.collectionBoolean(call.arguments[0])) return null;
+    if (chain.join('.') === 'not.toBeNull' && receivers.nullableFactoryField(call)) return null;
+    if (chain.join('.') === 'toBeTruthy') {
+      const shape = receivers.freshRecordKind(call);
+      if (shape === 'always-object' || receivers.assignedNonemptyTemplate(call)) return { call, patternId: '#4a', disposition: 'candidate' };
+      if (shape === 'nullable' || receivers.freshScalarField(call) || receivers.nullableCapture(call)) return null;
+    }
+    if (receivers.capturedJsonField(call) || receivers.requestProjection(call) || receivers.orderedClientField(call) || receivers.orderedRecordField(call)) return null;
     if (awaitedLocatorList(call.arguments[0])) return { call, disposition: 'candidate' };
     if (nullnessOnly && awaitedLocatorBoolean(call.arguments[0])) return { call, disposition: 'candidate' };
     // `expect(x.isVisible()).toBeTruthy()`: the subject is a Promise, which
@@ -520,7 +535,7 @@ export function assertions(bytes, filename, { scope } = {}) {
     if (ts.isAwaitExpression(value)) value = unwrap(value.expression);
     const vacuous = truthiness(value);
     if (vacuous) {
-      record('#4f', vacuous.call, value.end, vacuous.disposition);
+      record(vacuous.patternId ?? '#4f', vacuous.call, value.end, vacuous.disposition);
       if (vacuous.evidence) findings.at(-1).evidence = vacuous.evidence;
     }
   }
@@ -1736,7 +1751,7 @@ export function assertions(bytes, filename, { scope } = {}) {
     if (missing) { record('#8c', missing, expression.end); return; }
     const vacuous = truthiness(expression);
     if (vacuous) {
-      record('#4f', vacuous.call, expression.end, vacuous.disposition);
+      record(vacuous.patternId ?? '#4f', vacuous.call, expression.end, vacuous.disposition);
       if (vacuous.evidence) findings.at(-1).evidence = vacuous.evidence;
     }
     else truthinessCandidate(expression);

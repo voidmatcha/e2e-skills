@@ -37,22 +37,24 @@ The catch rate was re-measured with 3.10.0 in December 2026; the prevalence swee
 No install, no project changes, read-only (Node.js 22+):
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills scan tests/ --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.0 e2e-skills scan tests/ --format text
 ```
 
 It prints confirmed problems first, then candidates for review. Exit 1 means it found a confirmed critical (P0) problem. `INCOMPLETE` means part of the code was not analysed; scan your E2E folder rather than the repository root ([scanner guide](docs/scanner-cli.md)).
 
+**Green Isn’t Proof.** [Try the Like demo](examples/optimistic-like-demo/README.md). The heart can fill even when the app sends no POST. On your next PR, ask which assertion would fail if the write disappeared or the server rejected it.
+
 ## Install the skills
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.11.0 --skill '*' -g -a claude-code   # Claude Code
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.11.0 --skill '*' -g -a codex         # Codex
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.0 --skill '*' -g -a claude-code   # Claude Code
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.0 --skill '*' -g -a codex         # Codex
 ```
 
 Or give your coding agent this prompt:
 
 ```text
-Read https://github.com/voidmatcha/e2e-skills/blob/v3.11.0/SETUP.md, set up e2e-skills, then review my E2E tests.
+Read https://github.com/voidmatcha/e2e-skills/blob/v3.12.0/SETUP.md, set up e2e-skills, then review my E2E tests.
 ```
 
 Installing needs Node.js 22.20+. Review and failing-test fixes work right away. Generation needs a one-time project setup. For other agents, the [plugin route](docs/installation.md#plugin-install) and troubleshooting with `e2e-skills doctor`, see the [installation guide](docs/installation.md). Optional: add the [test-authoring memo](docs/test-authoring-memo.md#the-memo) to your project's `AGENTS.md` or `CLAUDE.md` ([how](docs/installation.md#optional-memo-and-failure-policy)).
@@ -76,7 +78,7 @@ After the official Playwright agents generate tests, the skill scans them and ru
 <details>
 <summary>Other agents, plugin install and troubleshooting</summary>
 
-For another [supported agent](https://github.com/vercel-labs/skills#supported-agents), use the same command with `-a <agent>`. Avoid `--all` (`npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.11.0 -g --all`) unless you want every agent: it creates a dot-directory in your home folder for each of the 50+ supported agents and reports failures for agents that cannot install globally. The CLI and the skills release (`#v3.11.0`, the same release as the scanner) are pinned. Start a new agent session, then check that `e2e-reviewer`, `e2e-debugger` and `playwright-test-generator` appear in its skill list (for example `/skills` in Claude Code).
+For another [supported agent](https://github.com/vercel-labs/skills#supported-agents), use the same command with `-a <agent>`. Avoid `--all` (`npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.0 -g --all`) unless you want every agent: it creates a dot-directory in your home folder for each of the 50+ supported agents and reports failures for agents that cannot install globally. The CLI and the skills release (`#v3.12.0`, the same release as the scanner) are pinned. Start a new agent session, then check that `e2e-reviewer`, `e2e-debugger` and `playwright-test-generator` appear in its skill list (for example `/skills` in Claude Code).
 
 Instead of the skills CLI, you can install the same three skills as a plugin. Use one method, not both: plugin skills are namespaced, so both would load every skill twice.
 
@@ -95,7 +97,7 @@ The first pair is for Claude Code, the second for Codex. Test generation still n
 If a skill does not appear or generation stays not ready, run the read-only diagnostic for installed skills, official agents and MCP configuration:
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills doctor --host claude --project /path/to/playwright-project
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.0 e2e-skills doctor --host claude --project /path/to/playwright-project
 ```
 
 `doctor` needs Node.js 22.20+. Use `--host codex` for Codex. The command prints a JSON report, then a short plain-language summary with numbered next steps. Exit 1 means something it checks is missing or differs; a skill reported as differing from this package (another release or a local edit) still loads. See the [installation guide](docs/installation.md) for prerequisites, an installer that also prepares the project setup, and manual setup.
@@ -111,7 +113,7 @@ macOS and Linux (Windows: see below), Node.js 22+ for the scanner and 22.20+ for
 
 Use the skills alongside a real application and its E2E suite. Review and failing-test fixes support Playwright and Cypress; generation supports Playwright only.
 
-The bundled shell scripts target conventional macOS/Linux layouts with `/bin/bash` and the fixed system executable paths required by their launchers. Windows users need a compatible WSL distribution and projects inside the WSL filesystem; native Windows is not supported. NixOS and Nix-, pyenv-, Conda-, or nvm-only tool installations are not universally auto-discovered. For the scanner, set `E2E_SKILLS_NODE_BIN` to the absolute path of a Node.js 22+ binary from such a manager; `e2e-skills doctor` checks it and, if it finds one under nvm, fnm, volta, mise or asdf in your home directory, prints the exact `export` line to add. The `nodejs` package of Ubuntu 24.04 (18.19) is too old. Alpine needs `bash` installed; NixOS has no `/bin/bash`. Missing trusted tools stop the affected operation; do not bypass that boundary with ambient `PATH` lookup. Resolve skill resources from the actual host-provided skill location, including plugin caches and custom installs, not a guessed home directory.
+The bundled shell scripts target conventional macOS/Linux layouts with `/bin/bash` and the fixed system executable paths required by their launchers. For these scripts, Windows users need a compatible WSL distribution and projects inside the WSL filesystem. The standalone npm scanner has experimental support for local drive paths on native Windows x64. Network shares and device paths are unsupported. NixOS and Nix-, pyenv-, Conda-, or nvm-only tool installations are not universally auto-discovered. For the scanner, set `E2E_SKILLS_NODE_BIN` to the absolute path of a Node.js 22+ binary from such a manager; `e2e-skills doctor` checks it and, if it finds one under nvm, fnm, volta, mise or asdf in your home directory, prints the exact `export` line to add. The `nodejs` package of Ubuntu 24.04 (18.19) is too old. Alpine needs `bash` installed; NixOS has no `/bin/bash`. Missing trusted tools stop the affected operation; do not bypass that boundary with ambient `PATH` lookup. Resolve skill resources from the actual host-provided skill location, including plugin caches and custom installs, not a guessed home directory.
 
 Generation requires approved loopback origins and isolated test data for writes; see the [generator safety rules](skills/playwright-test-generator/SKILL.md) and [trust boundaries](SECURITY.md).
 
@@ -232,7 +234,7 @@ test('shows the welcome message', async ({ page }) => {
 The bundled scanner catches the false-green assertions without project configuration. Here is the text report (without `--format text` the scanner prints the same result as JSON):
 
 ```console
-$ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills scan tests/ --format text
+$ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.0 e2e-skills scan tests/ --format text
 Node source scan (canonical report view)
 Status: COMPLETE; confirmed P0: 2, P0 candidates: 0, unresolved locations: 0.
 Next:
@@ -446,7 +448,7 @@ On 73 public projects, the scanner's confirmed P0 findings were all real always-
 Run the scanner locally or in CI without installing the skills (Node.js 22+):
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills scan path/to/tests --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.0 e2e-skills scan path/to/tests --format text
 ```
 
 The reviewer includes the same scanner. It reports mechanically confirmed findings and unconfirmed candidates, does not execute tests, and cannot decide whether they prove the intended behavior. The TypeScript parser is bundled; the bundled scanner does not download tools or load project configuration by default.

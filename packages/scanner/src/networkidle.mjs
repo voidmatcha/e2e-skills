@@ -6,7 +6,7 @@
 // and duplicate options are not claimed as equivalent coverage. Suppression and
 // dedupe belong to callers; a mechanical finding does not prove a test defect.
 import { createReceivers, UNPROVEN_MEMBER } from './receivers.mjs';
-import { member, unwrap, walk, isWritten, objectMutationTarget, ts } from './source.mjs';
+import { member, unwrap, walkMethodCalls, walk, isWritten, objectMutationTarget, ts } from './source.mjs';
 
 const OPTIONS_INDEX = new Map([['goto', 1], ['waitForURL', 1], ['reload', 0], ['goBack', 0], ['goForward', 0]]);
 const networkidle = node => node && ts.isStringLiteral(unwrap(node)) && unwrap(node).text === 'networkidle';
@@ -108,8 +108,7 @@ export function networkIdle(bytes, filename, { scope } = {}) {
     });
     return mutated ? 'mutated' : 'linked';
   }
-  walk(source, node => {
-    if (!ts.isCallExpression(node) || node.questionDotToken) return;
+  walkMethodCalls(source, 5,  node => {
     const access = member(node.expression);
     if (!access || node.expression.questionDotToken ||
         (access.name !== 'waitForLoadState' && !OPTIONS_INDEX.has(access.name))) return;

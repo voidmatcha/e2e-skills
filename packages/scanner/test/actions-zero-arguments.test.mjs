@@ -73,3 +73,40 @@ test('mutated Cypress chain with literal force stays diagnosed', () => {
   assert.deepEqual(result.findings, []);
   assert.ok(result.diagnostics.length);
 });
+
+test('no force slot for a required value or literal selector alone', () => {
+  const result = run(`getApp().keyboard.press('Escape');
+getPanel().field.fill(value);
+getButton().click('text=Go');
+getPage().fill('input', 'text');
+getButton().click({timeout: 200});`);
+  assert.deepEqual(result, {findings: [], diagnostics: []});
+});
+test('either Page or Locator options and ambiguous shapes need provenance', () => {
+  for (const expression of [
+    "click(1,2,{force:true})", "click({force:true})", "click('selector',{force:true})", "click(...args)",
+    "fill(...args)", "fill('x', dynamic)", "fill('x','y',{force:true})", "click({...props})",
+    "click({[key]:true})", "click({force})", "click({get force(){return true;}})",
+    "click({__proto__: custom})", "click({force: false, force: true})",
+  ]) {
+    const r = run('getButton().'+expression+';');
+    assert.equal(r.findings.length,0);
+    assert.ok(r.diagnostics.length, expression);
+  }
+});
+test('Cypress final options still need checking after positional arguments', () => {
+  const r = run("cy.get('button').click(1,2,{force:true});", 'x.cy.ts');
+  assert.deepEqual(r.findings.map(x=>x.patternId), ['#5b']);
+});
+
+test('arithmetic cannot produce an options object even with an unknown receiver',()=>{
+  for(const args of ['box.x+1, box.y-2', 'x*scale, y/2', '(x+1) as number, -y']){
+    assert.deepEqual(run('getTarget().click('+args+');'),{findings:[],diagnostics:[]});
+  }
+  for(const args of ['x+1,opts','x+1, {force:true}', 'x||opts,1', 'x??opts,1',
+    '(x,opts),2', 'x?1:opts,2', '...params', 'opts as number,1', 'x+1,y+2,{force:true}']){
+    assert.ok(run('getTarget().click('+args+');').diagnostics.length,args);
+  }
+  const nested=run("import {test} from '@playwright/test';test('t',async({page})=>{getTarget().click(page.click('x',{force:true})+1,y+2);});");
+  assert.deepEqual(nested.findings.map(f=>f.patternId),['#5b']);
+});

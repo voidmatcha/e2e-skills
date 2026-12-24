@@ -4,7 +4,7 @@
 // not lifetime analysis: unresolved consumption remains diagnostic/candidate.
 import { createReceivers } from './receivers.mjs';
 import { createCypressChains } from './cypress-chain-aliases.mjs';
-import { member, unwrap, walk, ts } from './source.mjs';
+import { member, unwrap, walkCalls, walk, ts } from './source.mjs';
 
 const MATCHERS = new Set(('toBeAttached toBeChecked toBeDisabled toBeEditable toBeEmpty toBeEnabled toBeFocused toBeHidden toBeInViewport toBeOK toBeVisible toContainClass toContainText toHaveAccessibleDescription toHaveAccessibleErrorMessage toHaveAccessibleName toHaveAttribute toHaveCSS toHaveClass toHaveCount toHaveId toHaveJSProperty toHaveRole toHaveScreenshot toHaveText toHaveTitle toHaveURL toHaveValue toHaveValues toMatchAriaSnapshot').split(' '));
 const ACTIONS = new Set(('click dblclick tap fill clear type press pressSequentially check uncheck setChecked selectOption setInputFiles hover focus blur dragTo drop dispatchEvent scrollIntoViewIfNeeded selectText screenshot waitFor goto reload waitForURL waitForNavigation goBack goForward').split(' '));
@@ -125,9 +125,145 @@ export function promises(bytes, filename, { scope } = {}) {
       (access && ts.isElementAccessExpression(unwrap(base.expression)));
     return { patternId: '#15', uncertain: Boolean(uncertain) };
   }
+  // Array(length).fill(value) is synchronous even when length or value
+  // comes from an unresolved call. Do not classify its elements as data
+  // or change the consumption state of calls inside either argument.
+  let arrayIsolated;
+  function arrayFill(call, subject) {
+    if (!ts.isCallExpression(subject) || subject.questionDotToken || subject.typeArguments ||
+        !ts.isIdentifier(subject.expression) || subject.expression.text !== 'Array' ||
+        subject.arguments.length !== 1 || ts.isSpreadElement(subject.arguments[0]) ||
+        !ts.isPropertyAccessExpression(call.expression) || call.expression.questionDotToken ||
+        call.questionDotToken || call.arguments.length !== 1 || ts.isSpreadElement(call.arguments[0])) return false;
+    if (arrayIsolated !== undefined) return arrayIsolated;
+    arrayIsolated = true;
+    walk(source, ref => {
+      if (ts.isWithStatement(ref) || ref.kind === ts.SyntaxKind.ThisKeyword ||
+          ts.isElementAccessExpression(ref) && !ts.isNumericLiteral(ref.argumentExpression)) arrayIsolated = false;
+      if (!arrayIsolated || !(ts.isIdentifier(ref) || ts.isStringLiteralLike(ref))) return;
+      if (['prototype', 'constructor', '__proto__', 'getPrototypeOf', 'setPrototypeOf',
+           'globalThis', 'global', 'self', 'eval', 'Function'].includes(ref.text)) arrayIsolated = false;
+      if (ref.text === 'window') {
+        // Reading an unrelated property does not expose the global object.
+        let base = ref;
+        while (ts.isAsExpression(base.parent) || ts.isParenthesizedExpression(base.parent)) base = base.parent;
+        let depth = 0;
+        while (ts.isPropertyAccessExpression(base.parent) && base.parent.expression === base) {
+          base = base.parent;
+          depth++;
+          if (base.questionDotToken || ['Array', 'window', 'parent', 'top', 'frames', 'opener'].includes(base.name.text))
+            arrayIsolated = false;
+        }
+        if (!ts.isIdentifier(ref) || depth < 2 || !ts.isCallExpression(base.parent) ||
+            base.parent.expression !== base || base.parent.questionDotToken) arrayIsolated = false;
+      }
+      if (ref.text === 'Array' && (!ts.isIdentifier(ref) || checker.getSymbolAtLocation(ref) ||
+          !ts.isCallExpression(ref.parent) || ref.parent.expression !== ref || ref.parent.questionDotToken)) arrayIsolated = false;
+    });
+    return arrayIsolated;
+  }
+  // A native DOM lookup returns an Element or null. Its synchronous
+  // methods overlap Locator spellings. Prove the lookup and every use of
+  // its result without a runtime proof of the enclosing evaluate receiver.
+  // The lookup must still sit in a browser callback of a proven or
+  // Playwright-typed owner: `document` names the DOM only there.
+  const domActions = new Set(['focus', 'blur', 'click', 'dispatchEvent']);
+  let domCalls;
+  function directCall(id) {
+    const access = id.parent, call = access.parent;
+    return ts.isPropertyAccessExpression(access) && access.expression === id && !access.questionDotToken &&
+      ts.isCallExpression(call) && call.expression === access && !call.questionDotToken ? call : null;
+  }
+  function elementBinding(id) {
+    const call = directCall(id);
+    if (!call || !['getElementById', 'querySelector'].includes(call.expression.name.text) ||
+        call.arguments.length !== 1 || !ts.isStringLiteralLike(call.arguments[0])) return null;
+    return lookupBinding(call);
+  }
+  function lookupBinding(call) {
+    const decl = transparent(call).parent;
+    if (!ts.isVariableDeclaration(decl) || !ts.isIdentifier(decl.name) ||
+        !ts.isVariableDeclarationList(decl.parent) || !(decl.parent.flags & ts.NodeFlags.Const) ||
+        !ts.isVariableStatement(decl.parent.parent) || !ts.isBlock(decl.parent.parent.parent)) return null;
+    const symbol = checker.getSymbolAtLocation(decl.name);
+    return symbol?.declarations?.length === 1 && symbol.declarations[0] === decl ? symbol : null;
+  }
+  function synchronousDomAction(node, subject) {
+    if (!ts.isIdentifier(subject) || !ts.isPropertyAccessExpression(node.expression) ||
+        !domActions.has(node.expression.name.text)) return false;
+    if (domCalls) return domCalls.has(node);
+    const binding = checker.getSymbolAtLocation(subject);
+    const declaration = binding?.declarations?.[0];
+    if (!declaration || !ts.isVariableDeclaration(declaration) || !declaration.initializer) return false;
+    const init = unwrap(declaration.initializer);
+    if (!ts.isCallExpression(init) || !ts.isPropertyAccessExpression(init.expression) ||
+        !ts.isIdentifier(init.expression.expression) || init.expression.expression.text !== 'document') return false;
+    domCalls = new Set();
+    if (!receivers.stablePrototypes()) return false;
+    const elements = new Set(), selections = new Set(), calls = new Set();
+    let safe = true;
+    walk(source, id => {
+      if (!safe || !(ts.isIdentifier(id) || ts.isStringLiteralLike(id))) return;
+      if (['globalThis', 'global', 'self', 'eval', 'Function', 'ownerDocument', 'defaultView',
+           'Document', 'Element', 'HTMLElement', 'constructor'].includes(id.text)) safe = false;
+      if (id.text === 'window') {
+        const call = ts.isIdentifier(id) && directCall(id);
+        const key = call && !checker.getSymbolAtLocation(id) && call.expression.name.text === 'getSelection' &&
+          !call.arguments.length && lookupBinding(call);
+        if (key) selections.add(key);
+        else safe = false;
+      }
+      if (id.text !== 'document') return;
+      const key = ts.isIdentifier(id) && !checker.getSymbolAtLocation(id) && elementBinding(id);
+      if (key) elements.add(key);
+      else safe = false;
+    });
+    // Two lookups can return the same node. An escape or write through
+    // either binding invalidates the proof for both.
+    if (safe && elements.has(binding)) walk(source, id => {
+      if (!safe || !ts.isIdentifier(id)) return;
+      if (ts.isShorthandPropertyAssignment(id.parent)) {
+        const ref = checker.getShorthandAssignmentValueSymbol(id.parent);
+        if (elements.has(ref) || selections.has(ref)) safe = false;
+      }
+      const key = checker.getSymbolAtLocation(id);
+      if (!elements.has(key) && !selections.has(key)) return;
+      const decl = key.declarations[0];
+      if (id === decl.name) return;
+      if (ts.getContainingFunction(id) !== ts.getContainingFunction(decl) || id.pos < decl.end) {
+        safe = false; return;
+      }
+      // Selection.anchorNode and focusNode can alias a queried element.
+      if (selections.has(key)) {
+        const field = id.parent;
+        safe = ts.isPropertyAccessExpression(field) && field.expression === id &&
+          ['isCollapsed', 'rangeCount', 'anchorOffset', 'focusOffset'].includes(field.name.text) &&
+          ts.isBinaryExpression(field.parent) && field.parent.left === field &&
+          field.parent.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken;
+        return;
+      }
+      const call = directCall(id);
+      if (call && domActions.has(call.expression.name.text) && ts.isExpressionStatement(call.parent) &&
+          (call.expression.name.text === 'dispatchEvent' ? call.arguments.length === 1 &&
+            !ts.isSpreadElement(call.arguments[0]) : !call.arguments.length)) {
+        if (receivers.browserRealm(decl)) calls.add(call);
+        return;
+      }
+      const access = id.parent;
+      if (ts.isPropertyAccessExpression(access) && access.expression === id && !access.questionDotToken) {
+        if (['scrollHeight', 'clientHeight', 'scrollWidth', 'clientWidth'].includes(access.name.text) &&
+            ts.isBinaryExpression(access.parent) && [ts.SyntaxKind.GreaterThanToken, ts.SyntaxKind.LessThanToken]
+              .includes(access.parent.operatorToken.kind)) return;
+        const measure = access.name.text === 'parentElement' && directCall(transparent(access));
+        if (measure && measure.expression.name.text === 'getBoundingClientRect' && !measure.arguments.length) return;
+      }
+      safe = false;
+    });
+    if (safe) domCalls = calls;
+    return domCalls.has(node);
+  }
   const chains = createCypressChains({ source, checker, scope, filename });
-  walk(source, node => {
-    if (!ts.isCallExpression(node)) return;
+  walkCalls(source, node => {
     // Consumption makes missing-await analysis inapplicable even when the
     // receiver is unresolved. Nested callback operations are visited on their
     // own and cannot borrow their caller's await.
@@ -152,6 +288,8 @@ export function promises(bytes, filename, { scope } = {}) {
       const cypress = chains.expression(access.object);
       if (!cypress.complete) { diagnostic(access.object, cypress.reasons.join('; ')); return; }
       if (cypress.kind === 'cypress-runtime') return;
+      if (access.name === 'fill' && arrayFill(node, subject)) return;
+      if (synchronousDomAction(node, subject)) return;
       const value = receiver(access.object);
       if (['page', 'locator', 'page-type', 'locator-type'].includes(value.kind)) {
         // Proven actions return promises too. Adopt only a direct catch

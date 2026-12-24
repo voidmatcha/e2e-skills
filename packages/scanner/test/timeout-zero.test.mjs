@@ -167,3 +167,15 @@ test('same-file numeric constants that fold to a finite nonzero timeout need no 
   }
   assert.deepEqual(run(body("const NONE=0;await page.goto('/',{timeout:NONE});")).findings, []);
 });
+
+test('arithmetic operands cannot carry a timeout but nested actions still count',()=>{
+  for(const args of ['box.x+1, box.y-2','x*scale,y/2','(x+1) as number,-y']){
+    assert.deepEqual(run(body('unknown().click('+args+');')),{findings:[],diagnostics:[]});
+  }
+  for(const args of ['x+1,opts','x+1,{timeout:0}', 'x||opts,1', 'x??opts,1',
+    '(x,opts),2','x?1:opts,2', '...params', 'opts as number,1']){
+    assert.ok(run(body('unknown().click('+args+');')).diagnostics.length,args);
+  }
+  const nested=run(body("unknown().click(page.click('x',{timeout:0})+1,y+2);"));
+  assert.deepEqual(nested.findings.map(f=>f.patternId),['#4g']);
+});

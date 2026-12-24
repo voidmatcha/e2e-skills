@@ -8,7 +8,7 @@ metadata:
   testing-types: e2e
   languages: typescript,javascript
   mode: runs-tests,edits-tests
-  version: "3.11.0"
+  version: "3.12.0"
 ---
 
 # E2E Debugger

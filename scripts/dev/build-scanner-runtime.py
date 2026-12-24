@@ -23,7 +23,7 @@ VENDOR_PATHS = {
     "LICENSE.txt": "vendor/typescript/LICENSE.txt",
     "ThirdPartyNoticeText.txt": "vendor/typescript/ThirdPartyNoticeText.txt",
 }
-OLD_IMPORT = b"import ts from 'typescript';"
+OLD_IMPORT = b"import { createRequire } from 'node:module';\nconst ts = createRequire(import.meta.url)('typescript');"
 NEW_IMPORT = b"import ts from '../vendor/typescript/typescript.cjs';"
 NODE_PATHS = ("/opt/homebrew/bin/node", "/usr/local/bin/node", "/usr/bin/node", "/bin/node")
 

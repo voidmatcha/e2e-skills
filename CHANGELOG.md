@@ -1,5 +1,15 @@
 # Changelog
 
+## [3.12.0] - Unreleased
+
+### Changed
+
+- The npm scanner uses a Rust call index by default on supported macOS and glibc Linux hosts. Native Windows x64 scans of local drive paths are experimental. Node checks the index against TypeScript and falls back when the native package is absent, damaged or incompatible. Set `E2E_SKILLS_ENGINE=node` to force Node. The bundled skill scanner continues to use Node. Both parsers run on the native path, so scan times vary.
+- The scanner reuses parsed files and framework checks within a scan. Reuse requires the same path and source text, and the scanner still checks native call spans before using them.
+- Experimental V3 probes recheck observation hashes before reporting a result. When a selected test survives a reached fault, the report points to its source promise and observations for human review. A neighboring test may already cover that behavior.
+- PHP server probes handle shared tokenizer installations and multibyte comments before a namespace without loading project PHP configuration.
+- The Like demo now removes only the rollback while keeping the error message. It checks optimistic state, retry, reload and rejection of an already saved like.
+
 ## [3.11.0] - 2026-12-18
 
 In short:

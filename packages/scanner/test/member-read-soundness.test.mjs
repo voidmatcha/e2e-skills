@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // A member read or an awaited value is "not a Locator" only on proof. Members
 // of an unproven `new X()` instance, unsummarized page-object members, `this`
-// members in a class method, awaited helper results read through a property
+// members in a class method, unproven awaited helper fields
 // and awaited non-thenable values stay unresolved (or are found), never a
 // clean pass. Proven shapes keep their verdicts.
 import test from 'node:test';
@@ -65,8 +65,19 @@ test('instance and awaited member reads', async ({ page }) => {
   }
 });
 `;
-test('members of unproven instances and awaited helper results are never clean', t => {
+test('a closed helper returns a fresh record with a proven Locator in both read forms', t => {
   const result = scan(t, { 'tests/widget.ts': WIDGET, 'tests/holes.spec.ts': HOLES });
+  for (const line of [7, 9, 11, 12, 13, 14, 15, 18]) assert.ok(notClean(result, 'tests/holes.spec.ts', line), `line ${line}`);
+  assert.deepEqual(result.hits.filter(hit => hit[2] === 'confirmed'), [
+    ['tests/holes.spec.ts', '#4f', 'confirmed', 11],
+    ['tests/holes.spec.ts', '#4f', 'confirmed', 12],
+  ]);
+});
+for (const extra of ['if (flag) return other;', 'if (flag) return { box: other };'])
+test('unproven instances and mixed helper results stay open: ' + extra, t => {
+  const text = HOLES.replace('make(page) {', 'make(page) { ' + extra);
+  assert.notEqual(text, HOLES);
+  const result = scan(t, { 'tests/widget.ts': WIDGET, 'tests/holes.spec.ts': text });
   for (const line of [7, 9, 11, 12, 13, 14, 15, 18]) assert.ok(notClean(result, 'tests/holes.spec.ts', line), `line ${line}`);
   assert.deepEqual(result.hits.filter(hit => hit[2] === 'confirmed'), []);
 });

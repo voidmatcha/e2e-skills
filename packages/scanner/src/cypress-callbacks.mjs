@@ -3,7 +3,7 @@
 // Direct global test/hook callbacks and literal cy-rooted chains, including
 // nonescaping const chain locals in those callbacks. Callback aliases,
 // optional/computed calls and helper execution are not modeled.
-import { sourceModel, isWritten, literalString, member, unwrap, walk, ts } from './source.mjs';
+import { sourceModel, isWritten, literalString, member, unwrap, walkCalls, walk, ts } from './source.mjs';
 import { createCypressChains } from './cypress-chain-aliases.mjs';
 
 const TESTS = new Set(['it', 'test', 'specify']);
@@ -174,8 +174,7 @@ export function cypressCallbacks(bytes, filename, { scope } = {}) {
     // that every error is suppressed or that the containing test always passes.
     return true;
   }
-  walk(source, node => {
-    if (!ts.isCallExpression(node)) return;
+  walkCalls(source, node => {
     const callee = unwrap(node.expression);
     if (ts.isIdentifier(callee) && (TESTS.has(callee.text) || HOOKS.has(callee.text))) {
       const callback = node.arguments.at(-1);

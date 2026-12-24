@@ -5,6 +5,7 @@
 // Reads GitHub Actions workflow YAML, package.json scripts and literal config
 // fields only. It never executes project configuration, scripts or workflows.
 import fs from 'node:fs';
+import { openSourceFile } from './project-context.mjs';
 import path from 'node:path';
 import { ts } from './source.mjs';
 import { applyJustified } from './justified.mjs';
@@ -31,10 +32,10 @@ const UNRESOLVED_FLAGS = /^(?:--prefix|-C|--dir|--cwd|--filter|-F|--workspace|-w
 function readText(file) {
   let stat;
   try { stat = fs.lstatSync(file); } catch { return null; }
-  if (!stat.isFile() || stat.isSymbolicLink() || stat.size > MAX_BYTES || fs.constants.O_NOFOLLOW === undefined) return null;
+  if (!stat.isFile() || stat.isSymbolicLink() || stat.size > MAX_BYTES) return null;
   let fd;
   try {
-    fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+    fd = openSourceFile(file);
     const bytes = fs.readFileSync(fd);
     return bytes.includes(0) ? null : bytes.toString('utf8');
   } catch { return null; } finally { if (fd !== undefined) fs.closeSync(fd); }

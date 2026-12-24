@@ -3,7 +3,7 @@
 // semantic adjudication belongs to review. A skip that records its reason (a
 // literal reason argument, or a comment directly above or on the same line)
 // is not #11c by the pattern contract, so it is not emitted.
-import { sourceModel, unwrap, literalString, walk, isWritten, ts } from './source.mjs';
+import { sourceModel, unwrap, literalString, walkCalls, walk, isWritten, ts } from './source.mjs';
 
 export function controlFlow(bytes, filename, { scope } = {}) {
   const { source, checker, diagnostics: parseErrors } = sourceModel(bytes, filename);
@@ -140,8 +140,7 @@ export function controlFlow(bytes, filename, { scope } = {}) {
     }
     return receiver;
   }
-  walk(source, node => {
-    if (!ts.isCallExpression(node)) return;
+  walkCalls(source, node => {
     const callee = unwrap(node.expression);
     if (ts.isIdentifier(callee)) {
       if (!node.questionDotToken && ['xit', 'xdescribe'].includes(callee.text) && cypressGlobal(callee) && !reasoned(node)) record('#11c', 'P2', node);

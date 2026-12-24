@@ -108,10 +108,18 @@ class Probe(unittest.TestCase):
     def test_survived(self):
         result=self.run_probe();self.assertEqual(result['verdict'],'SURVIVED')
         self.assertEqual(result['reach_control']['native'],'failed')
+        advice=result['next_assertion']
+        self.assertEqual(advice['scope'],'selected-test')
+        self.assertTrue(advice['review_required'])
+        self.assertEqual(advice['promise'],self.plan['promise'])
+        self.assertEqual(advice['spec_sha256'],sha((self.source/'test.spec.ts').read_bytes()))
+        for phase in ('normal','fault','restored'):
+            self.assertEqual(advice['observations'][phase],result['phases'][phase]['observer']['evidence'])
     def test_survival_needs_the_test_to_reach_the_fault(self):
         # The observer reached the fault, but the selected test passes even when
         # every edited statement throws: it never runs that code.
         (self.source/'policy.txt').write_text('unreached');result=self.run_probe()
+        self.assertNotIn('next_assertion',result)
         self.assertEqual(result['verdict'],'CANNOT_VERIFY')
         self.assertEqual(result['reach_control']['native'],'passed')
         self.assertIn('reachability control',result['error'])
@@ -208,8 +216,25 @@ class Probe(unittest.TestCase):
     def test_detection_skips_the_reachability_control(self):
         (self.source/'policy.txt').write_text('detected');result=self.run_probe()
         self.assertEqual(result['verdict'],'DETECTED');self.assertNotIn('reach_control',result)
+    def test_later_run_invalidates_prior_observation(self):
+        for policy, trigger in [('survived', 'control'), ('detected', "phase=='fault-confirm'")]:
+            with self.subTest(policy=policy):
+                (self.source/'policy.txt').write_text(policy)
+                self.plan['confirm_detection']=True
+                self.native(NATIVE.replace("if policy=='sourcechanged':",
+                    f"if {trigger}: (p.parents[1]/'fault/project/observed.json').write_text('changed')\nif policy=='sourcechanged':"))
+                result=self.run_probe()
+                self.assertEqual(result['verdict'],'CANNOT_VERIFY',result['error'])
+                self.assertIn('observer evidence',result['error'])
+                self.assertFalse(result['evidence_complete'])
+                self.assertFalse(result['behavior_proof'])
+                self.assertNotIn('next_assertion',result)
+
     def test_detected(self):
-        (self.source/'policy.txt').write_text('detected');self.assertEqual(self.run_probe()['verdict'],'DETECTED')
+        (self.source/'policy.txt').write_text('detected')
+        result=self.run_probe()
+        self.assertEqual(result['verdict'],'DETECTED')
+        self.assertNotIn('next_assertion',result)
     def cypress_placeholder(self, script=CYPRESS_NATIVE, focused=False):
         spec = self.source/'cypress/e2e/list.cy.js';spec.parent.mkdir(parents=True,exist_ok=True)
         spec.write_text(("it.only" if focused else "it") +

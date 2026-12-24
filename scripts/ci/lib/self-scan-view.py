@@ -245,24 +245,24 @@ def verify_original_candidates(source: Path, result: subprocess.CompletedProcess
                       "requirements": ["verify-runtime-binding", "verify-required-test-outcome"]}}
         for pattern, line, column, start, end in (("#5a", 25, 5, 1655, 2185), ("#3", 35, 34, 2233, 2270))
     ]
-    # The pinned original has these six analyzer gaps. catchHandlers records
+    # The pinned original has these four analyzer gaps. catchHandlers records
     # import-unpinned because `{test}` is destructured from a require() of an
     # unresolved path (runner membership is incomplete, not 'none'). The prior pageReads
     # gap at editor.fill(payload) was an impossible one-argument Page.fill
     # shape, so the selector-call prefilter now analyzes it without a gap.
-    # The action gap now retains the exact editor.fill(payload) call span;
-    # its unresolved import and all six gaps remain unchanged.
+    # Two more gaps closed because no receiver could change the verdict:
+    # editor.fill(payload) has no argument that can carry `force` (#5b), and
+    # getByRole('textbox', {name: '', exact: true}) is excluded from #10c by
+    # its explicit boolean `exact`. Neither exclusion infers provenance; the
+    # unresolved import still leaves the four gaps below.
     # Any new or displaced
     # diagnostic needs source review; parse/drift/tool failures never qualify.
-    diagnostic_specs = (("actions", "import-unpinned", 1517),
-                        ("catchHandlers", "import-unpinned", None),
-                        ("accessibleNames", "import-unpinned", 543),
+    diagnostic_specs = (("catchHandlers", "import-unpinned", None),
                         ("conditionalAssertions", "provenance-unsupported", 1801),
                         ("conditionalAssertions", "import-unpinned", 1920),
                         ("conditionalAssertions", "import-unpinned", 2115))
     # Source positions and ranges are frozen independently of scanner output.
-    locations = {1517: (21, 11, 1537), 543: (9, 18, 547),
-                 1801: (26, 99, 1826), 1920: (29, 13, 1926), 2115: (32, 13, 2121)}
+    locations = {1801: (26, 99, 1826), 1920: (29, 13, 1926), 2115: (32, 13, 2121)}
     diagnostics = [{"code": code, "detector": detector, "file": file,
                     **({"start": start, "line": locations[start][0],
                         "column": locations[start][1], "end": locations[start][2]}
@@ -292,16 +292,14 @@ def verify_original_candidates(source: Path, result: subprocess.CompletedProcess
     }
     # The current scanner adds a display-only summary. Keep the frozen
     # findings/diagnostics comparison exact and check that this addition
-    # accounts for those same six unresolved locations.
+    # accounts for those same four unresolved locations.
     if "incompleteSummary" in report:
         grouped = report["incompleteSummary"]
         if (not isinstance(grouped, dict) or type(grouped.get("total")) is not int or
                 grouped["total"] != len(diagnostics) or not isinstance(grouped.get("groups"), list)):
             raise ViewError("frozen-control incomplete summary is inconsistent")
         expected_groups = {
-            ("actions", "import-unpinned"): 1,
             ("catchHandlers", "import-unpinned"): 1,
-            ("accessibleNames", "import-unpinned"): 1,
             ("conditionalAssertions", "import-unpinned"): 2,
             ("conditionalAssertions", "provenance-unsupported"): 1,
         }

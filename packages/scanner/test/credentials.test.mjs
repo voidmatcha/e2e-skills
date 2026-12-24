@@ -76,3 +76,118 @@ test('immutable fake sentinels never escape through findings or any diagnostic',
     assert.ok(bytes.equals(original));
   }
 });
+
+test('a multiline native request policy alone is not a hardcoded API credential', () => {
+  for (const mode of ['omit', 'include', 'same-origin']) {
+    const code = "fetch(url, {\n  credentials: '" + mode + "',\n  headers: { authorization: token }\n});";
+    assert.deepEqual(scan(code), { findings: [], diagnostics: [] });
+  }
+});
+test('custom fetch, nested fields, overrides and other credential literals remain visible', () => {
+  const request = "fetch(url, {\n credentials: 'include'\n});";
+  for (const code of [
+    'function f(fetch){'+request+'}', 'globalThis.fetch=custom;'+request,
+    'fetch=custom;'+request, 'client.'+request, 'const copy=fetch;'+request,
+    request.replace('include','dummy'), request.replace('credentials','credentialsKey'),
+    request.replace("credentials: 'include'", "headers: {credentials: 'include'}"),
+    request.replace('credentials:', '...settings, credentials:'),
+    request.replace('credentials:', "password:'dummy', credentials:"),
+    request.replace('credentials:', "headers:{authorization:'dummy'}, credentials:"),
+  ]) {
+    const r = scan(code);
+    assert.ok(r.diagnostics.length || r.findings.length,code);
+    assert.ok(!JSON.stringify(r).includes('dummy'));
+  }
+  assert.equal(scan("fetch(url,{credentials:'include'})").findings.length,1);
+});
+
+test('a timestamp in a credential-shaped literal remains redacted for review',()=>{
+ const code = "page.getByLabel('Email').fill(`FAKE_MARKER-${Date.now()}@example.org`);";
+ const result=scan(code);
+ assert.deepEqual(result.diagnostics,[]);
+ assert.deepEqual(result.findings.map(f=>[f.patternId,f.disposition,f.line]),[['#14','candidate',1]]);
+ assert.ok(!JSON.stringify(result).includes('FAKE_MARKER'));
+ for(const input of [
+   'const Date=custom;'+code,'Date.now=custom;'+code,'const clock=Date;'+code,
+   code.replace('Date.now()', 'value'), code.replace('Date.now()', 'Date.now(other)'),
+   code.replace('Date.now()', 'Date["now"]()'), code.replace('Date.now()', 'processValue()'),
+ ]) {
+   const unresolved=scan(input);
+   assert.equal(unresolved.findings.length,0);
+   assert.ok(unresolved.diagnostics.length);
+   assert.ok(!JSON.stringify(unresolved).includes('FAKE_MARKER'));
+ }
+ assert.deepEqual(scan(code.replace('Email','Title')),{findings:[],diagnostics:[]});
+});
+
+test('multiline inline tokens report only the field span and never echo a value', () => {
+  const marker = 'SYNTHETIC_ONLY_TEST_MARKER';
+  for (const field of [
+    "headers: {\n 'Authorization': 'Bearer " + marker + "' }",
+    "data: { nested: { id,\n token: '" + marker + "' } }",
+    "body: {\n token: `" + marker + "` }",
+  ]) {
+    const text = "client.post('/demo', {\n " + field + "\n});";
+    const result = scan(text);
+    assert.deepEqual(result.diagnostics, []);
+    assert.deepEqual(result.findings.map(f => [f.line,f.patternId,f.severity,f.disposition]), [[3,'#14','P1','candidate']]);
+    assert.ok(!JSON.stringify(result).includes(marker));
+    assert.ok(text.slice(result.findings[0].start,result.findings[0].end).includes(marker));
+  }
+});
+test('multiline token evidence rejects overwrites and ambiguous paths', () => {
+  for (const fields of [
+    "headers: { Authorization:'FAKE', ...later }",
+    "headers: { Authorization:'FAKE', authorization: other }",
+    "headers: { authorization:'FAKE' }, [other]: value",
+    "headers: { authorization:'FAKE' }, headers: other",
+    "data: { token: 'FAKE', password: 'FAKE' }",
+    "data: { token: 'FAKE', get x(){return 1} }",
+    "data: { token: 'FAKE' }, ...opts",
+    "data: { token: 'FAKE', __proto__: other }",
+    "metadata: { token: 'FAKE' }",
+    "headers: { x: { authorization: 'FAKE' } }",
+  ]) {
+    const r = scan("client.put('/demo', {\n " + fields + "\n});");
+    assert.equal(r.findings.length, 0, fields);
+    assert.equal(r.diagnostics.length, 1, fields);
+    assert.ok(!JSON.stringify(r).includes('FAKE'));
+  }
+});
+
+test('a multiline inline login pair has one location and no values', () => {
+  for (const root of ['form', 'data', 'body']) {
+    for (const pair of [
+      "username: 'SYNTHETIC_TEST_USER',\n password: 'SYNTHETIC_TEST_PASSWORD'",
+      "'passwd': `SYNTHETIC_TEST_PASSWORD`, email: 'SYNTHETIC_TEST_USER'",
+    ]) {
+      const text = "client.post('/demo', {\n " + root + ": {\n " + pair + " }\n});";
+      const result = scan(text);
+      assert.deepEqual(result.diagnostics, []);
+      assert.deepEqual(result.findings.map(f => [f.line, f.patternId, f.severity, f.disposition]),
+        [[3, '#14', 'P1', 'candidate']]);
+      const [hit] = result.findings;
+      assert.equal(text.slice(hit.start, hit.end), pair);
+      assert.ok(!JSON.stringify(result).includes('SYNTHETIC_TEST'));
+    }
+  }
+});
+
+test('ambiguous login pairs retain their diagnostic and never promote policy fields', () => {
+  for (const options of [
+    "form: { username:'a' }, data: { password:'b' }",
+    "form: { username:'a', password:'b', ...later }",
+    "form: { username:'a', password:'b', username: replacement }",
+    "form: { email:'a', password:'b' }, [other]: override",
+    "form: { userName:'a', password:'b' }, ...more",
+    "form: { username:'a', password: runtime }",
+    "form: { username:'a', password:'b', token:'c' }",
+    "form: { username:'a', password:' ' }",
+    "headers: { username:'a', password:'b' }",
+    "data: { auth_mode:'custom', auth_type:'external' }",
+  ]) {
+    const r = scan("client.post('/demo', {\n " + options + "\n});");
+    assert.deepEqual(r.findings, [], options);
+    assert.equal(r.diagnostics.length, 1, options);
+  }
+});

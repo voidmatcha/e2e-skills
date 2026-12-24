@@ -2,6 +2,7 @@
 // Static declarations only: this module never evaluates project configuration,
 // follows imports, resolves presets, or changes the scanner's selected files.
 import fs from 'node:fs';
+import { openSourceFile } from './project-context.mjs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {ts, validateSourceBytes, unwrap} from './source.mjs';
@@ -23,8 +24,8 @@ function readPinned(marker, root) {
   if (fs.realpathSync(root) !== root) throw new Error('noncanonical-root');
   const directory = directoryIdentity(fs.lstatSync(root, {bigint:true}));
   const before = fs.lstatSync(marker.path, {bigint:true});
-  if (!before.isFile() || before.isSymbolicLink() || before.size > BigInt(MAX_CONFIG_BYTES) || fs.constants.O_NOFOLLOW === undefined) throw new Error('unsafe-file');
-  const fd = fs.openSync(marker.path, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+  if (!before.isFile() || before.isSymbolicLink() || before.size > BigInt(MAX_CONFIG_BYTES)) throw new Error('unsafe-file');
+  const fd = openSourceFile(marker.path);
   try {
     const opened = fs.fstatSync(fd, {bigint:true});
     if (!opened.isFile() || identity(opened) !== identity(before)) throw new Error('identity-drift');

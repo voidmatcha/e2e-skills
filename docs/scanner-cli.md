@@ -2,21 +2,21 @@
 
 Static Playwright and Cypress test review with configuration context. The scanner reports mechanically confirmed findings and unconfirmed candidates; an LLM checks intent and context before its final semantic verdict. Runtime proof is EXPERIMENTAL, requires an explicit user request and approval, and is never offered during an ordinary review. Scanning never starts a probe.
 
-The commands below pin `3.11.0` and work after that version is published.
+The commands below pin `3.12.0` and work after that version is published.
 
 Requires Node.js 22+. The scan, check and unified CLIs do not require Python. Probe execution additionally requires a trusted, prepared project.
 
 ## Run with npx
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills-scan --scan /absolute/project/tests --format text
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills-check discover --explain assertion /absolute/project tests/example.spec.ts
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.0 e2e-skills-scan --scan /absolute/project/tests --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.0 e2e-skills-check discover --explain assertion /absolute/project tests/example.spec.ts
 ```
 
 Or install locally:
 
 ```bash
-npm install --save-dev @voidmatcha/e2e-skills-scanner@3.11.0
+npm install --save-dev @voidmatcha/e2e-skills-scanner@3.12.0
 npx e2e-skills-scan --scan ./tests --format json
 npx e2e-skills-check --help
 ```
@@ -32,12 +32,12 @@ The reviewer skill includes its own scanner, so reviewing an existing project do
 The unified CLI provides `e2e-skills install`, `doctor`, `guidance`, `scan` and `check`:
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills install --host codex --project /absolute/playwright-project --dry-run
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills install --host codex --project /absolute/playwright-project
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills doctor --host codex --project /absolute/playwright-project
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills guidance --host codex --project /absolute/playwright-project --memo --policy --dry-run
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills scan /absolute/playwright-project/tests --format json
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills check --help
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.0 e2e-skills install --host codex --project /absolute/playwright-project --dry-run
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.0 e2e-skills install --host codex --project /absolute/playwright-project
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.0 e2e-skills doctor --host codex --project /absolute/playwright-project
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.0 e2e-skills guidance --host codex --project /absolute/playwright-project --memo --policy --dry-run
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.0 e2e-skills scan /absolute/playwright-project/tests --format json
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.0 e2e-skills check --help
 ```
 
 Command and option parsing for `install`, `doctor` and `guidance` uses the pinned MIT-licensed [Commander.js](https://github.com/tj/commander.js) package. Scanner and check arguments are passed through to their existing CLIs.
@@ -51,6 +51,27 @@ The default `doctor` returns JSON checks of project and user agent registrations
 `guidance` is opt-in: it writes only what `--memo` (the [test-authoring memo](https://github.com/voidmatcha/e2e-skills/blob/main/docs/test-authoring-memo.md)) or `--policy` (the [test-failure policy](https://github.com/voidmatcha/e2e-skills/blob/main/docs/test-failure-policy.md)) requests, into `AGENTS.md` (codex) or `CLAUDE.md` (claude) in the `--project` directory. The bundled texts are byte-identical to the documented blocks and are inserted unchanged between HTML comment markers; a rerun replaces only the text between the markers and never changes other bytes. Symlinked, hard-linked or non-regular instruction files and malformed markers are refused. `--dry-run` prints the JSON report and the text without writing; in that report `CREATED`, `ADDED` and `UPDATED` describe what a real run would do. After the JSON, one line on stderr says in plain words whether the file was created, updated, left unchanged, or (dry run) not written. `install` and `doctor` never write either text.
 
 `scan` and `check` delegate to the existing implementations. Neither command installs skills or starts setup. The separate `e2e-skills-scan` and `e2e-skills-check` commands remain available.
+
+## Review a pull request
+
+Use a reviewed installation of the CLI. For example, if a pull request adds lines 7 through 12 and line 30 of a spec, pass those ranges relative to your working directory. Repeat the option for other files. The scanner reads the entire target.
+
+```bash
+e2e-skills explain '#4f'
+e2e-skills scan tests/ --format json --explain --changed-lines tests/checkout.spec.ts:7-12 --changed-lines tests/checkout.spec.ts:30 --review-call adminWrite
+```
+
+All four review options add a `reviewView` to JSON. The original findings, full-scan policy and process exit remain intact. Use `--explain` alone for one explanation and suggested repair per pattern and next steps for unresolved diagnostic codes. For individual patterns, quote the ID in the shell.
+
+- **Changed lines.** `changedLines.indexes` refers to zero-based indexes in `findings`. Each reported anchor line must fall inside a supplied inclusive range. Supply the current lines yourself. This does not compute a merge base or catch changes whose anchor lies elsewhere. The separate `changedLines.exitCode` applies the selected failure policy only to matches and is always 2 on incomplete analysis. Missing reports or invalid ranges must fail the integration. For base comparison, use the [GitHub Action](github-action.md).
+- **Project rules.** Repeat `--review-call NAME` to flag direct calls such as `adminWrite()` or `api.adminWrite()` for human review. In a permissions test, verify that privileged writes only arrange data and that the real user performs the action. The name alone cannot establish the role, phase or identity. Computed keys and aliases can be missed. `projectRules.matches` is advisory and `unresolved` lists unparsed sources. No project policy code runs.
+- **Reuse.** Keep a previous JSON report outside the reviewed tree. Optionally add `"outcomes": [{"index": 0, "result": "reproduced"}]` inside its `reviewView` after checking that finding. Allowed labels are `reproduced`, `expected` and `needs-context`. Supply that report on stdin, up to 32 MiB.
+
+```bash
+e2e-skills scan tests/ --format json --previous-review < ../previous-review.json
+```
+
+`reviewView.previous` lists repeated finding indexes and any matching historical labels. A matching file path, SHA-256, source span, pattern, severity and disposition are required. Dependencies and environments may have changed. Treat labels as unverified history, recheck the evidence and never use them to suppress findings. Protect report paths and keep the original evidence.
 
 ## Installed scanner
 
@@ -264,7 +285,7 @@ Implemented modules:
 - Internal `collections`: absence assertions (`#4i`), awaited Locator iteration and Cypress `each` (`#4k`), as P1 candidates. These shapes include legitimate empty-state assertions and setup loops. Positive-match proof, collection size and the purpose of a loop require semantic review. Aliased Cypress chains and optional/computed calls are outside this slice.
 - Internal `accessible-names`: Page `getByRole`/`getByLabel`/`getByPlaceholder` names without `exact`, whatever their value or line layout, and Cypress literal unanchored role-name regexes regardless of line layout (`#10c`), as P1 candidates. Preserve the legacy explicit-exact exclusion and direct receiver spelling. Spread, computed, accessor or dynamic-exact options and dynamic Cypress names remain diagnostic; collisions and container scope require semantic review.
 - Internal `conditional-assertions`: bounded inline `if`, logical and ternary assertion paths and proven Page/Locator boolean conditions (`#5a`), as P0 candidates. This does not decide whether a required assertion is bypassed. Generic assert helpers, transitive calls, awaited-variable dataflow, expect wrappers and separate else bodies remain diagnostic gaps.
-- Internal `credentials`: a bounded literal/name-based `#14` P1 candidate sweep for forms, login helpers and authentication payloads. This does not validate secrets or prove authentication intent. Findings contain locations, not source values; public JSON also omits JUSTIFIED reason text. Dynamic strings, literal aliases and multiline payloads remain outside this slice. This is not a general redactor for arbitrary project metadata or paths.
+- Internal `credentials`: a bounded literal/name-based `#14` P1 candidate sweep for forms, login helpers and authentication payloads. This does not validate secrets or prove authentication intent. Findings contain locations, not source values; public JSON also omits JUSTIFIED reason text. For multiline requests, the scanner can flag a single literal Authorization header or a literal token nested in an inline data or body object. It also flags a literal username or email paired with a literal password or passwd directly in the same inline form, data or body object. Each pair produces one review candidate starting at its first field. Dynamic strings, aliases and ambiguous field paths remain outside this check. This is not a general redactor for arbitrary project metadata or paths.
 - `check`: three narrow operators: change one awaited literal `toHaveText` expectation, omit one standalone awaited literal POST, or omit one standalone POST with its one-to-three `.then()` callbacks. Bundled TypeScript 6.0.3 replaces the historical spike's explicit 5.9.3 parser. Candidate discovery is not runtime proof.
 
 Run `npm ci --ignore-scripts` and `npm test` from `packages/scanner/`. Tests use the exact bundled TypeScript version. Static checks do not load a target compiler or configuration; dedicated ESLint tests explicitly execute authored trusted configs in subprocesses. The legacy policy comparisons additionally need this source checkout's existing scanner prerequisites.

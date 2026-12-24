@@ -175,3 +175,119 @@ test('direct official fixture methods and const aliases remain supported with es
   assert.deepEqual(result.values, [true]);
   assert.deepEqual(result.report.diagnostics, []);
 });
+
+const localHeaders = `const accepts = value => ['*','local'].includes(value.headers()['origin']);
+const reply = await request.get('/metadata');
+expect(reply.ok()).toBeTruthy();
+expect(accepts(reply)).toBe(true);`;
+test('a closed local reader of response headers preserves response provenance', () => {
+  for (const body of [localHeaders, localHeaders.replace("['*','local'].includes(value.headers()['origin'])", 'value.status() === 200')]) {
+    const result = analyze(body).report;
+    assert.deepEqual(result.diagnostics, []);
+    assert.deepEqual(result.findings, []);
+  }
+});
+test('local readers with uncertain effects keep the response unresolved', () => {
+  for (const body of [
+    localHeaders.replace('const accepts', 'let accepts'),
+    localHeaders.replace('value =>', '(value = other) =>'),
+    localHeaders.replace('value.headers()', 'change(value)'),
+    localHeaders.replace('value.headers()', 'value.headers(payload)'),
+    localHeaders.replace('value.headers()', 'value.custom()'),
+    localHeaders.replace('value.headers()', 'value.headers?.()'),
+    localHeaders.replace('value =>', 'value => (value.ok = fake) &&'),
+    localHeaders.replace('value =>', 'value => capture({value}) &&'),
+    localHeaders.replace('value =>', 'value => (later(() => mutate(value)), true) &&'),
+    localHeaders.replace('accepts(reply)', 'accepts(reply, reply)'),
+    localHeaders + '\nexpose(accepts);',
+    localHeaders + '\nconst holder = {accepts};',
+    localHeaders + '\nObject.prototype.extra = other;',
+    localHeaders + '\neval(sourceText);',
+    localHeaders.replace('value =>', 'value => (value[method](), true) &&'),
+    localHeaders.replace('value =>', 'value => (value.headers = replacement) &&'),
+    localHeaders.replace('value =>', 'value => (leak = value) &&'),
+  ]) assert.ok(analyze(body).report.diagnostics.some(d => d.start === body.indexOf('reply.ok()') +
+      head.length + "test('case', async ({request,page}) => {\n".length), body);
+});
+test('the same read-only consumer preserves a later JSON field, but a method write does not', () => {
+  const body = localHeaders + '\nexpect((await reply.json()).items).toBeTruthy();';
+  const good = analyze(body).report;
+  assert.deepEqual(good.diagnostics, []);
+  assert.deepEqual(good.findings, []);
+  const bad = body.replace('value =>', 'value => (value.json = other) &&');
+  const starts = analyze(bad).report.diagnostics.map(d => d.start);
+  const offset = head.length + "test('case', async ({request,page}) => {\n".length;
+  for (const read of ['reply.ok()', '(await reply.json()).items'])
+    assert.ok(starts.includes(offset + bad.indexOf(read)), read);
+});
+
+test('waitForResponse predicate must preserve the response identity and reads', () => {
+  for (const [predicate, safe] of [
+    ['r => r.url().includes("/api") && r.status() === 200', true],
+    ['r => r.request().method() === "POST" && r.ok()', true],
+    ['r => { r.ok = () => page.locator("a"); return true; }', false],
+    ['r => (r.ok = () => page.locator("a"), true)', false],
+    ['r => (save(r), true)', false],
+    ['r => r.request().response().then(save)', false],
+    ['r => save(r.request())', false],
+    ['r => save({r})', false],
+    ['r => eval("r.ok = custom")', false],
+    ['function(r) { save(arguments[0]); return true; }', false],
+    ['opaque', false],
+  ]) {
+    const result = analyze('const response = await page.waitForResponse(' + predicate + '); ' + inspect);
+    assert.deepEqual(result.values, [safe], predicate);
+    assert.equal(result.report.diagnostics.length, safe ? 0 : 1, predicate);
+  }
+});
+
+test('another consumer can replace ok on the same network response', () => {
+  for (const setup of [
+    'const alias=page; alias.on("response", x => { x.ok = custom; });',
+    'page.waitForResponse(x => (save(x), true));',
+    'page.waitForResponse(x => x.request().response().then(save));',
+    'page.once("response", save);',
+    'page.context().on("response", save);',
+  ]) {
+    const x = analyze(setup + "const response=await page.waitForResponse('/api');" + inspect);
+    assert.deepEqual(x.values, [false], setup);
+    assert.equal(x.report.diagnostics.length, 1, setup);
+  }
+});
+
+test('context state reads do not expose the page response to a listener', () => {
+  for (const read of ['storageState', 'cookies']) {
+    const x = analyze(`const pending=page.waitForResponse(r=>r.request().method()==="GET");
+      await page.context().${read}(); const response=await pending; ` + inspect);
+    assert.deepEqual(x.values, [true]);
+    assert.deepEqual(x.report.diagnostics, []);
+  }
+  const shared = analyze("context.on('response', save); const response=await page.waitForResponse('/api'); " +
+    inspect, head, 'page,context');
+  assert.deepEqual(shared.values, [false]);
+});
+
+test('only a pinned read-only context observer preserves a response read', () => {
+  const file = '/suite/case.spec.ts';
+  for (const [body, safe] of [
+    ['const {pathname}=new URL(res.url()); if (pathname) count();', true],
+    ['save(res);', false], ['save(ctx);', false], ['save({res});', false],
+    ['save(arguments);', false], ['res.ok=custom;', false], ['eval("save(res)");', false],
+    ['save(res.request());', false], ['save(res.url);', false],
+  ]) {
+    const sources = new Map([
+      [file, Buffer.from(`import {test,expect} from '@playwright/test';
+        import {observe as track} from './observe';
+        test('x',async({page})=>{ track(page.context());
+          const response=await page.waitForResponse('/api'); expect(response.ok()).toBeTruthy(); });`)],
+      ['/suite/observe.ts', Buffer.from(`export function observe(ctx){ctx.on('response',res=>{ ${body} });}`)],
+    ]);
+    const candidates = [...sources].map(([path, data]) => ({path, identity: {
+      size: String(data.length), sha256: createHash('sha256').update(data).digest('hex') }}));
+    const manifest = {schema:'node-candidate-inventory-v1',complete:true,errors:[],
+      root:{canonical:'/suite',kind:'directory'},candidates};
+    const scope = createScope({manifest,sources});
+    const result = assertions(sources.get(file), file, {scope});
+    assert.equal(result.diagnostics.length, safe ? 0 : 1, body);
+  }
+});

@@ -162,3 +162,113 @@ check.soft(screen.locator('x')).toBeVisible();`))), [
 const saved = check.poll(()=>1).toBe(1); await saved;
 return check(()=>1).toPass();`))), [['#15', 'P1', 'candidate']]);
 });
+
+test('a fresh native array fill does not consume nested Playwright actions',()=>{
+ const line="await check.poll(read).toEqual(Array(await count()).fill('x'));";
+ const good=scan(wrap(line+"Array(n).fill(screen.fill('input','x'));"));
+ assert.deepEqual(good.diagnostics,[]);
+ assert.deepEqual(labels(good),[['#16','candidate']]);
+ for(const prefix of ['const Array=custom;', 'Array=custom;', 'patch(Array);',
+   'Array.prototype.fill=other;', 'const A=Array;', 'globalThis.Array=other;',
+   'const w=window;w.Array=other;', 'window[key]=other;', 'eval(input);',
+   'Object.setPrototypeOf([],other);', 'const c=[].constructor;', 'this[key]=custom;',
+   'const k="proto"+"type";[][k].fill=other;', 'window.nested[key]=custom;', 'const x=Array.prototype;']){
+  const value=scan(wrap(prefix+line));
+  assert.ok(value.diagnostics.length||value.findings.length,prefix);
+ }
+ assert.deepEqual(labels(scan(wrap("const Array=()=>screen.locator('input'); Array(2).fill('x');")))
+   .map(([id])=>id),['#16']);
+});
+
+const browserActions = `import {type Page} from '@playwright/test';
+export class Editor {
+  readonly page: Page;
+  constructor(page: Page) { this.page = page; }
+  async type() {
+    await this.page.evaluate(() => {
+      const input = document.getElementById('editor')!;
+      input.focus();
+      input.dispatchEvent(new Event('input'));
+    });
+  }
+}`;
+test('synchronous DOM actions do not consume neighboring Playwright promises', () => {
+  for (const lookup of ['getElementById','querySelector']) {
+    const text = browserActions.replace('getElementById',lookup);
+    const result = scan(text + "\n" + wrap("screen.locator('input').focus();"));
+    assert.deepEqual(result.diagnostics, []);
+    assert.deepEqual(labels(result), [['#16','candidate']]);
+  }
+});
+test('an ambient element needs an isolated document, lookup and receiver', () => {
+  for (const [from,to] of [
+    ['const input', 'const document = fake; const input'],
+    ['const input', 'globalThis.document = fake; const input'],
+    ['const input', 'const host = window; host.document = fake; const input'],
+    ['const input', 'const d = document; d.getElementById = fake; const input'],
+    ['const input', 'Document.prototype.getElementById = fake; const input'],
+    ['const input', 'const first = document.getElementById("editor"); patch(first); const input'],
+    ['const input', 'let input'],
+    ['const input', 'const sel = window.getSelection(); sel.anchorNode.focus = fake; const input'],
+    ['const input', 'patch(window.getSelection()); const input'],
+    ['const input', 'const sibling = document.querySelector("input"); sibling.focus = fake; const input'],
+    ['const input', 'const holder = document.getElementById("editor"); patch(holder.parentElement); const input'],
+    ['const input', 'document.getElementById = fake; const input'],
+    ['input.focus', 'const alias = input; patch(alias); input.focus'],
+    ['input.focus', 'share({input}); input.focus'],
+    ['input.focus', 'input.focus = fake; input.focus'],
+    ['input.focus', 'input[method] = fake; input.focus'],
+    ['input.focus', 'other(input); input.focus'],
+    ['input.focus', 'input.waitFor'],
+    ['getElementById', 'custom'],
+    ['getElementById', 'getElementById?.'],
+  ]) {
+    const text = browserActions.replace(from,to);
+    const result = scan(text);
+    assert.ok(result.diagnostics.some(d => d.code !== 'parse-invalid'),to);
+  }
+});
+
+test('native dimension and selection observations do not leak a DOM receiver', () => {
+  const text = browserActions.replace('input.focus();', `
+    const selection = window.getSelection();
+    const selected = selection?.isCollapsed ?? false;
+    const overflows = input.scrollWidth > input.clientWidth;
+    const bounds = input.parentElement!.getBoundingClientRect();
+    input.focus();
+  `);
+  assert.deepEqual(scan(text), {findings:[], diagnostics:[]});
+});
+
+test('an ambient element is a DOM node only in a browser callback of a proven or typed owner', () => {
+  const lookup = "const input = document.getElementById('editor')!; input.focus();";
+  const typed = body => `import {type Page, type Locator} from '@playwright/test';\n${body}`;
+  for (const [label, text] of [
+    ['proven fixture page', wrap(`await screen.evaluate(() => { ${lookup} });`)],
+    ['proven locator', wrap(`await screen.locator('a').evaluate(() => { ${lookup} });`)],
+    ['typed parameter', typed(`export async function f(page: Page) { await page.evaluate(() => { ${lookup} }); }`)],
+    ['typed locator parameter', typed(`export async function f(row: Locator) { await row.evaluate(() => { ${lookup} }); }`)],
+    ['nested function', typed(`export async function f(page: Page) { await page.evaluate(() => { const run = () => { ${lookup} }; run(); }); }`)],
+    ['waitForFunction', typed(`export async function f(page: Page) { await page.waitForFunction(() => { ${lookup} return true; }); }`)],
+  ]) assert.deepEqual(scan(text), {findings:[], diagnostics:[]}, label);
+  // Nothing places these callbacks in a browser, so `document` is unproven.
+  for (const [label, text] of [
+    ['unresolved owner', wrap(`await other.evaluate(() => { ${lookup} });`)],
+    ['untyped parameter', `export async function f(thing) { await thing.evaluate(() => { ${lookup} }); }`],
+    ['local object', wrap(`const tool = { evaluate(run: () => void) { run(); } }; tool.evaluate(() => { ${lookup} });`)],
+    ['no callback', wrap(lookup)],
+    ['another method', typed(`export function f(page: Page) { page.on('load', () => { ${lookup} }); }`)],
+    ['argument position', typed(`export async function f(page: Page) { await page.evaluate(String, () => { ${lookup} }); }`)],
+  ]) {
+    const result = scan(text);
+    assert.deepEqual(result.findings, [], label);
+    assert.equal(result.diagnostics.length, 1, label);
+  }
+  // One file, two realms: the typed callback keeps its proof, the other does not.
+  const mixed = scan(typed(`export async function f(page: Page) {
+  await page.evaluate(() => { const a = document.getElementById('a')!; a.focus(); });
+  await other.evaluate(() => { const b = document.getElementById('b')!; b.focus(); });
+}`));
+  assert.deepEqual(mixed.findings, []);
+  assert.equal(mixed.diagnostics.length, 1);
+});

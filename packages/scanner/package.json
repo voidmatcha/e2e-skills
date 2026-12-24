@@ -1,13 +1,13 @@
 {
   "name": "@voidmatcha/e2e-skills-scanner",
-  "version": "3.11.0",
+  "version": "3.12.0",
   "type": "module",
   "license": "Apache-2.0",
   "engines": {
     "node": ">=22"
   },
   "bin": {
-    "e2e-skills-scan": "src/cli.mjs",
+    "e2e-skills-scan": "src/npm-scan.mjs",
     "e2e-skills-check": "src/check-cli.mjs",
     "e2e-skills": "src/setup-cli.mjs"
   },
