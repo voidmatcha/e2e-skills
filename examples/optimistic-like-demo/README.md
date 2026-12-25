@@ -4,6 +4,8 @@ The heart fills and the count rises to 129 before the server saves anything. Can
 
 The static scanner reads the same test files in all three states. Run the browser checks below to see what the tests actually catch. A request shows an attempt. A 200 response shows the server accepted it. Reloading checks what this in-memory server returns during the same session.
 
+![A refactor drops the POST /api/like call: the screen-only test passes and the request-aware test fails](../../docs/assets/demo-short.gif)
+
 ## Run
 
 From this directory (Node 20.19+ or 22.12+):

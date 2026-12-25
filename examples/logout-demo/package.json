@@ -1,0 +1,14 @@
+{
+  "name": "logout-demo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "test:e2e": "playwright test",
+    "test:reviewed": "playwright test -c reviewed/playwright.config.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.1"
+  }
+}

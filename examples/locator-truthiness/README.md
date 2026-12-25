@@ -1,6 +1,6 @@
 # Locator truthiness demo
 
-This is a deliberate false green for the README demo. Sign-in in `index.html` is broken on purpose: clicking **Sign in** never shows "Welcome back". The test in `tests/sign-in.spec.mjs` still passes, because `expect(page.getByText("Welcome back")).toBeTruthy()` checks that a Locator object exists, and a Locator always exists.
+This is a deliberate false green. Sign-in in `index.html` is broken on purpose: clicking **Sign in** never shows "Welcome back". The test in `tests/sign-in.spec.mjs` still passes, because `expect(page.getByText("Welcome back")).toBeTruthy()` checks that a Locator object exists, and a Locator always exists.
 
 The fix is a web-first assertion that waits for the text on the page:
 
@@ -9,6 +9,8 @@ await expect(page.getByText("Welcome back")).toBeVisible();
 ```
 
 With that line the test fails, as it should until sign-in works.
+
+![The P0 finding on this test and its fix](../../docs/assets/finding-locator-truthiness.png)
 
 ## Run
 

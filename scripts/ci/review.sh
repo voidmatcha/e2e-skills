@@ -721,20 +721,6 @@ if merged_count is not None:
                 f"roadmap {merged_count} once"
             )
 
-# The README's in-review count follows the same ledger.
-for readme_name, review_pattern in {
-    'README.md': r'\d+ merged, (\d+) in review',
-    'README.ko.md': r'merge, (\d+)건 검토 중',
-    'README.ja.md': r'マージ済み、(\d+) 件がレビュー中',
-    'README.zh-cn.md': r'已合并，(\d+) 个审查中',
-}.items():
-    review_counts = re.findall(review_pattern, pathlib.Path(readme_name).read_text(encoding='utf-8'))
-    if review_counts != [str(roadmap_counts.get('In review'))]:
-        errors.append(
-            f"{readme_name} in-review counts {review_counts} do not match "
-            f"roadmap {roadmap_counts.get('In review')} once"
-        )
-
 # Check 2: docs P0/P1/P2 section placement must agree with QR severity
 sections = re.split(r'^##\s+(P[012]):', docs_text, flags=re.M)
 for i in range(1, len(sections), 2):
@@ -1751,10 +1737,10 @@ contract_re = re.compile(
     re.S,
 )
 contract_hashes = {
-    "README.md": "d86be54e01ae3c5964db8e7df5e949ae30168d22d4804d2df8c062fac8c505f3",
-    "README.ko.md": "7eb941b33b53015efc9f1201b0d28c7b466d01a0c09fa9200c4e19f7bc29cd85",
-    "README.ja.md": "c847712b7af3c125563f1c95d94d720a372f8599d7de113afb1bb11b95bb797b",
-    "README.zh-cn.md": "d176c59349fc1f408539498487eeaaf69b40cbfa4873b871462ae6ee0af4bda0"
+    "README.md": "83252aadea80a19584d1883e424b782b93effb148db52057197093c3dda78b50",
+    "README.ko.md": "86e5b71021a986b291e1fd9551867d400b325e17ed8a4a6f87d9778bd2c67db6",
+    "README.ja.md": "d5e97a2c4f782bb64d00ee7e40c0d706a144a0ee78a29ffad63632aba75857bf",
+    "README.zh-cn.md": "b439100770a37b68dad8fd8c6880592ab994e3b2b603cac7eeeb0210c7f83efb"
 }
 contract_tokens = (
     "24",
@@ -1870,7 +1856,7 @@ for path in translations:
             f"README i18n parity: {path} has {fences} code fences, "
             f"README.md has {en_fences}"
         )
-    if "docs/assets/finding-locator-truthiness.png" not in text:
+    if "docs/assets/false-green-demo.gif" not in text:
         errors.append(f"README i18n parity: {path} missing hero image")
     if 'README.md">English' not in text:
         errors.append(f"README i18n parity: {path} missing language switcher")

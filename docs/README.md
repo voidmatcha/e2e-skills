@@ -17,7 +17,8 @@ The [project README](../README.md) links only what most readers need. Everything
 
 ## Guides
 
-- [Check whether your tests catch bugs, including AI-written ones](do-my-e2e-tests-catch-bugs.md)
+- [Review AI-generated Playwright and Cypress tests](review-ai-generated-e2e-tests.md)
+- [Check whether your tests catch bugs](do-my-e2e-tests-catch-bugs.md)
 - [Debug a flaky test with an AI agent](debug-flaky-e2e-tests-with-ai-agent.md)
 - [Which Claude Code and Codex skills to use](claude-code-codex-skills-for-playwright-cypress.md)
 
@@ -34,4 +35,4 @@ The [project README](../README.md) links only what most readers need. Everything
 - [Upstream contributions](roadmap.md)
 - [Frameworks in scope](framework-scope.md)
 - Talks: [Can You Trust E2E Tests That Pass?](https://voidmatcha.art/talks/awskrug-e2e-2026-en) (AWSKRUG Frontend Meetup) and [Green Isn't Proof](https://voidmatcha.art/talks/react-day-berlin-2026-en) (React Day Berlin 2026)
-- [Demo video](assets/demo.mp4)
+- Demo videos: [four false greens](assets/false-green-demo.mp4) and [optimistic Like](assets/demo.mp4)

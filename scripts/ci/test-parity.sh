@@ -483,15 +483,6 @@ assert_fails \
   "README.ko.md merged badge 22 does not match roadmap 21"
 restore "$file"
 
-# Case 2m2: the in-review count in a README must follow the roadmap.
-file="README.md"
-backup "$file"
-mutate "$file" "12 in review.**" "13 in review.**"
-assert_fails \
-  "Check 1e: README in-review count matches roadmap" \
-  "README.md in-review counts ['13'] do not match roadmap 12"
-restore "$file"
-
 # Case 2n: translated visible prose must not drift while its badge stays
 # correct. The localized merged-fix claim is part of the public count surface.
 file="README.ko.md"
