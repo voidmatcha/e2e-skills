@@ -2,13 +2,13 @@
 
 ## [Unreleased]
 
-### Added
+### Fixed
 
-- New P0 candidate: a Playwright assertion on a literal that always passes, such as `expect(true).toBe(true)` or `expect(1).toBeTruthy()` (`#4a`). The scanner already listed the same shape in Cypress files.
+- The scanner missed Playwright assertions on a literal that always pass, such as `expect(true).toBe(true)`. It now lists them as `#4a` candidates (P0), as it already did for Cypress. The default gate is unchanged; only `--fail-on p0-candidate` can newly fail.
 
 ### Changed
 
-- `e2e-reviewer` now says that a redirect, a success message, a closed dialog or a row gone from the page does not on its own prove a sign-out, a delete, or a role or password change.
+- `e2e-reviewer` no longer takes a redirect, a success message, a closed dialog or a vanished row as proof of a sign-out, a delete, or a role or password change.
 
 ## [3.12.0] - 2026-12-25
 

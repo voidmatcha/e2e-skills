@@ -185,6 +185,12 @@ Then:
 
 Work collects on `next` and reaches users as one release commit on `main`, about every one to two weeks. Only an urgent user-visible bug or security fix justifies an earlier release.
 
+Choose the number by what users notice:
+
+- **Patch** (`3.12.1`): a missed case or false alarm of an existing rule, skill wording, documentation.
+- **Minor** (`3.13.0`): a new rule, option or feature, or a different result with default settings.
+- **Major** (`4.0.0`): existing commands, configuration or pattern IDs stop working as before.
+
 A push to `main` that changes `skills/` is a release. `skills update` offers an update to existing installs whenever the skill folder's content hash on `main` (or `master`) changes, whatever the version says, while Claude Code plugin installs update only when the plugin `version` changes (see the [plugin version management docs](https://code.claude.com/docs/en/plugins-reference#version-management)). Unbumped changes on `main` therefore reach one install path and not the other.
 
 1. **Collect.** Maintainers push to `next` directly or open a pull request for a large or risky change; everyone else opens a pull request against `next`. Add an entry under `## [Unreleased]` in `CHANGELOG.md`. Do not change a version number and do not publish to npm.
