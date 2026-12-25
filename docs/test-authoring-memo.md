@@ -2,6 +2,11 @@
 
 A short memo you can add to a project so that coding agents writing Playwright tests also cover failure paths, and do not make a failing test green by changing the app or weakening the test. Adding it to your project is optional. The `playwright-test-generator` skill also passes a byte-identical copy to the official Playwright planner and generator it delegates to; `e2e-debugger` loads only the failure-handling lines (see [Failure handling](#failure-handling)).
 
+**What it changed in our measurements:**
+
+- **Agents stopped editing the app to pass a test.** Playwright's healer changed product code in 16 of 16 repairs on both Claude and Codex. With the failure-handling note it did so in 0 of 16 and 1 of 16 ([details](#failure-handling)).
+- **Tests caught more broken failure paths.** On three real repositories, detection of injected faults rose from 3 of 33 to 27 of 33 on Claude and to 26 of 33 on Codex, measured with an earlier version of the memo ([details and limits](#measured-effect-and-limits)).
+
 ## The memo
 
 Copy the text inside the block exactly (SHA-256 `10b500f843c0daa3c0f3383b0891c16c604401c754f0427708bdd89fc9213999` for the block content with a trailing newline; 201 words excluding Markdown markup):
@@ -60,7 +65,7 @@ Replication 2, by the same separate session with failure-path faults: "An indepe
 
 Scope: the memo targets failure paths of flows that write to a server; it adds nothing where there are none. In the author's pairs and in replication 2 the failure-path faults fall in the memo's own classes, and the author's out-of-class result is one pair; no measurement yet uses faults chosen without reference to the memo.
 
-These are development-stage results on authored apps with visible source, one model per host and a few repetitions. Claude cells also loaded the operator's user-level `CLAUDE.md` in both arms. They are not a sealed benchmark and do not show that the memo works on your project. See the [evidence record](benchmarks/test-authoring-memo-v1.md) for the method, per-pair results and limits.
+These are development-stage results on authored apps with visible source, one model per host and a few repetitions. Claude cells also loaded the operator's user-level `CLAUDE.md` in both arms. They are not a sealed benchmark and do not show that the memo works on your project. See the [evidence record](https://github.com/voidmatcha/e2e-skills/blob/v3.11.0/docs/benchmarks/test-authoring-memo-v1.md) for the method, per-pair results and limits.
 
 ## Check your own tests
 

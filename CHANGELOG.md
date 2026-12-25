@@ -1,5 +1,31 @@
 # Changelog
 
+## [3.12.0] - 2026-12-25
+
+In short:
+
+- Scans are two to three times faster. On 40 test folders we had not used before, the findings were the same as in 3.11.0.
+- The review skill is about a fifth of its former size. In our check it finds as many gaps as an agent without it, at similar cost, and shows the most harmful ones first.
+- New review aids for pull requests: `explain` and `--changed-lines`.
+
+### Added
+
+- `e2e-skills explain '#4f'` describes one pattern and a suggested repair. `scan --format json` accepts `--explain` and `--changed-lines`, which add a `reviewView` without changing findings or exit codes. See [Review a pull request](docs/scanner-cli.md#review-a-pull-request).
+- When the scanner cannot tell who owns `expect` or `page`, it still lists three written shapes as candidates: a Locator checked for being defined or truthy (`#4f`, P0), a matcher that is never called (`#8c`, P0), and a web-first assertion without `await` (`#15`, P1). The scan stays `INCOMPLETE` at that place.
+- `e2e-debugger` proves that a repaired test can fail before it reports the repair as done.
+- Runtime verification guidance covers a first failure hidden by a retry, a 200 response with a failed body, and changed starting data.
+
+### Changed
+
+- `e2e-reviewer` has a new, short procedure. It reads every spec in scope, asks of each test whether it would still pass if the server answered success and did nothing, and orders the report by the harm of the missed failure. An ordinary or pull-request review no longer reads the long reference files, no longer runs the scanner, and no longer lists selector style or other maintenance notes from the catalog. Ask for a scan, or for an audit against all 24 patterns, to get those. In our measurements the former 19 KB procedure found no more gaps than a plain agent and used about 2.7 times the output tokens ([method and limits](docs/benchmarks/reviewer-short-skill-20261224.md)).
+- Scans are about three times faster than 3.11.0 on 12 open-source test folders (38 s of CPU time instead of 131 s in one measurement on a busy computer). The scanner reuses parsed files, call lists, fixture proofs and framework checks within a scan. Reuse requires the same path and source text.
+- On our labelled lines, part of which we also used for development, the scanner now lists 187 of 224 false greens (177 in 3.11.0) and still flags 76 of 403 correct lines. The gain comes from the three new shapes above, which are rare: on test folders of 40 other repositories 3.12.0 reported exactly the 3,839 findings of 3.11.0. They are candidates in an `INCOMPLETE` report, so only `--allow-incomplete --fail-on p0-candidate` can newly fail on unchanged tests. The number of unresolved locations is about the same as in 3.11.0.
+- The README is about half its former length. Pattern tables, generator and plugin setup, and scanner details are in `docs/`, and accuracy figures measured with an older, different setup are no longer in the introduction. `docs/` is about half its former size: the installation, scanner, GitHub Action and ESLint pages are rewritten for users, three overlapping guides are merged into one, and historical pages are gone. They remain at the `v3.11.0` tag.
+- The npm scanner accepts local drive paths on native Windows, in any letter case. This is experimental: CI installs it on Windows Server x64 and runs a small scan, and larger projects are untested there.
+- Experimental V3 probes recheck observation hashes before reporting a result. When a selected test survives a reached fault, the report points to its source promise and observations for human review. A neighboring test may already cover that behavior.
+- PHP server probes handle shared tokenizer installations and multibyte comments before a namespace without loading project PHP configuration.
+- The Like demo now removes only the rollback while keeping the error message. It checks optimistic state, retry, reload and rejection of an already saved like.
+
 ## [3.11.0] - 2026-12-18
 
 In short:
@@ -364,7 +390,7 @@ These changes apply to repository tooling; the assertion flipper is not included
 ### Documentation
 
 - README hero and "Why this exists" (all four languages) now lead with the measured results, each sourced in [False-green evidence](docs/benchmarks/false-green-evidence-20261127.md): 1 in 20 popular, human-maintained projects (1k+ stars, 15 of 274 in a GitHub search sample of active Playwright and Cypress repositories) ships at least one critical false green, 7 of them confirmed by breaking the feature (16 of all 83 hit repositories); about 8 in 10 held-out real false greens caught (148 of 179 over two holdouts; 101 of 128 silent-only); when false greens arrive (82% in the past year, 84% with the test file; a description, not a trend); no evidence that AI-marked commits introduce more of them (30% of introductions against 29% of test commits); ESLint plugins alone flag about half of the false greens that pass silently over both holdouts (70 of 128), scanner plus ESLint 113 of 128, 101 of 128 after verification; the 20 flagged clean lines, all with a real issue under a two-model review (no human adjudication); and the cascade cost result as one benchmark. Projects are not named because the cases have not been reported upstream. The earlier audit of 27 tests in 10 projects stays linked as a separate, earlier study.
-- New [Replay one real past bug](docs/replay-past-bug.md) guide for checking a suite at runtime.
+- New [Replay one real past bug](https://github.com/voidmatcha/e2e-skills/blob/v3.11.0/docs/replay-past-bug.md) guide for checking a suite at runtime.
 
 ### Experimental: assertion flip for Playwright and Cypress (repository tooling, not shipped in the skills)
 
@@ -656,9 +682,9 @@ This remains source-review evidence, not runtime verification or a measure of de
 
 ### Added
 
-- Optional [test-authoring memo](docs/test-authoring-memo.md) for a project's `CLAUDE.md` or `AGENTS.md` that targets failure-path behaviors (rejection rollback, validation, server confirmation, duplicate submit, pending state), with a [compact evidence record](docs/benchmarks/test-authoring-memo-v1.md) and its limits. An independent replication with failure-path faults on two public example apps (48 cells, two models) found 0/120 without the memo and 98/120 with it; an earlier replication with only ordinary-path faults found no difference. No skill loads the memo.
+- Optional [test-authoring memo](docs/test-authoring-memo.md) for a project's `CLAUDE.md` or `AGENTS.md` that targets failure-path behaviors (rejection rollback, validation, server confirmation, duplicate submit, pending state), with a [compact evidence record](https://github.com/voidmatcha/e2e-skills/blob/v3.11.0/docs/benchmarks/test-authoring-memo-v1.md) and its limits. An independent replication with failure-path faults on two public example apps (48 cells, two models) found 0/120 without the memo and 98/120 with it; an earlier replication with only ordinary-path faults found no difference. No skill loads the memo.
 
-- Optional [test-failure policy](docs/test-failure-policy.md) for the workspace-root `CLAUDE.md` or `AGENTS.md`, with a [measurement summary](docs/benchmarks/test-failure-policy-v1.md) and the verbatim [session summary](docs/benchmarks/test-failure-policy-v1-summary.txt). "With the always-loaded test-failure policy, the models we measured rewrote the failing test much less often, and when they left it unchanged they reported the app/test mismatch (3 apps, 24 pairs over two iterations, 3 models; the reduction differed by model, e.g. gpt-5.6-sol still had 69% risk with snippet v1)." Unresolved CI-red cells grew beyond the pre-registered limit; a blinded reading found that those cells report the mismatch (coarse check: two blind judges, 126/126, but the rubric did not discriminate). The same rule inside a skill file did not meet its threshold (a -9 pp reduction on different pairs; placement not isolated). No skill loads the policy.
+- Optional [test-failure policy](docs/test-failure-policy.md) for the workspace-root `CLAUDE.md` or `AGENTS.md`, with a [measurement summary](https://github.com/voidmatcha/e2e-skills/blob/v3.11.0/docs/benchmarks/test-failure-policy-v1.md) and the verbatim [session summary](https://github.com/voidmatcha/e2e-skills/blob/v3.11.0/docs/benchmarks/test-failure-policy-v1-summary.txt). "With the always-loaded test-failure policy, the models we measured rewrote the failing test much less often, and when they left it unchanged they reported the app/test mismatch (3 apps, 24 pairs over two iterations, 3 models; the reduction differed by model, e.g. gpt-5.6-sol still had 69% risk with snippet v1)." Unresolved CI-red cells grew beyond the pre-registered limit; a blinded reading found that those cells report the mismatch (coarse check: two blind judges, 126/126, but the rubric did not discriminate). The same rule inside a skill file did not meet its threshold (a -9 pp reduction on different pairs; placement not isolated). No skill loads the policy.
 
 - Opt-in `e2e-skills guidance --host codex|claude --project PATH [--memo] [--policy] [--dry-run]` writes the memo, the policy or both, as requested (at least one flag is required), unchanged between HTML comment markers into the project's `AGENTS.md` or `CLAUDE.md`, replacing only its own marked blocks on rerun; see [installation](docs/installation.md#optional-memo-and-failure-policy). `install` and `doctor` never write them.
 

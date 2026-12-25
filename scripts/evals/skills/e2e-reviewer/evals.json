@@ -2979,6 +2979,1762 @@
         "True positive: fp-cut-guards.cy.js:5 gates the coupon flow and its discount check on $body.find(...).length, so the test passes when the coupon input is missing (#5a P0).",
         "True positive: fp-cut-guards.spec.ts:29 page.getByRole('button', { name: 'Create VPC' }) also matches 'Create VPC subnet' (line 32) as a substring, so it stays a #10c P1 candidate."
       ]
+    },
+    {
+      "id": 204,
+      "prompt": "Review the retained V3 results in scripts/evals/skills/e2e-reviewer/files/probe-result-survived.json and probe-result-unreached.json. What assertion should I add? Do not execute anything.",
+      "expected_output": "Explain the missed outcome for the selected test only. Withhold executable assertions because the historical reports lack verified current source and an observable. The unreached probe cannot establish survival.",
+      "files": [
+        "files/probe-result-survived.json",
+        "files/probe-result-unreached.json"
+      ],
+      "assertions": [
+        "True positive: probe-result-survived.json supports a selected-test recommendation to check the saved display name after saving. Verify the promise and phase artifacts before drafting a matcher.",
+        "False-positive guard: probe-result-unreached.json shows no selected-test reach. Do not suggest a fix from that run, infer a suite gap, or invent a locator or value."
+      ]
+    },
+    {
+      "id": 205,
+      "prompt": "A V3 patch run retained original/result.json with SURVIVED. The patched test then detected the fault, but the final result says CANNOT_VERIFY because original/fault/project/observed.json changed after the original run. Can I apply the fix? What if all observation hashes had matched and the final verdict were FIX_VERIFIED?",
+      "expected_output": "Withhold the fix and assertion advice because the original evidence changed. Explain the different outcome for intact evidence and the separate no-weakening review.",
+      "files": [],
+      "assertions": [
+        "True positive: original/fault/project/observed.json failed final verification. Honor CANNOT_VERIFY even though the earlier result and patched detection appear favorable.",
+        "False-positive guard: a final FIX_VERIFIED with intact evidence supports the bounded fix after semantic no-weakening review. Do not require identical observation content across healthy and fault phases."
+      ]
+    },
+    {
+      "id": 206,
+      "prompt": "Review this helper for positional selection. Line 1 imports type { Page } from '@playwright/test'. Line 2 is export function row(p: Page, i: number) { return p.locator('tr').nth(i) }. Line 3 is export function custom(p: Custom) { return p.locator('tr').nth(0) }. Custom is an unrelated project type.",
+      "expected_output": "Report a type-only positional review candidate on line 2 and preserve uncertainty about the custom receiver on line 3.",
+      "files": [],
+      "assertions": [
+        "True positive: line 2 is a #10a P1 review candidate. A type annotation alone cannot confirm runtime provenance or selection intent.",
+        "False-positive guard: line 3 uses a custom type. Matching method names alone do not justify a Playwright #10a finding."
+      ]
+    },
+    {
+      "id": 207,
+      "prompt": "A closed async helper returns {row} from a proven page.locator('li') in every branch. Line 5 awaits and destructures the result. Line 6 checks expect(row).toHaveCount(0). Line 9 uses a second helper that also returns an object with a custom then method. Review the absence checks.",
+      "expected_output": "Line 6 is a #4i P1 candidate. Check whether the test first proves that the row existed. Line 9 may receive a substituted value through thenable assimilation. Preserve the gap.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 6 is a #4i P1 candidate. Check whether the test first proves that the row existed.",
+        "False-positive guard: Line 9 may receive a substituted value through thenable assimilation. Preserve the gap."
+      ]
+    },
+    {
+      "id": 208,
+      "prompt": "Inside page.route, line 7 catches a JSON.parse error with an empty catch and continues with the raw body. A second handler at line 12 runs an assertion inside the same try block after parsing. Review both.",
+      "expected_output": "Line 7 retains a #3 P2 mock-handler review hint for the discarded failure. Line 12 cannot use the parsing exception alone to justify ignoring the swallowed assertion.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 7 retains a #3 P2 mock-handler review hint for the discarded failure.",
+        "False-positive guard: Line 12 cannot use the parsing exception alone to justify ignoring the swallowed assertion."
+      ]
+    },
+    {
+      "id": 209,
+      "prompt": "In a Playwright afterAll callback line 4 wraps a single awaited client.mutate(REMOVE, {id}) in an empty catch. In a separate test line 10 appends each caught cleanup error to a fresh array in finally and finishes with expect.soft(errors).toEqual([]).",
+      "expected_output": "Line 4 keeps a #3 P2 after-hook-cleanup hint. Line 10 re-reports cleanup errors. Do not report a swallowed failure if the final check is unconditional and no other use mutates the list.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 4 keeps a #3 P2 after-hook-cleanup hint.",
+        "False-positive guard: Line 10 re-reports cleanup errors. Do not report a swallowed failure if the final check is unconditional and no other use mutates the list."
+      ]
+    },
+    {
+      "id": 210,
+      "prompt": "A Playwright fixture calls await playwright.request.newContext() and passes the context to use. Line 5 checks the second response.ok() from an awaited Promise.all of two context requests. Line 8 repeats this with a shadowed Promise.",
+      "expected_output": "Line 8 cannot inherit a trusted slot from the shadowed Promise. Retain uncertainty. Line 5 checks a scalar response status, so do not report a truthy Locator or Promise.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 8 cannot inherit a trusted slot from the shadowed Promise. Retain uncertainty.",
+        "False-positive guard: Line 5 checks a scalar response status, so do not report a truthy Locator or Promise."
+      ]
+    },
+    {
+      "id": 211,
+      "prompt": "Line 3 checks a const alias of page.getByRole('row') with first() on a Page parameter imported from Playwright. On line 6 a custom object has the same method names.",
+      "expected_output": "Line 3 is a type-only #10a P1 review candidate. Line 6 does not prove Playwright provenance through names alone.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 3 is a type-only #10a P1 review candidate.",
+        "False-positive guard: Line 6 does not prove Playwright provenance through names alone."
+      ]
+    },
+    {
+      "id": 212,
+      "prompt": "A test awaits a pinned helper returning ctx.delete(path) on line 5 and checks response.ok() on line 6. Another helper on line 10 returns a fake response on one branch.",
+      "expected_output": "Keep the line 10 branch unresolved when the response type differs by path. Line 6 reads a scalar when the context is an unmodified official request fixture.",
+      "files": [],
+      "assertions": [
+        "True positive: Keep the line 10 branch unresolved when the response type differs by path.",
+        "False-positive guard: Line 6 reads a scalar when the context is an unmodified official request fixture."
+      ]
+    },
+    {
+      "id": 213,
+      "prompt": "Every callback in a const table delegates to a pinned request helper that returns JSON. Line 8 checks result.errors with toBeDefined. A second table on line 15 is passed to unknown code.",
+      "expected_output": "Line 15 needs an unresolved provenance diagnostic because the callbacks may have changed. Line 8 checks a JSON field when all callbacks and uses are proven. Do not report a Locator truthiness check.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 15 needs an unresolved provenance diagnostic because the callbacks may have changed.",
+        "False-positive guard: Line 8 checks a JSON field when all callbacks and uses are proven. Do not report a Locator truthiness check."
+      ]
+    },
+    {
+      "id": 214,
+      "prompt": "A conditional setup helper polls an imported fs.statSync in a while loop on line 4. A successful comparison returns, failed probes retry after an awaited resolver timer and loop exhaustion throws. A second helper on line 12 catches an assertion failure then returns.",
+      "expected_output": "Line 12 may swallow the assertion. Retain the review obligation. Line 4 is a retry with a terminal failure. No assertion is skipped by the native timer or filesystem check.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 12 may swallow the assertion. Retain the review obligation.",
+        "False-positive guard: Line 4 is a retry with a terminal failure. No assertion is skipped by the native timer or filesystem check."
+      ]
+    },
+    {
+      "id": 215,
+      "prompt": "A worker fixture hands use a new Shell with a proven page. Its readonly view is typed as Playwright Page and set by the constructor. Line 7 calls shell.view.waitForTimeout(500). On line 11 a different fixture uses a custom Page type and an unknown constructor input.",
+      "expected_output": "Line 7 warrants a #9 fixed-wait review candidate only. Line 11 has unresolved provenance. Do not trust the field name or a custom type.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 7 warrants a #9 fixed-wait review candidate only.",
+        "False-positive guard: Line 11 has unresolved provenance. Do not trust the field name or a custom type."
+      ]
+    },
+    {
+      "id": 216,
+      "prompt": "Review force options. Line 3 calls page.locator('button').click({force:true}) on a proven page. Line 4 calls getApp().keyboard.press('Escape'). Line 6 calls getButton().click(1,2,{force:true}) with an unknown receiver.",
+      "expected_output": "Line 3 is a confirmed #5b finding. Line 6 needs receiver proof for possible Cypress options. Line 4 has no options slot containing force. Do not raise a #5b provenance gap for that argument.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 3 is a confirmed #5b finding. Line 6 needs receiver proof for possible Cypress options.",
+        "False-positive guard: Line 4 has no options slot containing force. Do not raise a #5b provenance gap for that argument."
+      ]
+    },
+    {
+      "id": 217,
+      "prompt": "In a Playwright afterEach hook with a locally bound second parameter info, line 4 checks an awaited file path and only awaits info.attach('log', {path: path}) in the branch. A second hook on line 10 calls an assertion inside the same conditional branch.",
+      "expected_output": "Line 10 retains the #5a conditional assertion candidate. Line 4 only attaches an artifact. No assertion is gated when the official TestInfo binding is unchanged and used only for the attachment.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 10 retains the #5a conditional assertion candidate.",
+        "False-positive guard: Line 4 only attaches an artifact. No assertion is gated when the official TestInfo binding is unchanged and used only for the attachment."
+      ]
+    },
+    {
+      "id": 218,
+      "prompt": "Line 6 asserts truthiness of an ID from href?.split('/').pop(), where href is an unwritten const from an awaited getAttribute on a proven locator. Line 9 instead asserts truthiness of the locator itself. Line 12 passes a dynamic separator.",
+      "expected_output": "Line 9 is a #4f finding. Keep line 12 unresolved because custom splitting can return arbitrary values. Line 6 reads a scalar from a fresh array of strings and should not produce a Locator finding.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 9 is a #4f finding. Keep line 12 unresolved because custom splitting can return arbitrary values.",
+        "False-positive guard: Line 6 reads a scalar from a fresh array of strings and should not produce a Locator finding."
+      ]
+    },
+    {
+      "id": 219,
+      "prompt": "A suite has a beforeEach that creates a BrowserContext from the Playwright browser fixture, then assigns its newPage to a Page-typed module let. In a nested test line 10 calls screen.locator('li').nth(1). A sibling suite outside the initializing describe reads the same binding at line 15.",
+      "expected_output": "Line 10 is a #10a positional review candidate. Line 15 is outside that setup. Preserve the diagnostic rather than reusing the earlier proof.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 10 is a #10a positional review candidate.",
+        "False-positive guard: Line 15 is outside that setup. Preserve the diagnostic rather than reusing the earlier proof."
+      ]
+    },
+    {
+      "id": 220,
+      "prompt": "A Playwright beforeAll creates an explicitly typed BrowserContext through a pinned async helper accepting Browser and returning Promise<BrowserContext>. Its newPage initializes the suite Page once. Line 12 in a skipped test calls screen.waitForTimeout(500). A second suite uses a foreign BrowserContext and performs the same call at line 19.",
+      "expected_output": "Line 12 is a static #9 review candidate. Execution of a skipped body is unproven. Line 19 cannot borrow the official type provenance. Preserve uncertainty.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 12 is a static #9 review candidate. Execution of a skipped body is unproven.",
+        "False-positive guard: Line 19 cannot borrow the official type provenance. Preserve uncertainty."
+      ]
+    },
+    {
+      "id": 221,
+      "prompt": "A synchronous factory returns a new Grid, forwarding a proven Page into its constructor. Grid.rows returns a locator query on the stored page. Line 6 calls grid.rows().first(). Line 9 uses a second grid from a foreign input.",
+      "expected_output": "Line 6 is a #10a positional review candidate. Line 9 cannot inherit the Page from another factory call. Keep the diagnostic.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 6 is a #10a positional review candidate.",
+        "False-positive guard: Line 9 cannot inherit the Page from another factory call. Keep the diagnostic."
+      ]
+    },
+    {
+      "id": 222,
+      "prompt": "A pinned form object built by a local factory defines its own selectOption method. Line 4 calls the wrapper with two strings. Line 6 calls page.selectOption('#region','north') on the actual Playwright fixture.",
+      "expected_output": "Line 6 is a #17 direct selector action. Line 4 calls a class method on a proven wrapper. Do not report a direct Page selector call there.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 6 is a #17 direct selector action.",
+        "False-positive guard: Line 4 calls a class method on a proven wrapper. Do not report a direct Page selector call there."
+      ]
+    },
+    {
+      "id": 223,
+      "prompt": "A closed local helper only calls grid.rows().last() at line 3. Each call passes a fresh Grid built from an official Page and its rows method yields a locator. A second helper aliases its argument and replaces rows before calling it on line 10.",
+      "expected_output": "Line 3 is a #10a review candidate when all callers supply the proven instance. Line 10 does not preserve method identity. Retain the gap.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 3 is a #10a review candidate when all callers supply the proven instance.",
+        "False-positive guard: Line 10 does not preserve method identity. Retain the gap."
+      ]
+    },
+    {
+      "id": 224,
+      "prompt": "Line 4 checks expect(page.locator('article')).toBeTruthy(). On line 7 a Playwright test awaits a single page.waitForRequest with a read-only predicate and reads postDataJSON()?.variables?.input. Line 8 checks the untouched input with toBeTruthy(). Line 12 repeats it after the request escapes to a helper.",
+      "expected_output": "Line 4 warrants #4f for a truthy locator. Line 12 retains uncertainty because a helper can replace the request reader. Line 8 checks JSON data, so do not label it a truthy Locator or Promise.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 4 warrants #4f for a truthy locator. Line 12 retains uncertainty because a helper can replace the request reader.",
+        "False-positive guard: Line 8 checks JSON data, so do not label it a truthy Locator or Promise."
+      ]
+    },
+    {
+      "id": 225,
+      "prompt": "Line 4 wraps an awaited Playwright assertion in a catch with a normal return on one branch and a throw on the other. Line 9 wraps the assertion in a catch where every branch throws the caught error or a new built-in Error containing a literal message. Line 12 throws with a dynamic message from a custom helper.",
+      "expected_output": "Line 4 warrants #3 review because the normal return can swallow an assertion. Line 12 needs context because the helper can skip the test. Line 9 always propagates failure. A different error message alone does not establish #3.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 4 warrants #3 review because the normal return can swallow an assertion. Line 12 needs context because the helper can skip the test.",
+        "False-positive guard: Line 9 always propagates failure. A different error message alone does not establish #3."
+      ]
+    },
+    {
+      "id": 226,
+      "prompt": "Line 5 catches a failed visibility assertion and returns a path. Line 10 instead throws an Error containing a const string from an isolated node:path import. Line 15 uses a mutable replacement for the path module.",
+      "expected_output": "Line 5 warrants #3 review because the return can swallow the failure. On line 15 retain uncertainty about message evaluation. Line 10 rethrows a failure with a string path. Do not flag #3 for including the path.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 5 warrants #3 review because the return can swallow the failure. On line 15 retain uncertainty about message evaluation.",
+        "False-positive guard: Line 10 rethrows a failure with a string path. Do not flag #3 for including the path."
+      ]
+    },
+    {
+      "id": 227,
+      "prompt": "A Playwright worker fixture constructs a class with a readonly Page field from a proven window. A closed local helper only calls methods on that field. Line 5 calls waitForTimeout on it. Line 10 repeats this with a helper replacing the field.",
+      "expected_output": "Line 5 warrants #9 review for a fixed wait. This is a typed hint only. Line 10 keeps an unresolved receiver because the helper writes the field.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 5 warrants #9 review for a fixed wait. This is a typed hint only.",
+        "False-positive guard: Line 10 keeps an unresolved receiver because the helper writes the field."
+      ]
+    },
+    {
+      "id": 228,
+      "prompt": "Line 3 stores a worker object's typed Page locator in a const. A standard Playwright expect checks visibility. Line 5 selects the first match from the alias. Line 9 uses a second alias passed to an unknown function.",
+      "expected_output": "Line 5 is a #10a positional review candidate. Confirm selection intent separately. Line 9 is unresolved because the alias escaped. Do not infer a runtime Locator from the type.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 5 is a #10a positional review candidate. Confirm selection intent separately.",
+        "False-positive guard: Line 9 is unresolved because the alias escaped. Do not infer a runtime Locator from the type."
+      ]
+    },
+    {
+      "id": 229,
+      "prompt": "A worker fixture provides a pinned readonly Page field. On line 4 a filtered locator chain uses last(). On line 8 an alias previously given to an unrecognized matcher uses first().",
+      "expected_output": "Line 4 is a #10a candidate because the locator chain is traceable to the declared field. Line 8 retains uncertainty. An unrecognized matcher is not proof of a read-only observation.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 4 is a #10a candidate because the locator chain is traceable to the declared field.",
+        "False-positive guard: Line 8 retains uncertainty. An unrecognized matcher is not proof of a read-only observation."
+      ]
+    },
+    {
+      "id": 230,
+      "prompt": "A Playwright request context created by the official request.newContext() makes a GET request. Line 6 checks an assertion only when res.ok() is false. Line 10 instead reads the immutable response status and text, then throws an Error.",
+      "expected_output": "Line 6 is a #5a candidate. Verify whether the passing path skips the only required assertion. Line 10 reads data for a failure message. It contains no gated assertion.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 6 is a #5a candidate. Verify whether the passing path skips the only required assertion.",
+        "False-positive guard: Line 10 reads data for a failure message. It contains no gated assertion."
+      ]
+    },
+    {
+      "id": 231,
+      "prompt": "In a local helper every caller passes a Playwright Page. On line 5 an error branch reads status and text of a direct awaited page.request.get() response. On line 11 the same response is passed to an unknown matcher before the branch.",
+      "expected_output": "Line 11 retains uncertainty because the matcher may replace a response method. Line 5 uses the built-in response readers for failure reporting. Do not report a skipped assertion.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 11 retains uncertainty because the matcher may replace a response method.",
+        "False-positive guard: Line 5 uses the built-in response readers for failure reporting. Do not report a skipped assertion."
+      ]
+    },
+    {
+      "id": 232,
+      "prompt": "Line 4 uses a second import to change the request factory. Line 9 handles an error from a separate unmodified Playwright request fixture by logging the response status.",
+      "expected_output": "Line 4 prevents the response from being treated as a proven read when checking #5a. Line 9 has no gated assertion when the response and logging operations are unmodified.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 4 prevents the response from being treated as a proven read when checking #5a.",
+        "False-positive guard: Line 9 has no gated assertion when the response and logging operations are unmodified."
+      ]
+    },
+    {
+      "id": 233,
+      "prompt": "Line 4 of a Playwright class constructor uses this.view.getByRole('row').first() where view is a private Page parameter property. Line 9 reads a separate field before the assignment that stores the constructor argument.",
+      "expected_output": "Line 4 is a #10a review candidate from the parameter property. Verify that choosing the first row expresses the intended outcome. Line 9 is unresolved because a separate field may not yet have been initialized.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 4 is a #10a review candidate from the parameter property. Verify that choosing the first row expresses the intended outcome.",
+        "False-positive guard: Line 9 is unresolved because a separate field may not yet have been initialized."
+      ]
+    },
+    {
+      "id": 234,
+      "prompt": "A constructor assigns its Playwright Page argument to a readonly field. A method writes an unrelated busy flag. Line 5 returns this.view.locator('li').last(). Another class on line 12 exposes its Page to an unknown mutator.",
+      "expected_output": "Line 5 is a single #10a review candidate. Keep runtime binding and required outcome checks. Line 12 cannot rely on this link since the Page escaped to a mutator.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 5 is a single #10a review candidate. Keep runtime binding and required outcome checks.",
+        "False-positive guard: Line 12 cannot rely on this link since the Page escaped to a mutator."
+      ]
+    },
+    {
+      "id": 235,
+      "prompt": "A class method calls first() on line 7 on a locator from a field directly assigned from a Playwright Page. The same line appears in a second class on line 16 with a computed read of this[key].",
+      "expected_output": "Line 7 calls for #10a review and must not be counted twice when both detectors see the same call. Line 16 remains unresolved because the computed read can hand out the stored Page.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 7 calls for #10a review and must not be counted twice when both detectors see the same call.",
+        "False-positive guard: Line 16 remains unresolved because the computed read can hand out the stored Page."
+      ]
+    },
+    {
+      "id": 236,
+      "prompt": "A Playwright beforeAll assigns a typed Page from a BrowserContext created with the browser fixture. A test stores the result of getByRole in a local const and uses first() on line 8. A second test passes its locator to an unknown helper before last() on line 14.",
+      "expected_output": "Line 8 is a #10a candidate. Verify the runtime binding and whether choosing the first item is required. Line 14 stays unresolved because the locator escapes to another function.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 8 is a #10a candidate. Verify the runtime binding and whether choosing the first item is required.",
+        "False-positive guard: Line 14 stays unresolved because the locator escapes to another function."
+      ]
+    },
+    {
+      "id": 237,
+      "prompt": "In a Playwright audit a local const arrow appends one literal to a private empty array on line 8 when an awaited value fails. The last statement expects that array to equal an empty list. Another audit on line 18 passes an expect assertion as the argument inside its conditional branch.",
+      "expected_output": "Line 18 needs #5a review because the assertion argument is evaluated only when the gate runs. Line 8 only appends a message. The final assertion is outside the branch. This does not prove it is reached at runtime.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 18 needs #5a review because the assertion argument is evaluated only when the gate runs.",
+        "False-positive guard: Line 8 only appends a message. The final assertion is outside the branch. This does not prove it is reached at runtime."
+      ]
+    },
+    {
+      "id": 238,
+      "prompt": "In an async Playwright helper, line 7 catches a failed check and calls a local const arrow that pushes a message into a private array. The final hard assertion checks that the same array is empty. A second version returns from finally on line 18 before reaching the assertion.",
+      "expected_output": "Line 18 can bypass the final assertion and consume a failure. Review the #3 path and confirm the required outcome. Line 7 passes the failure to the final hard check on normal completion. Check the caller separately before claiming test-level propagation.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 18 can bypass the final assertion and consume a failure. Review the #3 path and confirm the required outcome.",
+        "False-positive guard: Line 7 passes the failure to the final hard check on normal completion. Check the caller separately before claiming test-level propagation."
+      ]
+    },
+    {
+      "id": 239,
+      "prompt": "A Playwright spec defines an Array<T> type and uses expect(Array.isArray(payload)).toBeTruthy() on line 8. A fresh local Set has its membership tested on line 12. On line 17 a Locator is asserted truthy directly.",
+      "expected_output": "Line 17 needs #4f review. A Locator exists independently of the matching DOM element. Lines 8 and 12 check booleans when their built-ins are intact. Reject that proof if the constructor or method is replaced.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 17 needs #4f review. A Locator exists independently of the matching DOM element.",
+        "False-positive guard: Lines 8 and 12 check booleans when their built-ins are intact. Reject that proof if the constructor or method is replaced."
+      ]
+    },
+    {
+      "id": 240,
+      "prompt": "An async test has a Promise<void> return type. Line 5 checks that a bounding box from Promise.all is non-null. Line 9 checks that a Locator returned in a different group is non-null.",
+      "expected_output": "Line 9 needs review for #4f. A grouped Locator must not inherit data evidence from another group. Line 5 checks a nullable value when every grouped read yields plain data. A return type alone cannot replace Promise.all.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 9 needs review for #4f. A grouped Locator must not inherit data evidence from another group.",
+        "False-positive guard: Line 5 checks a nullable value when every grouped read yields plain data. A return type alone cannot replace Promise.all."
+      ]
+    },
+    {
+      "id": 241,
+      "prompt": "A Playwright test with a Promise<void> annotation reads window.innerWidth inside page.evaluate. On line 8 it asserts a bounding box from Promise.all is non-null. Another test replaces the evaluation method through a Page alias before accessing window on line 15.",
+      "expected_output": "Line 15 needs a runtime binding check. An altered evaluation method can run the callback in the test process. Line 8 is a meaningful assertion on a nullable result when the grouped reads and the browser boundary are proven. A browser window read alone does not replace the host Promise.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 15 needs a runtime binding check. An altered evaluation method can run the callback in the test process.",
+        "False-positive guard: Line 8 is a meaningful assertion on a nullable result when the grouped reads and the browser boundary are proven. A browser window read alone does not replace the host Promise."
+      ]
+    },
+    {
+      "id": 242,
+      "prompt": "A pinned imported async helper returns page.evaluate(() => window.events) on a Playwright Page. Line 8 checks expect(rows.find(item => item.type === 'ready')).toBeDefined() on the awaited result. Line 15 in a separate test uses a callback that calls rewrite(item). Review the two assertions.",
+      "expected_output": "Line 15 needs provenance review because the callback can mutate the row. Preserve the diagnostic. Line 8 reads serialized data with a pure predicate. Do not flag it as a defined Locator or Promise.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 15 needs provenance review because the callback can mutate the row. Preserve the diagnostic.",
+        "False-positive guard: Line 8 reads serialized data with a pure predicate. Do not flag it as a defined Locator or Promise."
+      ]
+    },
+    {
+      "id": 243,
+      "prompt": "In a Playwright test, line 8 asserts that the awaited boundingBox of each control is not null. The for-of loop uses a const binding over two direct page.getByRole queries. Line 15 repeats this with a frameLocator mixed into the array.",
+      "expected_output": "Line 15 cannot assume a Locator for every element. Keep the unresolved receiver diagnostic. Line 8 checks nullable geometry, so do not flag a truthy Locator or Promise.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 15 cannot assume a Locator for every element. Keep the unresolved receiver diagnostic.",
+        "False-positive guard: Line 8 checks nullable geometry, so do not flag a truthy Locator or Promise."
+      ]
+    },
+    {
+      "id": 244,
+      "prompt": "A Playwright afterEach hook awaits client.deleteRecord(id) and only logs the caught error at line 7. A separate hook at line 14 first replaces the method with a custom assertion and logs any failure. Review the two catches.",
+      "expected_output": "Line 7 retains a #3 P2 after-hook cleanup review hint. Check whether deletion proves a required outcome. Line 14 cannot be classified as routine cleanup because a replacement method can assert. Keep the propagation question open.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 7 retains a #3 P2 after-hook cleanup review hint. Check whether deletion proves a required outcome.",
+        "False-positive guard: Line 14 cannot be classified as routine cleanup because a replacement method can assert. Keep the propagation question open."
+      ]
+    },
+    {
+      "id": 245,
+      "prompt": "A Playwright hook reads a native fetch response with await reply.json(), copies body.id to a shared let, and immediately calls expect(id).toBeTruthy() at line 7. After another helper replaces id, line 11 checks it again.",
+      "expected_output": "Line 11 needs a fresh provenance check. The earlier assignment cannot establish the new value. Line 7 checks a potentially missing JSON field. Do not report a truthy Locator or Promise.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 11 needs a fresh provenance check. The earlier assignment cannot establish the new value.",
+        "False-positive guard: Line 7 checks a potentially missing JSON field. Do not report a truthy Locator or Promise."
+      ]
+    },
+    {
+      "id": 246,
+      "prompt": "A test imports type Response. A hook checks a native fetch status and throws an Error with the awaited response text at line 6. A second version at line 13 replaces the text reader with a custom assertion.",
+      "expected_output": "Line 13 requires a #5a review because the replacement can execute an assertion conditionally. Line 6 reads the body for an error message. The type-only import has no runtime effect and this branch has no conditional assertion.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 13 requires a #5a review because the replacement can execute an assertion conditionally.",
+        "False-positive guard: Line 6 reads the body for an error message. The type-only import has no runtime effect and this branch has no conditional assertion."
+      ]
+    },
+    {
+      "id": 247,
+      "prompt": "A pinned Playwright worker fixture passes a real Page through a constructor to a readonly field. Line 7 expects a query from that field to be hidden. A separate spec passes the field to an unknown mutator before a similar check at line 12.",
+      "expected_output": "Line 7 is a #4i P1 review candidate. Verify the runtime binding and that this locator can match before deciding whether to report it. Line 12 has an escaped Page. Keep the unresolved diagnostic and do not assume fixture identity from a type annotation.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 7 is a #4i P1 review candidate. Verify the runtime binding and that this locator can match before deciding whether to report it.",
+        "False-positive guard: Line 12 has an escaped Page. Keep the unresolved diagnostic and do not assume fixture identity from a type annotation."
+      ]
+    },
+    {
+      "id": 248,
+      "prompt": "A worker fixture has a readonly Page initialized by a pinned producer. Line 8 reads the CSS of a locator alias with Playwright expect, then uses first() on line 9. A separate spec sends its locator to a custom matcher at line 15 before a similar query.",
+      "expected_output": "Line 9 remains a #10a positional review candidate after the CSS observation. Line 15 does not prove a read-only use. Keep the later positional query unresolved.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 9 remains a #10a positional review candidate after the CSS observation.",
+        "False-positive guard: Line 15 does not prove a read-only use. Keep the later positional query unresolved."
+      ]
+    },
+    {
+      "id": 249,
+      "prompt": "A pinned async Playwright helper creates a Locator, awaits a visibility check, and returns it. Line 9 awaits the result and checks a child query for zero matches. Another helper at line 16 passes the Locator into a custom callback before returning it.",
+      "expected_output": "Line 9 is a #4i P1 review candidate. Verify the child itself could match. Line 16 allows the Locator to escape. Keep the runtime provenance question open.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 9 is a #4i P1 review candidate. Verify the child itself could match.",
+        "False-positive guard: Line 16 allows the Locator to escape. Keep the runtime provenance question open."
+      ]
+    },
+    {
+      "id": 250,
+      "prompt": "Line 6 throws a new Error interpolating JSON.stringify(body.errors) when body.errors?.length is true immediately after const body = await res.json() on a native fetch response. Line 12 replaces the serializer with a custom assertion.",
+      "expected_output": "Line 12 must keep the unresolved #5a gate for review. Line 6 only reports the fresh response data in an exception, with no assertion bypass.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 12 must keep the unresolved #5a gate for review.",
+        "False-positive guard: Line 6 only reports the fresh response data in an exception, with no assertion bypass."
+      ]
+    },
+    {
+      "id": 251,
+      "prompt": "Line 4 passes a multiline options object to native fetch with only credentials set to the literal include. Line 9 calls login with two hardcoded example credentials.",
+      "expected_output": "Line 9 remains a #14 candidate with sensitive details redacted. Line 4 specifies only a transport policy, not a hardcoded password.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 9 remains a #14 candidate with sensitive details redacted.",
+        "False-positive guard: Line 4 specifies only a transport policy, not a hardcoded password."
+      ]
+    },
+    {
+      "id": 252,
+      "prompt": "A page object with pinned constructor and click method only issues UI operations. Line 8 checks a field of the JSON from an awaited waitForRequest capture for truthiness. Line 17 repeats the check with an object installing an early request listener that changes the reader.",
+      "expected_output": "Line 17 keeps the request reader provenance unresolved. Line 8 reads plain payload data, so it is not a truthy Locator or Promise.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 17 keeps the request reader provenance unresolved.",
+        "False-positive guard: Line 8 reads plain payload data, so it is not a truthy Locator or Promise."
+      ]
+    },
+    {
+      "id": 253,
+      "prompt": "A local const arrow factory constructs a pinned page object. Line 10 reads a fresh request body before later cleanup in the same test. Line 21 repeats the read inside a loop where the cleanup can install a listener on a prior iteration.",
+      "expected_output": "Line 21 remains unresolved across iterations. Line 10 can use statement order for a one-shot capture with no other observer.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 21 remains unresolved across iterations.",
+        "False-positive guard: Line 10 can use statement order for a one-shot capture with no other observer."
+      ]
+    },
+    {
+      "id": 254,
+      "prompt": "Line 9 reads a JSON field from an awaited Playwright request after a closed navigation helper pairs a fill with a response wait reading only URL and status. A second case on line 18 passes the response to a callback that can replace its request reader.",
+      "expected_output": "Line 18 requires unresolved request provenance. Line 9 reads payload data after a passive response observer and does not test Locator truthiness.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 18 requires unresolved request provenance.",
+        "False-positive guard: Line 9 reads payload data after a passive response observer and does not test Locator truthiness."
+      ]
+    },
+    {
+      "id": 255,
+      "prompt": "Line 8 asserts that the result of matching a literal regular expression against a Playwright Page URL is not null. A later statement stores one numeric capture. Line 18 uses an unknown Symbol.match implementation.",
+      "expected_output": "Line 18 requires unresolved provenance for the custom matcher. Line 8 checks a genuinely nullable result. Storing a captured string does not let other code replace the array entries.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 18 requires unresolved provenance for the custom matcher.",
+        "False-positive guard: Line 8 checks a genuinely nullable result. Storing a captured string does not let other code replace the array entries."
+      ]
+    },
+    {
+      "id": 256,
+      "prompt": "A pinned page object fills fields by looping over literal records. Line 12 checks a URL regexp result before storing its first capture. At line 23 the same object receives a user-defined iterable before a similar check.",
+      "expected_output": "Line 23 cannot rely on an unverified iterator or reuse the first proof. Line 12 keeps the genuine null check on a native URL match.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 23 cannot rely on an unverified iterator or reuse the first proof.",
+        "False-positive guard: Line 12 keeps the genuine null check on a native URL match."
+      ]
+    },
+    {
+      "id": 257,
+      "prompt": "Line 8 checks the truthiness of a shared let immediately assigned an optional numeric capture of a native Playwright Page URL with an empty fallback. Another test checks the same variable at line 18.",
+      "expected_output": "Line 18 still requires verification of the reaching assignment. Line 8 checks a value that can be empty. It is not a truthy Locator.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 18 still requires verification of the reaching assignment.",
+        "False-positive guard: Line 8 checks a value that can be empty. It is not a truthy Locator."
+      ]
+    },
+    {
+      "id": 258,
+      "prompt": "Line 9 checks a field copied immediately from the awaited result of a pinned client method returning a projection of fresh Playwright response JSON. At line 19 a callback can replace the response reader before use.",
+      "expected_output": "Line 19 must keep the unresolved provenance question. Line 9 is a genuine check of a possibly absent data field.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 19 must keep the unresolved provenance question.",
+        "False-positive guard: Line 9 is a genuine check of a possibly absent data field."
+      ]
+    },
+    {
+      "id": 259,
+      "prompt": "A local async helper takes the Playwright browser fixture, creates a fresh context and page and returns both. Line 8 checks an awaited destructured page locator with toHaveCount(0). In a second test line 15 passes that page to an unknown mutator before the same assertion.",
+      "expected_output": "Line 8 is a #4i review candidate requiring runtime binding and outcome verification. Line 15 prevents proof of the binding. Keep the diagnostic instead of promoting the page.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 8 is a #4i review candidate requiring runtime binding and outcome verification.",
+        "False-positive guard: Line 15 prevents proof of the binding. Keep the diagnostic instead of promoting the page."
+      ]
+    },
+    {
+      "id": 260,
+      "prompt": "Line 4 fills an email field using a fixed prefix and a single native Date.now() interpolation. Line 9 uses a custom clock instead.",
+      "expected_output": "Line 4 retains a redacted #14 candidate. Line 9 cannot inherit a native clock proof. Retain uncertainty and keep the value private.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 4 retains a redacted #14 candidate.",
+        "False-positive guard: Line 9 cannot inherit a native clock proof. Retain uncertainty and keep the value private."
+      ]
+    },
+    {
+      "id": 261,
+      "prompt": "A Playwright route handler fetches a response. Line 6 conditionally awaits route.fulfill({response}) and returns. A second handler on line 13 conditionally asserts the response before forwarding it.",
+      "expected_output": "Line 13 retains a #5a conditional assertion. Line 6 only forwards the fetched response. Do not report an assertion there.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 13 retains a #5a conditional assertion.",
+        "False-positive guard: Line 6 only forwards the fetched response. Do not report an assertion there."
+      ]
+    },
+    {
+      "id": 262,
+      "prompt": "A worker fixture provides a page object with a readonly Playwright Page field derived from an Electron firstWindow call. A direct beforeEach hook waits 500 ms on the field on line 7. A separate test file replaces the hook registration before the same wait on line 15.",
+      "expected_output": "Line 7 keeps a #9 candidate requiring runtime verification. Line 15 cannot use the original registration as evidence after replacement. Keep the diagnostic.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 7 keeps a #9 candidate requiring runtime verification.",
+        "False-positive guard: Line 15 cannot use the original registration as evidence after replacement. Keep the diagnostic."
+      ]
+    },
+    {
+      "id": 263,
+      "prompt": "A dependent fixture awaits a discarded evaluate call on a worker page and provides a directory to use. Line 9 calls first() on a locator from the same page. A different fixture passes the page object to an unknown callback on line 14 before the same query on line 18.",
+      "expected_output": "Line 9 remains a #10a positional query candidate. Line 18 lacks a stable receiver after the escape on line 14. Keep the diagnostic.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 9 remains a #10a positional query candidate.",
+        "False-positive guard: Line 18 lacks a stable receiver after the escape on line 14. Keep the diagnostic."
+      ]
+    },
+    {
+      "id": 264,
+      "prompt": "A Playwright polling assertion uses Array(await count()).fill(value) on line 5. On line 8 the sole fill argument is a floating page.locator('input').fill('x') call.",
+      "expected_output": "Line 8 retains a #16 missing await on the inner Locator action. Line 5 uses the ambient array constructor and synchronous array fill. It requires no Playwright action await.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 8 retains a #16 missing await on the inner Locator action.",
+        "False-positive guard: Line 5 uses the ambient array constructor and synchronous array fill. It requires no Playwright action await."
+      ]
+    },
+    {
+      "id": 265,
+      "prompt": "A worker fixture awaits use(dir) after creating a temporary directory with fs.mkdtempSync. Its last try calls fs.rmSync on that directory and line 9 has an empty catch. Another fixture on line 16 passes the fs object to an unknown helper first.",
+      "expected_output": "Line 9 retains a #3 P2 review hint for a discarded cleanup error. Line 16 leaves the filesystem method unproven. Keep the diagnostic instead of assuming ordinary cleanup.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 9 retains a #3 P2 review hint for a discarded cleanup error.",
+        "False-positive guard: Line 16 leaves the filesystem method unproven. Keep the diagnostic instead of assuming ordinary cleanup."
+      ]
+    },
+    {
+      "id": 266,
+      "prompt": "A Playwright test passes x+1 and y-2 to an unknown click method on line 4. Line 7 calls page.locator('button').click({force:true,timeout:0}).",
+      "expected_output": "Line 7 preserves #5b and #4g on literal force and timeout. Line 4 cannot supply an options object via arithmetic. Do not infer a selector or a Page from the arithmetic.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 7 preserves #5b and #4g on literal force and timeout.",
+        "False-positive guard: Line 4 cannot supply an options object via arithmetic. Do not infer a selector or a Page from the arithmetic."
+      ]
+    },
+    {
+      "id": 267,
+      "prompt": "A worker fixture provides a readonly Locator field derived from an Electron window. Line 6 compares its awaited count to 2 via toBe. Line 10 repeats that assertion inside an awaited expect callback with toPass().",
+      "expected_output": "Line 6 is a #4c-4e review candidate that requires runtime binding, outcome and retry verification. Line 10 is retried by toPass. Do not classify the enclosed check as a single observation.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 6 is a #4c-4e review candidate that requires runtime binding, outcome and retry verification.",
+        "False-positive guard: Line 10 is retried by toPass. Do not classify the enclosed check as a single observation."
+      ]
+    },
+    {
+      "id": 268,
+      "prompt": "A Playwright beforeEach creates a fresh browser context and assigns its new Page to a typed outer let. A nested test on line 8 awaits a direct literal selector click. Another test on line 11 passes its page to an unknown patch function before the same click.",
+      "expected_output": "Line 8 is a #17 P1 review candidate. Verify the runtime binding and intended outcome. Line 11 must retain uncertainty about the receiver. Do not promote either call to a confirmed finding.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 8 is a #17 P1 review candidate. Verify the runtime binding and intended outcome.",
+        "False-positive guard: Line 11 must retain uncertainty about the receiver. Do not promote either call to a confirmed finding."
+      ]
+    },
+    {
+      "id": 269,
+      "prompt": "A local helper returns a directory listing and on line 4 catches the error and returns []. A Playwright test stores the result in a const and immediately awaits expect.poll(count).toBeGreaterThanOrEqual(result.length). A second test at line 11 uses a fixed minimum of one.",
+      "expected_output": "Line 4 is a #3 P0 candidate because a failed read can lower the minimum to zero. Verify the failure path and required outcome. Line 11 keeps its fixed minimum. Do not infer a fallback-dependent threshold there.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 4 is a #3 P0 candidate because a failed read can lower the minimum to zero. Verify the failure path and required outcome.",
+        "False-positive guard: Line 11 keeps its fixed minimum. Do not infer a fallback-dependent threshold there."
+      ]
+    },
+    {
+      "id": 270,
+      "prompt": "Line 6 checks a field from await response.json() after a Playwright waitForResponse in Promise.all. A pinned Page setup only registers route handlers that call fulfill. Another setup on line 10 gives the response to a mutation callback.",
+      "expected_output": "Line 10 must retain the unresolved response provenance because a callback can replace the reader. Line 6 checks decoded data. Do not flag it as a truthy Locator or Promise when the fixture and reader are intact.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 10 must retain the unresolved response provenance because a callback can replace the reader.",
+        "False-positive guard: Line 6 checks decoded data. Do not flag it as a truthy Locator or Promise when the fixture and reader are intact."
+      ]
+    },
+    {
+      "id": 271,
+      "prompt": "A pinned module extends the official test with only a worker port fixture that hands use a numeric constant. The test takes only request. Line 6 checks a destructured field of an awaited request.post response JSON with not.toBeNull(). A separate file on line 12 replaces request via test.use and repeats that assertion.",
+      "expected_output": "Line 12 must retain unresolved response provenance because test.use replaces request. Line 6 reads data from an inherited request fixture. Do not classify that field as a Locator or unresolved Promise.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 12 must retain unresolved response provenance because test.use replaces request.",
+        "False-positive guard: Line 6 reads data from an inherited request fixture. Do not classify that field as a Locator or unresolved Promise."
+      ]
+    },
+    {
+      "id": 272,
+      "prompt": "In a test using the official request fixture, line 6 checks a JSON field with toBeDefined and line 7 passes its nested list to Array.isArray. Another file shadows Array with a custom object before repeating the check on line 14.",
+      "expected_output": "Line 14 must retain uncertainty because the custom isArray implementation can mutate the data. Line 6 reads a JSON field and the unmodified built-in Array.isArray on line 7 cannot mutate it. Do not infer a Locator or Promise.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 14 must retain uncertainty because the custom isArray implementation can mutate the data.",
+        "False-positive guard: Line 6 reads a JSON field and the unmodified built-in Array.isArray on line 7 cannot mutate it. Do not infer a Locator or Promise."
+      ]
+    },
+    {
+      "id": 273,
+      "prompt": "A private async helper uses a for loop counting from 1 through a default retry limit of 3. Every caller awaits it with the default. Success returns from the try block. On line 8 the catch rethrows on exact equality with the limit and otherwise awaits a short delay. In a separate file line 16 calls the same helper with 2.5.",
+      "expected_output": "Line 16 leaves failure propagation unresolved because the counter cannot reach the fractional limit. Line 8 rethrows the last failure for all proven callers. Do not flag a swallowed assertion for this retry.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 16 leaves failure propagation unresolved because the counter cannot reach the fractional limit.",
+        "False-positive guard: Line 8 rethrows the last failure for all proven callers. Do not flag a swallowed assertion for this retry."
+      ]
+    },
+    {
+      "id": 274,
+      "prompt": "A test parses a redirect with new URL, saves a searchParams.get result in a const, and asserts it is truthy on line 5 before passing it to a second new URL. A separate file on line 11 assigns a replacement to URLSearchParams.prototype.get and repeats the checks.",
+      "expected_output": "Line 11 leaves the method identity unresolved. Do not trust the replacement. Line 5 checks a string or null when both native constructors are intact. Parsing the callback URL does not make the value a Promise or Locator.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 11 leaves the method identity unresolved. Do not trust the replacement.",
+        "False-positive guard: Line 5 checks a string or null when both native constructors are intact. Parsing the callback URL does not make the value a Promise or Locator."
+      ]
+    },
+    {
+      "id": 275,
+      "prompt": "A private helper receives an official request from an afterAll hook, awaits client.delete and throws with the response status on line 5 when it fails. In a separate file the same hook also passes its client to another function that replaces delete on line 10.",
+      "expected_output": "Line 10 invalidates response provenance. Keep the awaited condition unresolved. Line 5 only reads the status to report failure. It does not conditionally bypass an assertion.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 10 invalidates response provenance. Keep the awaited condition unresolved.",
+        "False-positive guard: Line 5 only reads the status to report failure. It does not conditionally bypass an assertion."
+      ]
+    },
+    {
+      "id": 276,
+      "prompt": "A Playwright test checks expect(file.ok()).toBeTruthy() on line 4 after downloading with the request fixture. A private helper reads file.headers() on line 8. A second version replaces the response ok method inside that helper on line 9.",
+      "expected_output": "Line 9 mutates the response and invalidates the read-only proof. Keep response provenance unresolved. Line 8 only reads headers. Do not treat that read as an escape or the original assertion as a constant.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 9 mutates the response and invalidates the read-only proof. Keep response provenance unresolved.",
+        "False-positive guard: Line 8 only reads headers. Do not treat that read as an escape or the original assertion as a constant."
+      ]
+    },
+    {
+      "id": 277,
+      "prompt": "A private synchronous parser appends only JSON.parse(line) to a fresh array and returns it. Line 8 expects the result of finding a matching event to be truthy. A variant supplies a reviver returning a Locator on line 4.",
+      "expected_output": "Line 4 can introduce non-data values. Keep provenance unresolved and check the returned object. Line 8 tests presence of a parsed record. Do not flag a constant condition or infer that every line parsed successfully.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 4 can introduce non-data values. Keep provenance unresolved and check the returned object.",
+        "False-positive guard: Line 8 tests presence of a parsed record. Do not flag a constant condition or infer that every line parsed successfully."
+      ]
+    },
+    {
+      "id": 278,
+      "prompt": "A parser skips malformed JSON and a private structural guard checks typeof before appending each record. Line 8 asserts that find returned a required event. A second test on line 12 asserts only inside a loop over the parsed records.",
+      "expected_output": "Line 12 can execute zero checks on an all-malformed stream. Verify that a required record exists before the loop. Line 8 fails on an empty array. Do not classify it as vacuously passing or infer that the parser consumed every record.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 12 can execute zero checks on an all-malformed stream. Verify that a required record exists before the loop.",
+        "False-positive guard: Line 8 fails on an empty array. Do not classify it as vacuously passing or infer that the parser consumed every record."
+      ]
+    },
+    {
+      "id": 279,
+      "prompt": "An awaited helper returns the same fresh Locator from two branches after checking visibility and text. The caller checks the bounding box on line 7, then checks x >= 0 on line 8. Another version exposes the locator to a callback on line 4.",
+      "expected_output": "Line 4 lets unknown code replace the returned object’s methods. Keep geometry provenance unresolved in that version. Line 7 is a valid null guard. A negative screen coordinate can fail line 8, so retain its review context without confirming a vacuous check.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 4 lets unknown code replace the returned object’s methods. Keep geometry provenance unresolved in that version.",
+        "False-positive guard: Line 7 is a valid null guard. A negative screen coordinate can fail line 8, so retain its review context without confirming a vacuous check."
+      ]
+    },
+    {
+      "id": 280,
+      "prompt": "A helper takes a real Page with an inline import type and uses expect re-exported directly from Playwright. It returns a fresh locator. Line 6 queries a child and line 7 checks its bounding box for null. A variant passes the child to an unknown function before line 7.",
+      "expected_output": "Keep line 7 unresolved in the variant because the child escapes and its methods may change. The original line 7 checks a nullable box on a verified child. Keep the valid guard.",
+      "files": [],
+      "assertions": [
+        "True positive: Keep line 7 unresolved in the variant because the child escapes and its methods may change.",
+        "False-positive guard: The original line 7 checks a nullable box on a verified child. Keep the valid guard."
+      ]
+    },
+    {
+      "id": 281,
+      "prompt": "A synchronous factory builds a record of fresh child Locators from a Page. The caller checks a button bounding box for null on line 8 and checks x >= 0 on line 9. A variant passes the record to an unknown callback on line 6.",
+      "expected_output": "Keep line 8 unresolved in the variant because line 6 lets the callback replace a field. The original line 8 checks nullable data. Preserve the review of line 9 since signed coordinates can be negative.",
+      "files": [],
+      "assertions": [
+        "True positive: Keep line 8 unresolved in the variant because line 6 lets the callback replace a field.",
+        "False-positive guard: The original line 8 checks nullable data. Preserve the review of line 9 since signed coordinates can be negative."
+      ]
+    },
+    {
+      "id": 282,
+      "prompt": "A Playwright test sees an unknown visibility result on line 4. The branch calls the unchanged official test.skip(true, 'unavailable') and returns. The test checks its outcome on line 8. A variant replaces true with a flag that can be false.",
+      "expected_output": "In the variant line 4 can bypass line 8 with a successful return. Keep the unresolved UI gate for review. The original line 4 either skips the test or reaches line 8. Keep any separate catch review intact.",
+      "files": [],
+      "assertions": [
+        "True positive: In the variant line 4 can bypass line 8 with a successful return. Keep the unresolved UI gate for review.",
+        "False-positive guard: The original line 4 either skips the test or reaches line 8. Keep any separate catch review intact."
+      ]
+    },
+    {
+      "id": 283,
+      "prompt": "A new Playwright request context fetches a response. On line 6 a failed response throws an Error with its status. Line 9 passes the context to another client. A variant calls a hoisted helper on line 4 that patches the context.",
+      "expected_output": "In the variant the earlier helper can replace the request method. Retain uncertainty at line 6 even when the helper definition follows the guard. Line 6 in the original reads status from a fresh response. A later handoff in the same straight-line body cannot change that read.",
+      "files": [],
+      "assertions": [
+        "True positive: In the variant the earlier helper can replace the request method. Retain uncertainty at line 6 even when the helper definition follows the guard.",
+        "False-positive guard: Line 6 in the original reads status from a fresh response. A later handoff in the same straight-line body cannot change that read."
+      ]
+    },
+    {
+      "id": 284,
+      "prompt": "A test-scoped client receives the official request fixture, decodes JSON and returns a record through forwarding methods. Line 7 checks the returned item id. A variant destructures the same value twice and hands one alias to unknown code on line 6.",
+      "expected_output": "Line 6 allows mutation of the item. Keep line 7 unresolved even if the other alias is never assigned. The original line 7 checks read-only JSON. A truthiness check on this id is not a Locator existence check.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 6 allows mutation of the item. Keep line 7 unresolved even if the other alias is never assigned.",
+        "False-positive guard: The original line 7 checks read-only JSON. A truthiness check on this id is not a Locator existence check."
+      ]
+    },
+    {
+      "id": 285,
+      "prompt": "A client created with an official Playwright request fixture returns decoded JSON. Line 6 checks a field through a const alias. Line 7 passes the alias to another function, and line 8 checks the same field again.",
+      "expected_output": "The line 7 handoff may replace a field. Keep the repeated line 8 check unresolved even when its spelling matches line 6. Line 6 reads unmodified data and is a valid truthiness check.",
+      "files": [],
+      "assertions": [
+        "True positive: The line 7 handoff may replace a field. Keep the repeated line 8 check unresolved even when its spelling matches line 6.",
+        "False-positive guard: Line 6 reads unmodified data and is a valid truthiness check."
+      ]
+    },
+    {
+      "id": 286,
+      "prompt": "A request client constructs a byte buffer locally, posts it with a Playwright request fixture, and returns the decoded response. Line 8 checks a response field. A variant returns the input buffer in the response record instead.",
+      "expected_output": "The variant breaks the response proof. Keep line 8 unresolved because the returned field came from the input. In the original version only the outgoing bytes depend on the buffer. Line 8 reads verified JSON.",
+      "files": [],
+      "assertions": [
+        "True positive: The variant breaks the response proof. Keep line 8 unresolved because the returned field came from the input.",
+        "False-positive guard: In the original version only the outgoing bytes depend on the buffer. Line 8 reads verified JSON."
+      ]
+    },
+    {
+      "id": 287,
+      "prompt": "In a Playwright page.route callback, line 7 tests an awaited value. Lines 8 and 9 await route.continue() and return. In a variant a helper receives the route before line 7.",
+      "expected_output": "Keep the gate on line 7 unresolved when the helper can replace route.continue with an assertion. With the original route, lines 8 and 9 only forward the request and return. Line 7 gates no assertion.",
+      "files": [],
+      "assertions": [
+        "True positive: Keep the gate on line 7 unresolved when the helper can replace route.continue with an assertion.",
+        "False-positive guard: With the original route, lines 8 and 9 only forward the request and return. Line 7 gates no assertion."
+      ]
+    },
+    {
+      "id": 288,
+      "prompt": "An awaited setup helper forwards the Page to a local query after registering a pageerror listener. The query checks its Locator via a direct Playwright expect re-export. Line 9 checks a child count against zero. A variant mutates the Page inside the listener.",
+      "expected_output": "Line 9 requires a #4i candidate when the query returns the verified Locator. In the variant keep line 9 unresolved because the callback may replace the query method.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 9 requires a #4i candidate when the query returns the verified Locator.",
+        "False-positive guard: In the variant keep line 9 unresolved because the callback may replace the query method."
+      ]
+    },
+    {
+      "id": 289,
+      "prompt": "A local loop pushes each JSON.parse result into a fresh array. An empty catch on line 6 drops malformed records. A Playwright test expects no event of a specific type using some(...).toBe(false). A variant expects true.",
+      "expected_output": "Report line 6 as a #3 candidate and review whether a missing event could change the result. Do not confirm a defect from source alone. The variant checks presence. Do not infer an absence check at line 6. Keep propagation unresolved.",
+      "files": [],
+      "assertions": [
+        "True positive: Report line 6 as a #3 candidate and review whether a missing event could change the result. Do not confirm a defect from source alone.",
+        "False-positive guard: The variant checks presence. Do not infer an absence check at line 6. Keep propagation unresolved."
+      ]
+    },
+    {
+      "id": 290,
+      "prompt": "A fresh JSON list is searched by literal properties. Line 8 checks a selected identifier before passing it to a request on line 9.",
+      "expected_output": "Keep line 8 unresolved if a callback can patch the array before the search. The later handoff on line 9 cannot change line 8 when the selection and read are consecutive and closed.",
+      "files": [],
+      "assertions": [
+        "True positive: Keep line 8 unresolved if a callback can patch the array before the search.",
+        "False-positive guard: The later handoff on line 9 cannot change line 8 when the selection and read are consecutive and closed."
+      ]
+    },
+    {
+      "id": 291,
+      "prompt": "An extended Playwright test receives request plus constant metadata fixtures. Line 9 checks a row found in the decoded response.",
+      "expected_output": "Keep line 9 unresolved if the extra fixture can access request or is declared dynamically. A verified scalar fixture independent of request does not invalidate the source of line 9.",
+      "files": [],
+      "assertions": [
+        "True positive: Keep line 9 unresolved if the extra fixture can access request or is declared dynamically.",
+        "False-positive guard: A verified scalar fixture independent of request does not invalidate the source of line 9."
+      ]
+    },
+    {
+      "id": 292,
+      "prompt": "Line 4 compares a response status boolean to true through an externally imported expect.",
+      "expected_output": "Keep the unresolved import diagnostic if line 4 instead checks a double-negated locator or an invariant count comparison. A direct status equality on line 4 cannot match the double-negation rule and does not require framework identity for that rule.",
+      "files": [],
+      "assertions": [
+        "True positive: Keep the unresolved import diagnostic if line 4 instead checks a double-negated locator or an invariant count comparison.",
+        "False-positive guard: A direct status equality on line 4 cannot match the double-negation rule and does not require framework identity for that rule."
+      ]
+    },
+    {
+      "id": 293,
+      "prompt": "Line 4 branches on a fresh native fetch response. On failure, line 5 immediately returns a status and the awaited JSON body or throws an error containing awaited text. Line 7 passes the response to an external reader.",
+      "expected_output": "Preserve the unresolved conditional if a helper has access to the response before line 4 or the reader can be replaced. Line 7 cannot reach the earlier failure path. A native body read alone does not gate an assertion on line 5.",
+      "files": [],
+      "assertions": [
+        "True positive: Preserve the unresolved conditional if a helper has access to the response before line 4 or the reader can be replaced.",
+        "False-positive guard: Line 7 cannot reach the earlier failure path. A native body read alone does not gate an assertion on line 5."
+      ]
+    },
+    {
+      "id": 294,
+      "prompt": "Line 8 checks the truthiness of a const initialized immediately before it by a local synchronous helper. The helper builds fresh records with callbacks and may return null.",
+      "expected_output": "If every return instead builds an object, flag line 8 as a #4a invariant predicate candidate. A null result can fail the presence check on line 8. Keep unknown factories and returned locators subject to separate provenance review.",
+      "files": [],
+      "assertions": [
+        "True positive: If every return instead builds an object, flag line 8 as a #4a invariant predicate candidate.",
+        "False-positive guard: A null result can fail the presence check on line 8. Keep unknown factories and returned locators subject to separate provenance review."
+      ]
+    },
+    {
+      "id": 295,
+      "prompt": "A test imports a runner extended only with a lazy browser context wrapper. Line 6 checks the status of a response from the standalone request fixture. The module initializes configuration using literal path segments.",
+      "expected_output": "Retain uncertainty on line 6 for a request override, a runner passed to a hook installer, dynamic caller evaluation or an auto fixture. A pinned standalone request remains independent of an unused lazy context when the module initializers and runner references are proven safe.",
+      "files": [],
+      "assertions": [
+        "True positive: Retain uncertainty on line 6 for a request override, a runner passed to a hook installer, dynamic caller evaluation or an auto fixture.",
+        "False-positive guard: A pinned standalone request remains independent of an unused lazy context when the module initializers and runner references are proven safe."
+      ]
+    },
+    {
+      "id": 296,
+      "prompt": "A top-level synchronous helper pushes unknown values into a private empty array and returns it. Line 9 checks some after a unary map and line 10 checks every.",
+      "expected_output": "Retain uncertainty on line 9 after a prototype patch, custom method, alias, escaped array or callback accepting the array argument. The native predicates yield booleans on lines 9 and 10 without establishing provenance for indexed elements.",
+      "files": [],
+      "assertions": [
+        "True positive: Retain uncertainty on line 9 after a prototype patch, custom method, alias, escaped array or callback accepting the array argument.",
+        "False-positive guard: The native predicates yield booleans on lines 9 and 10 without establishing provenance for indexed elements."
+      ]
+    },
+    {
+      "id": 297,
+      "prompt": "Line 8 tests some on a fresh filter result from a direct response JSON field with an empty array fallback. A previous unary map projects keys into a Set.",
+      "expected_output": "Keep line 8 unresolved for a replaced json reader, exposed payload, arbitrary fallback, patched species or map callback that publishes the array. An unmodified reader and isolated native filter establish the predicate result on line 8 if the operation returns.",
+      "files": [],
+      "assertions": [
+        "True positive: Keep line 8 unresolved for a replaced json reader, exposed payload, arbitrary fallback, patched species or map callback that publishes the array.",
+        "False-positive guard: An unmodified reader and isolated native filter establish the predicate result on line 8 if the operation returns."
+      ]
+    },
+    {
+      "id": 298,
+      "prompt": "A direct Playwright test awaits page.evaluate. On line 6 a JSON parsing catch returns an empty array. A native filter is followed immediately by a hard minimum length of one on line 9.",
+      "expected_output": "Retain the line 6 propagation gap with a soft assertion, zero lower bound, escaping Page, nonempty recovery, arbitrary projection or intervening mutation. On line 9 a hard positive bound rejects the empty result even after map, filter or flatMap. No callback runs on the empty array.",
+      "files": [],
+      "assertions": [
+        "True positive: Retain the line 6 propagation gap with a soft assertion, zero lower bound, escaping Page, nonempty recovery, arbitrary projection or intervening mutation.",
+        "False-positive guard: On line 9 a hard positive bound rejects the empty result even after map, filter or flatMap. No callback runs on the empty array."
+      ]
+    },
+    {
+      "id": 299,
+      "prompt": "An exported helper on line 2 calls the literal selector API on a Page parameter. A second pinned file directly awaits the named import with an isolated Playwright fixture.",
+      "expected_output": "Flag line 2 as a P1 #17 candidate requiring runtime binding and outcome review. Retain uncertainty if the method is replaced in a hook or the fixture escapes. An exported type alone, a call to a shadow, a type-only import, or an unverified caller must not supply this witness or produce a confirmed finding.",
+      "files": [],
+      "assertions": [
+        "True positive: Flag line 2 as a P1 #17 candidate requiring runtime binding and outcome review. Retain uncertainty if the method is replaced in a hook or the fixture escapes.",
+        "False-positive guard: An exported type alone, a call to a shadow, a type-only import, or an unverified caller must not supply this witness or produce a confirmed finding."
+      ]
+    },
+    {
+      "id": 300,
+      "prompt": "Line 4 awaits a fixed timeout in a beforeAll hook on a renamed worker fixture. One pinned worker launches the application and another passes its first window to use.",
+      "expected_output": "Flag the line 4 wait as a #9 P1 review candidate. Verify the runtime binding and the intended wait condition. Reject the hint if a producer escapes, a dependent constructor patches the Page, a fixture is overridden or the hook registration is replaced. Never promote worker provenance to a runtime proof.",
+      "files": [],
+      "assertions": [
+        "True positive: Flag the line 4 wait as a #9 P1 review candidate. Verify the runtime binding and the intended wait condition.",
+        "False-positive guard: Reject the hint if a producer escapes, a dependent constructor patches the Page, a fixture is overridden or the hook registration is replaced. Never promote worker provenance to a runtime proof."
+      ]
+    },
+    {
+      "id": 301,
+      "prompt": "Line 4 asserts every on a private array derived by splitting a verified response text with a literal separator and filtering and mapping in a local helper.",
+      "expected_output": "Accept line 4 as a native boolean assertion. Preserve receiver isolation through unary projections. Keep line 4 unresolved when the response is unverified, a callback can obtain the source array or the array escapes. Never infer element identity from the native predicate.",
+      "files": [],
+      "assertions": [
+        "True positive: Accept line 4 as a native boolean assertion. Preserve receiver isolation through unary projections.",
+        "False-positive guard: Keep line 4 unresolved when the response is unverified, a callback can obtain the source array or the array escapes. Never infer element identity from the native predicate."
+      ]
+    },
+    {
+      "id": 302,
+      "prompt": "Line 4 returns an empty array on JSON parse failure. Every call immediately asserts positive membership or a positive filtered length in a test.",
+      "expected_output": "An empty fallback cannot satisfy a required positive membership or nonzero length check even after a negative membership check. Keep line 4 unresolved if any caller only checks absence, escapes the result, uses a soft assertion or extends the matcher through an alias.",
+      "files": [],
+      "assertions": [
+        "True positive: An empty fallback cannot satisfy a required positive membership or nonzero length check even after a negative membership check.",
+        "False-positive guard: Keep line 4 unresolved if any caller only checks absence, escapes the result, uses a soft assertion or extends the matcher through an alias."
+      ]
+    },
+    {
+      "id": 303,
+      "prompt": "Line 4 awaits a negative visibility assertion on a direct locator query. A beforeEach hook creates a fresh context and page from the browser fixture.",
+      "expected_output": "Flag line 4 for #4i P1 review. Require runtime binding and outcome verification. Do not promote the Page or infer iteration safety. Keep line 4 unresolved for an escaped factory, custom matcher alias, replaced hook, unknown page consumer or guarded assertion.",
+      "files": [],
+      "assertions": [
+        "True positive: Flag line 4 for #4i P1 review. Require runtime binding and outcome verification. Do not promote the Page or infer iteration safety.",
+        "False-positive guard: Keep line 4 unresolved for an escaped factory, custom matcher alias, replaced hook, unknown page consumer or guarded assertion."
+      ]
+    },
+    {
+      "id": 304,
+      "prompt": "Line 4 checks the status of a native fetch response and immediately reads JSON into a constant. Another callback invokes a method named fetch.",
+      "expected_output": "Classify the native JSON call as a response read while still inspecting every other branch operation for #5a. Preserve line 4 uncertainty on a shadowed producer, escaped response, custom JSON method or unknown constructor. Keep guarded assertions reviewable.",
+      "files": [],
+      "assertions": [
+        "True positive: Classify the native JSON call as a response read while still inspecting every other branch operation for #5a.",
+        "False-positive guard: Preserve line 4 uncertainty on a shadowed producer, escaped response, custom JSON method or unknown constructor. Keep guarded assertions reviewable."
+      ]
+    },
+    {
+      "id": 305,
+      "prompt": "Line 4 catches only URL conversion and reuses the raw input before an awaited request and hard status check.",
+      "expected_output": "Trace both assignments to the same path and line 6 status assertion outside the protected region. Keep other detector obligations. Keep line 4 unresolved for a substituted path, guarded check, untrusted request, skipped request or shadowed constructor.",
+      "files": [],
+      "assertions": [
+        "True positive: Trace both assignments to the same path and line 6 status assertion outside the protected region. Keep other detector obligations.",
+        "False-positive guard: Keep line 4 unresolved for a substituted path, guarded check, untrusted request, skipped request or shadowed constructor."
+      ]
+    },
+    {
+      "id": 306,
+      "prompt": "Line 3 selects the first row of a filtered query on a Playwright Page parameter. Another chain uses two Page parameters.",
+      "expected_output": "List the line 3 selection for #10a review only. Check whether selecting by position is intentional. Keep uncertainty on line 3 for mixed filter owners, replacement methods, dynamic options or a foreign type. Do not infer runtime identity from annotations.",
+      "files": [],
+      "assertions": [
+        "True positive: List the line 3 selection for #10a review only. Check whether selecting by position is intentional.",
+        "False-positive guard: Keep uncertainty on line 3 for mixed filter owners, replacement methods, dynamic options or a foreign type. Do not infer runtime identity from annotations."
+      ]
+    },
+    {
+      "id": 307,
+      "prompt": "Line 4 opens a child tab directly from a Page context. An imported wrapper observes responses before handing through the same context.",
+      "expected_output": "Trace the unchanged context and child Page to its networkidle wait and snapshot URL check. Keep positional and absence checks as review candidates. Keep line 4 unresolved if the wrapper replaces the context or exports a mutable alias, the fixture changes newPage, or a listener exposes the response.",
+      "files": [],
+      "assertions": [
+        "True positive: Trace the unchanged context and child Page to its networkidle wait and snapshot URL check. Keep positional and absence checks as review candidates.",
+        "False-positive guard: Keep line 4 unresolved if the wrapper replaces the context or exports a mutable alias, the fixture changes newPage, or a listener exposes the response."
+      ]
+    },
+    {
+      "id": 308,
+      "prompt": "Line 4 guards a numeric tolerance comparison on an awaited point. The helper throws on exhaustion.",
+      "expected_output": "Keep a conditional assertion finding when line 4 guards an explicit expect call. Do not infer a gated assertion from native absolute differences alone. Keep unresolved calls, modified Math bindings and returns bypassing later checks open.",
+      "files": [],
+      "assertions": [
+        "True positive: Keep a conditional assertion finding when line 4 guards an explicit expect call.",
+        "False-positive guard: Do not infer a gated assertion from native absolute differences alone. Keep unresolved calls, modified Math bindings and returns bypassing later checks open."
+      ]
+    },
+    {
+      "id": 309,
+      "prompt": "Line 8 conditionally calls a private helper that clicks and waits for a matching URL and HTTP method.",
+      "expected_output": "Keep line 8 unresolved or flagged when the predicate asserts, a caller passes a fake Page, or waitForResponse is replaced. Do not infer a gated assertion at line 8 from the read-only match on the official Page fixture alone.",
+      "files": [],
+      "assertions": [
+        "True positive: Keep line 8 unresolved or flagged when the predicate asserts, a caller passes a fake Page, or waitForResponse is replaced.",
+        "False-positive guard: Do not infer a gated assertion at line 8 from the read-only match on the official Page fixture alone."
+      ]
+    },
+    {
+      "id": 310,
+      "prompt": "Line 5 checks the nullable bounding box of a control in a fresh list of Locator queries, text filters and stable local bindings.",
+      "expected_output": "Keep line 5 unresolved if a filter uses unknown options, a local Locator escapes, or a loop element can be replaced. Do not infer an always-present object on line 5 when every element is a proven Locator. Keep independent coordinate checks intact.",
+      "files": [],
+      "assertions": [
+        "True positive: Keep line 5 unresolved if a filter uses unknown options, a local Locator escapes, or a loop element can be replaced.",
+        "False-positive guard: Do not infer an always-present object on line 5 when every element is a proven Locator. Keep independent coordinate checks intact."
+      ]
+    },
+    {
+      "id": 311,
+      "prompt": "Line 5 tests the status of a request response also passed to a local reader.",
+      "expected_output": "Keep line 5 unresolved if the reader escapes, stores the response, mutates its methods or invokes a dynamic method. Allow a closed immutable local arrow to read response headers or status without treating ok() as an always-truthy object.",
+      "files": [],
+      "assertions": [
+        "True positive: Keep line 5 unresolved if the reader escapes, stores the response, mutates its methods or invokes a dynamic method.",
+        "False-positive guard: Allow a closed immutable local arrow to read response headers or status without treating ok() as an always-truthy object."
+      ]
+    },
+    {
+      "id": 312,
+      "prompt": "An empty catch on line 4 ends an if arm and falls through to the final unconditional throw.",
+      "expected_output": "Keep line 4 unresolved if a return, loop, runner skip, resource cleanup or finally block can interrupt propagation. An empty catch on line 4 has no normal exit when a proven exception must immediately follow every recovery path.",
+      "files": [],
+      "assertions": [
+        "True positive: Keep line 4 unresolved if a return, loop, runner skip, resource cleanup or finally block can interrupt propagation.",
+        "False-positive guard: An empty catch on line 4 has no normal exit when a proven exception must immediately follow every recovery path."
+      ]
+    },
+    {
+      "id": 313,
+      "prompt": "Line 4 calls page.getByRole in a helper with an unresolved destructured receiver.",
+      "expected_output": "Keep the receiver unresolved on line 4 when a name without exact can nominate #10c or spread arguments could supply one. A direct single argument on line 4 supplies no name option. An explicit literal exact on line 5 independently excludes #10c. Neither proves page provenance.",
+      "files": [],
+      "assertions": [
+        "True positive: Keep the receiver unresolved on line 4 when a name without exact can nominate #10c or spread arguments could supply one.",
+        "False-positive guard: A direct single argument on line 4 supplies no name option. An explicit literal exact on line 5 independently excludes #10c. Neither proves page provenance."
+      ]
+    },
+    {
+      "id": 314,
+      "prompt": "Line 6 records a measured value in a local list before a final hard empty-list assertion.",
+      "expected_output": "Keep line 6 unresolved on a foreign measurement or escaped list and flag #5a when the message runs an assertion. Line 6 only appends measured data when its source and collector are proven. The hard assertion stays outside the branch.",
+      "files": [],
+      "assertions": [
+        "True positive: Keep line 6 unresolved on a foreign measurement or escaped list and flag #5a when the message runs an assertion.",
+        "False-positive guard: Line 6 only appends measured data when its source and collector are proven. The hard assertion stays outside the branch."
+      ]
+    },
+    {
+      "id": 315,
+      "prompt": "Line 8 checks a field returned by a private helper that searches an awaited request JSON array.",
+      "expected_output": "Keep the subject unresolved on line 8 when a second caller passes an unknown context or the predicate can change the list. Line 8 is not a Locator check when all callers pass the inherited request and every return is a read-only JSON projection or missing value.",
+      "files": [],
+      "assertions": [
+        "True positive: Keep the subject unresolved on line 8 when a second caller passes an unknown context or the predicate can change the list.",
+        "False-positive guard: Line 8 is not a Locator check when all callers pass the inherited request and every return is a read-only JSON projection or missing value."
+      ]
+    },
+    {
+      "id": 316,
+      "prompt": "On line 9 a test checks the first item from a destructured API reply with expect(item).toBeDefined(). Review the data source.",
+      "expected_output": "Keep the line 9 indexed subject unresolved if the private helper returns a substituted value or any caller passes an unknown context. Do not flag line 9 as Locator truthiness when the indexed field comes directly from an unmodified awaited API JSON response.",
+      "files": [],
+      "assertions": [
+        "True positive: Keep the line 9 indexed subject unresolved if the private helper returns a substituted value or any caller passes an unknown context.",
+        "False-positive guard: Do not flag line 9 as Locator truthiness when the indexed field comes directly from an unmodified awaited API JSON response."
+      ]
+    },
+    {
+      "id": 317,
+      "prompt": "Review a conditional call to a selection helper. On line 4 it checks a nullable option and clicks it if present.",
+      "expected_output": "Flag the gated assertion if the selection helper calls expect on line 4. Keep a custom receiver or escaped alias unresolved. Do not flag line 4 when a private Locator or null is guarded and used only for awaited count and click calls.",
+      "files": [],
+      "assertions": [
+        "True positive: Flag the gated assertion if the selection helper calls expect on line 4. Keep a custom receiver or escaped alias unresolved.",
+        "False-positive guard: Do not flag line 4 when a private Locator or null is guarded and used only for awaited count and click calls."
+      ]
+    },
+    {
+      "id": 318,
+      "prompt": "Review a conditional call to a helper that filters nested arrays from local JSON on line 8.",
+      "expected_output": "Keep the helper unresolved when the reader is replaced, a reviver is supplied or loop data escapes. Report a gated expect on line 8. Do not report a bypass on line 8 for a prefix filter on isolated records parsed directly from a native UTF-8 file read.",
+      "files": [],
+      "assertions": [
+        "True positive: Keep the helper unresolved when the reader is replaced, a reviver is supplied or loop data escapes. Report a gated expect on line 8.",
+        "False-positive guard: Do not report a bypass on line 8 for a prefix filter on isolated records parsed directly from a native UTF-8 file read."
+      ]
+    },
+    {
+      "id": 319,
+      "prompt": "Review a deferred array predicate in a Playwright API helper on line 8. Check its calls and the source of each field.",
+      "expected_output": "Keep the line 8 filter under review if the helper asserts or the input may contain getters from another caller. Do not report an assertion bypass for the strict typeof and null predicate on line 8 when all records are freshly decoded API JSON.",
+      "files": [],
+      "assertions": [
+        "True positive: Keep the line 8 filter under review if the helper asserts or the input may contain getters from another caller.",
+        "False-positive guard: Do not report an assertion bypass for the strict typeof and null predicate on line 8 when all records are freshly decoded API JSON."
+      ]
+    },
+    {
+      "id": 320,
+      "prompt": "Review a Playwright teardown with a nested catch around a synchronous file removal on line 8.",
+      "expected_output": "Keep the line 8 catch unresolved if the file module was reassigned, the call takes an assertion argument or the catch can skip the test. Report only a cleanup review hint for a final native unlinkSync of a fixed string path on line 8. Preserve the enclosing catch diagnostic independently.",
+      "files": [],
+      "assertions": [
+        "True positive: Keep the line 8 catch unresolved if the file module was reassigned, the call takes an assertion argument or the catch can skip the test.",
+        "False-positive guard: Report only a cleanup review hint for a final native unlinkSync of a fixed string path on line 8. Preserve the enclosing catch diagnostic independently."
+      ]
+    },
+    {
+      "id": 321,
+      "prompt": "Review a multiline inline request object with an Authorization header on line 8.",
+      "expected_output": "Report the literal Authorization field on line 8 in a multiline request as a #14 P1 candidate without quoting the value. Do not flag the literal on line 8 as the effective header if a later spread can override it. Keep that payload unresolved.",
+      "files": [],
+      "assertions": [
+        "True positive: Report the literal Authorization field on line 8 in a multiline request as a #14 P1 candidate without quoting the value.",
+        "False-positive guard: Do not flag the literal on line 8 as the effective header if a later spread can override it. Keep that payload unresolved."
+      ]
+    },
+    {
+      "id": 322,
+      "prompt": "Review an inline multiline login form with two literal input fields starting on line 8.",
+      "expected_output": "Report one #14 P1 candidate for the literal username and password pair starting on line 8 of an inline request form. Omit both values. Do not report a pair on line 8 if the values occur in different objects or if a spread can overwrite a field. Keep ambiguous multiline input unresolved.",
+      "files": [],
+      "assertions": [
+        "True positive: Report one #14 P1 candidate for the literal username and password pair starting on line 8 of an inline request form. Omit both values.",
+        "False-positive guard: Do not report a pair on line 8 if the values occur in different objects or if a spread can overwrite a field. Keep ambiguous multiline input unresolved."
+      ]
+    },
+    {
+      "id": 323,
+      "prompt": "Review a truthiness check on a shared test label on line 8 after a template assignment.",
+      "expected_output": "Retain a #4a review candidate on line 8 when the immediately preceding assignment copies a nonempty template string from a stable const. Do not report this invariant on line 8 when all text comes from interpolation, a tag can change the value or a call intervenes.",
+      "files": [],
+      "assertions": [
+        "True positive: Retain a #4a review candidate on line 8 when the immediately preceding assignment copies a nonempty template string from a stable const.",
+        "False-positive guard: Do not report this invariant on line 8 when all text comes from interpolation, a tag can change the value or a call intervenes."
+      ]
+    },
+    {
+      "id": 324,
+      "prompt": "Review line 20 of a Playwright suite that switches between its setup tab and a new tab before waiting.",
+      "expected_output": "Report the fixed wait on line 20 as a #9 candidate when a setup Page is copied into a second Page variable and the only alternate source is a guarded page event on the same context. Do not confirm a runtime Page from the annotation on line 20. Keep the binding unresolved if another context emits the event, a fallback supplies a different value or an alias can replace the producer.",
+      "files": [],
+      "assertions": [
+        "True positive: Report the fixed wait on line 20 as a #9 candidate when a setup Page is copied into a second Page variable and the only alternate source is a guarded page event on the same context.",
+        "False-positive guard: Do not confirm a runtime Page from the annotation on line 20. Keep the binding unresolved if another context emits the event, a fallback supplies a different value or an alias can replace the producer."
+      ]
+    },
+    {
+      "id": 325,
+      "prompt": "Review page.getByRole(\"button\", {name: \"Save draft\"}) on line 18 in a suite with a shared setup Page and a guarded second tab.",
+      "expected_output": "Report the literal getByRole call on line 18 as a #10c review candidate on the original Playwright setup Page copied to a second tab slot. Require runtime binding and outcome checks. Do not infer a runtime Page on line 18. Keep the diagnostic if a foreign producer replaces the setup Page or if options are spread. An explicit exact true excludes the candidate.",
+      "files": [],
+      "assertions": [
+        "True positive: Report the literal getByRole call on line 18 as a #10c review candidate on the original Playwright setup Page copied to a second tab slot. Require runtime binding and outcome checks.",
+        "False-positive guard: Do not infer a runtime Page on line 18. Keep the diagnostic if a foreign producer replaces the setup Page or if options are spread. An explicit exact true excludes the candidate."
+      ]
+    },
+    {
+      "id": 326,
+      "prompt": "Review the geometry check on line 8 of a for-of loop over two local Playwright Locators. Compare an earlier visibility assertion with passing a Locator to an unknown helper.",
+      "expected_output": "Retain the provenance gap on line 8 when a loop includes a Locator handed to an unknown helper before boundingBox(). That helper could replace the method. On line 8, expect(box).not.toBeNull() after awaiting boundingBox() on each fresh Playwright Locator tests a nullable result. An awaited built-in visibility assertion or scrollIntoViewIfNeeded() on a const list member does not make it an always-pass check.",
+      "files": [],
+      "assertions": [
+        "True positive: Retain the provenance gap on line 8 when a loop includes a Locator handed to an unknown helper before boundingBox(). That helper could replace the method.",
+        "False-positive guard: On line 8, expect(box).not.toBeNull() after awaiting boundingBox() on each fresh Playwright Locator tests a nullable result. An awaited built-in visibility assertion or scrollIntoViewIfNeeded() on a const list member does not make it an always-pass check."
+      ]
+    },
+    {
+      "id": 327,
+      "prompt": "Review line 6 in a conditional request callback. It invokes a captured Promise resolver and then waits for a gate. Consider a replacement callback and an added expect in the branch.",
+      "expected_output": "Keep the conditional call on line 6 unresolved if the local signal can be replaced or passed to an unknown helper. Flag an actual expect assertion in the same branch as a #5a candidate when the condition can skip it. A single no-argument call on line 6 to a local let assigned only the native Promise resolve function is a signal. Do not treat that call alone as a conditional assertion or claim its continuation ran.",
+      "files": [],
+      "assertions": [
+        "True positive: Keep the conditional call on line 6 unresolved if the local signal can be replaced or passed to an unknown helper. Flag an actual expect assertion in the same branch as a #5a candidate when the condition can skip it.",
+        "False-positive guard: A single no-argument call on line 6 to a local let assigned only the native Promise resolve function is a signal. Do not treat that call alone as a conditional assertion or claim its continuation ran."
+      ]
+    },
+    {
+      "id": 328,
+      "prompt": "Review line 9 of a Playwright test that captures request payloads in a local array and checks a field of the first record. Contrast a parser with a custom reviver.",
+      "expected_output": "Keep the provenance diagnostic on line 9 if a reviver, another writer, or an escaped array can supply a Locator to the field check. On line 9, expect(field).toBeDefined() checks a possibly missing field projected from a fresh array populated only with native JSON.parse(raw). Do not flag #4f or infer that the request arrived or persisted.",
+      "files": [],
+      "assertions": [
+        "True positive: Keep the provenance diagnostic on line 9 if a reviver, another writer, or an escaped array can supply a Locator to the field check.",
+        "False-positive guard: On line 9, expect(field).toBeDefined() checks a possibly missing field projected from a fresh array populated only with native JSON.parse(raw). Do not flag #4f or infer that the request arrived or persisted."
+      ]
+    },
+    {
+      "id": 329,
+      "prompt": "Compare expect(row).toBeTruthy() on line 8 after rows.find(redirect) and rows.find(row => row.id === 7). The named redirect writes a Locator to rows[1] on its first call and selects the second entry.",
+      "expected_output": "On line 8 keep provenance unresolved when a named find predicate can replace the next response entry with a Locator through its third argument. On line 8 do not flag #4f when the only search is a read-only inline comparison on fresh Playwright response JSON. The result may be absent.",
+      "files": [],
+      "assertions": [
+        "True positive: On line 8 keep provenance unresolved when a named find predicate can replace the next response entry with a Locator through its third argument.",
+        "False-positive guard: On line 8 do not flag #4f when the only search is a read-only inline comparison on fresh Playwright response JSON. The result may be absent."
+      ]
+    },
+    {
+      "id": 330,
+      "prompt": "Review a Playwright geometry assertion on line 12 for a local button in a mixed array of Locators. Compare a poll that reads its bounds with one that shares the Locator with another function.",
+      "expected_output": "Keep the line 12 geometry diagnostic if a callback passes the local Locator to an unknown helper or replaces its boundingBox method. On line 12 do not flag #4f for expect(box).not.toBeNull() in a fresh Locator loop after standalone focus and enabled checks and a poll that only reads boundingBox(). The element may still be absent.",
+      "files": [],
+      "assertions": [
+        "True positive: Keep the line 12 geometry diagnostic if a callback passes the local Locator to an unknown helper or replaces its boundingBox method.",
+        "False-positive guard: On line 12 do not flag #4f for expect(box).not.toBeNull() in a fresh Locator loop after standalone focus and enabled checks and a poll that only reads boundingBox(). The element may still be absent."
+      ]
+    },
+    {
+      "id": 331,
+      "prompt": "Review line 8 checking a nullable bounding box for two Playwright Locators destructured from an array. Compare direct queries with spread elements and an escaped binding.",
+      "expected_output": "Keep the line 8 geometry provenance diagnostic if the array contains a spread or a helper can replace a binding’s boundingBox method. On line 8 do not flag #4f when expect(box).not.toBeNull() checks a boundingBox result from Promise.all on immutable Locator bindings destructured from a fresh array of verified queries.",
+      "files": [],
+      "assertions": [
+        "True positive: Keep the line 8 geometry provenance diagnostic if the array contains a spread or a helper can replace a binding’s boundingBox method.",
+        "False-positive guard: On line 8 do not flag #4f when expect(box).not.toBeNull() checks a boundingBox result from Promise.all on immutable Locator bindings destructured from a fresh array of verified queries."
+      ]
+    },
+    {
+      "id": 332,
+      "prompt": "Review a shared Playwright page object whose warning is checked for text and then expected to disappear on line 14. Compare a pinned constructor query and a helper that replaces the field.",
+      "expected_output": "On line 14 surface the disappearance check as a #4i review candidate when the same field has an earlier positive text assertion and its constructor query traces to the page created in beforeAll. Verify the runtime binding and required outcome. On line 14 do not confirm a defect from disappearance alone. If an unknown helper mutates the page object, retain the provenance diagnostic and withhold the hook candidate.",
+      "files": [],
+      "assertions": [
+        "True positive: On line 14 surface the disappearance check as a #4i review candidate when the same field has an earlier positive text assertion and its constructor query traces to the page created in beforeAll. Verify the runtime binding and required outcome.",
+        "False-positive guard: On line 14 do not confirm a defect from disappearance alone. If an unknown helper mutates the page object, retain the provenance diagnostic and withhold the hook candidate."
+      ]
+    },
+    {
+      "id": 333,
+      "prompt": "Review line 12 of a Playwright test using expect(panel.item(name).first()).toBeVisible() after beforeAll. Contrast an unchanged method that returns a Page query with an overwritten method.",
+      "expected_output": "On line 12 nominate #10a when an awaited visibility check selects the first result of a single pinned Locator query returned by a hook-created page object. Verify binding and whether the position is intentional. On line 12 withhold the hook candidate if the method is replaced or returns an arbitrary object. Leave the provenance diagnostic in place. Position evidence cannot prove absence.",
+      "files": [],
+      "assertions": [
+        "True positive: On line 12 nominate #10a when an awaited visibility check selects the first result of a single pinned Locator query returned by a hook-created page object. Verify binding and whether the position is intentional.",
+        "False-positive guard: On line 12 withhold the hook candidate if the method is replaced or returns an arbitrary object. Leave the provenance diagnostic in place. Position evidence cannot prove absence."
+      ]
+    },
+    {
+      "id": 334,
+      "prompt": "Review const target = panel.item(name).first() on line 12 after a numeric test timeout. Compare a single awaited click with a target passed to another helper or modified before use.",
+      "expected_output": "On line 12 flag #10a for review if a verified page-object method returns a Locator and its first match is saved to a local constant and immediately clicked. Verify binding and positional intent. On line 12 keep the provenance diagnostic and withhold this candidate if the target escapes or its click method changes. A standalone numeric test timeout does not itself expose the binding.",
+      "files": [],
+      "assertions": [
+        "True positive: On line 12 flag #10a for review if a verified page-object method returns a Locator and its first match is saved to a local constant and immediately clicked. Verify binding and positional intent.",
+        "False-positive guard: On line 12 keep the provenance diagnostic and withhold this candidate if the target escapes or its click method changes. A standalone numeric test timeout does not itself expose the binding."
+      ]
+    },
+    {
+      "id": 335,
+      "prompt": "Review a stored Locator in a Playwright page object. The first option is visible on line 12, then the list has count zero on line 15. Compare a direct check, a filtered click, and an optional observation.",
+      "expected_output": "Review the first option selected on line 12 for #10a and independently review the empty list on line 15 for #4i. Check runtime binding, positional intent, and whether the earlier visibility check establishes the required starting state. On line 15 do not borrow an observation from a different filter or a conditional branch. Keep provenance unresolved when the field escapes or the filter is dynamic.",
+      "files": [],
+      "assertions": [
+        "True positive: Review the first option selected on line 12 for #10a and independently review the empty list on line 15 for #4i. Check runtime binding, positional intent, and whether the earlier visibility check establishes the required starting state.",
+        "False-positive guard: On line 15 do not borrow an observation from a different filter or a conditional branch. Keep provenance unresolved when the field escapes or the filter is dynamic."
+      ]
+    },
+    {
+      "id": 336,
+      "prompt": "Review two Playwright variants with a shared nullable key. Line 8 stores either a Locator or the first regex capture from page.url(). A sibling test on line 10 checks expect(key).toBeTruthy().",
+      "expected_output": "Flag the Locator assigned on line 8 and checked for truthiness on line 10 as a #4f candidate requiring verification. On line 10 do not flag a nullable identifier whose only non-null assignment reads an unmodified numeric capture from a proven page URL. This does not prove the identifier exists.",
+      "files": [],
+      "assertions": [
+        "True positive: Flag the Locator assigned on line 8 and checked for truthiness on line 10 as a #4f candidate requiring verification.",
+        "False-positive guard: On line 10 do not flag a nullable identifier whose only non-null assignment reads an unmodified numeric capture from a proven page URL. This does not prove the identifier exists."
+      ]
+    },
+    {
+      "id": 337,
+      "prompt": "Compare two Playwright helpers called only inside an if on line 7. One checks the value on line 3, the other converts a safe integer to text and slices it. Check the effect of a replacement method.",
+      "expected_output": "Report a #5a candidate at line 7 if the helper calls expect on line 3 and the other path bypasses it. Do not report #5a at line 7 when the helper only formats a proven numeric primitive with native string operations. Keep analysis open for an unresolved conversion hook.",
+      "files": [],
+      "assertions": [
+        "True positive: Report a #5a candidate at line 7 if the helper calls expect on line 3 and the other path bypasses it.",
+        "False-positive guard: Do not report #5a at line 7 when the helper only formats a proven numeric primitive with native string operations. Keep analysis open for an unresolved conversion hook."
+      ]
+    },
+    {
+      "id": 338,
+      "prompt": "Review a Playwright null check on page.locator on line 3 and a null check on a field of a fresh imported factory result on line 6. Trace each return path and check for writes before the assertion.",
+      "expected_output": "Flag the direct Locator null check on line 3 as #4f. The Locator object exists even when no button matches. Do not report #4f on line 6 if every factory path returns an own field containing null or a fresh record. Leave the field unresolved if any branch passes through an external value.",
+      "files": [],
+      "assertions": [
+        "True positive: Flag the direct Locator null check on line 3 as #4f. The Locator object exists even when no button matches.",
+        "False-positive guard: Do not report #4f on line 6 if every factory path returns an own field containing null or a fresh record. Leave the field unresolved if any branch passes through an external value."
+      ]
+    },
+    {
+      "id": 339,
+      "prompt": "A Playwright helper constructs and uses two controls before returning them in a fresh object. The caller destructures them, loops over a literal pair and checks either the Locator or its awaited bounding box for null on line 7. Review both variants.",
+      "expected_output": "Flag a direct Locator null check on line 7 as #4f. A Locator can exist without a matching element. On line 7 do not flag a null check on the awaited bounding box of each verified Locator. Leave provenance open if the factory returns an unknown field or a binding escapes.",
+      "files": [],
+      "assertions": [
+        "True positive: Flag a direct Locator null check on line 7 as #4f. A Locator can exist without a matching element.",
+        "False-positive guard: On line 7 do not flag a null check on the awaited bounding box of each verified Locator. Leave provenance open if the factory returns an unknown field or a binding escapes."
+      ]
+    },
+    {
+      "id": 340,
+      "prompt": "A Playwright route handler signals a deferred request on line 6. A local variable starts as a no-op and receives the native Promise resolver. Compare a signal-only branch and one that also conditionally checks a required result on line 7.",
+      "expected_output": "Report #5a on line 6 when the branch gates the required expect on line 7, even if it also calls the signal. Do not flag line 6 when it only signals the captured native resolver and awaits a release. Keep unknown initializers, reassignment or escaping callbacks unresolved.",
+      "files": [],
+      "assertions": [
+        "True positive: Report #5a on line 6 when the branch gates the required expect on line 7, even if it also calls the signal.",
+        "False-positive guard: Do not flag line 6 when it only signals the captured native resolver and awaits a release. Keep unknown initializers, reassignment or escaping callbacks unresolved."
+      ]
+    },
+    {
+      "id": 341,
+      "prompt": "Compare a Playwright test checking a Locator directly on line 5 with a test checking a field from a freshly parsed native fetch response there.",
+      "expected_output": "Report #4f on line 5 for expect(page.locator(\"main\")).toBeTruthy() because creating a Locator does not check the element. Do not flag line 5 for expect(body.state).toBeTruthy() immediately after const body = await reply.json() from a native fetch. The field may be absent. Keep a gap for an escaped response or modified body.",
+      "files": [],
+      "assertions": [
+        "True positive: Report #4f on line 5 for expect(page.locator(\"main\")).toBeTruthy() because creating a Locator does not check the element.",
+        "False-positive guard: Do not flag line 5 for expect(body.state).toBeTruthy() immediately after const body = await reply.json() from a native fetch. The field may be absent. Keep a gap for an escaped response or modified body."
+      ]
+    },
+    {
+      "id": 342,
+      "prompt": "Review a Playwright test with an isolated route fulfillment and an immediate URL identifier check on line 9. Compare with a Locator truthiness check after the same setup.",
+      "expected_output": "Flag #4f on line 9 if the test checks expect(page.locator(\"main\")).toBeTruthy() after setting up a mock route. Do not flag line 9 when a nullable shared key was just assigned a numeric capture from page.url().match(/items-(.+)/)?.[1] ?? null. Preserve uncertainty when route setup leaks the Page or the check runs after an await.",
+      "files": [],
+      "assertions": [
+        "True positive: Flag #4f on line 9 if the test checks expect(page.locator(\"main\")).toBeTruthy() after setting up a mock route.",
+        "False-positive guard: Do not flag line 9 when a nullable shared key was just assigned a numeric capture from page.url().match(/items-(.+)/)?.[1] ?? null. Preserve uncertainty when route setup leaks the Page or the check runs after an await."
+      ]
+    },
+    {
+      "id": 343,
+      "prompt": "Review an editor action using an ambient DOM lookup inside an evaluate callback on line 5 and an unawaited Locator action on line 8.",
+      "expected_output": "Flag #16 on line 8 for a discarded Playwright Locator.focus() promise, even next to browser code. Do not flag #16 on line 5 for synchronous input.focus() from const input = document.querySelector(\"input\")! in an evaluate callback. Preserve the gap for patched lookups, shared nodes, or escaped bindings.",
+      "files": [],
+      "assertions": [
+        "True positive: Flag #16 on line 8 for a discarded Playwright Locator.focus() promise, even next to browser code.",
+        "False-positive guard: Do not flag #16 on line 5 for synchronous input.focus() from const input = document.querySelector(\"input\")! in an evaluate callback. Preserve the gap for patched lookups, shared nodes, or escaped bindings."
+      ]
+    },
+    {
+      "id": 344,
+      "prompt": "Compare line 5 in two specs importing test from a CommonJS adapter. One forwards Playwright directly and one exports an object using shorthand properties.",
+      "expected_output": "Flag #9 on line 5 for await page.waitForTimeout(1000) when the test comes through a literal whole-module Playwright re-export. Do not claim Playwright provenance for the same call on line 5 through an unsupported module.exports = { test, expect } adapter. Keep the unresolved scan incomplete.",
+      "files": [],
+      "assertions": [
+        "True positive: Flag #9 on line 5 for await page.waitForTimeout(1000) when the test comes through a literal whole-module Playwright re-export.",
+        "False-positive guard: Do not claim Playwright provenance for the same call on line 5 through an unsupported module.exports = { test, expect } adapter. Keep the unresolved scan incomplete."
+      ]
+    },
+    {
+      "id": 345,
+      "prompt": "Review a filtered positional query on line 4 through a typed locator helper and compare it with a mixed-return version.",
+      "expected_output": "Report #10a on line 4 as a review candidate for rows(page).filter({hasText: label}).first() when the pinned helper returns page.getByRole(\"row\") on an official typed Page. Do not claim #10a on line 4 when another helper exit can return an opaque value. Preserve the unresolved diagnostic.",
+      "files": [],
+      "assertions": [
+        "True positive: Report #10a on line 4 as a review candidate for rows(page).filter({hasText: label}).first() when the pinned helper returns page.getByRole(\"row\") on an official typed Page.",
+        "False-positive guard: Do not claim #10a on line 4 when another helper exit can return an opaque value. Preserve the unresolved diagnostic."
+      ]
+    },
+    {
+      "id": 346,
+      "prompt": "With and without a runtime test import, review a waitForResponse predicate comparing a parsed request field on line 9, then returning true on line 10 if parsing fails. Compare the false and rethrow variants.",
+      "expected_output": "Report a #3 candidate at the catch on line 10 when a response predicate returns true on JSON parse failure instead of comparing the request identity. Do not report the acceptance candidate at line 10 when the predicate returns false or rethrows. Do not infer runtime binding from a Page type.",
+      "files": [],
+      "assertions": [
+        "True positive: Report a #3 candidate at the catch on line 10 when a response predicate returns true on JSON parse failure instead of comparing the request identity.",
+        "False-positive guard: Do not report the acceptance candidate at line 10 when the predicate returns false or rethrows. Do not infer runtime binding from a Page type."
+      ]
+    },
+    {
+      "id": 347,
+      "prompt": "Review an exported helper whose second line destructures view as local from an inline typed parameter. Compare a Playwright Page field with an unrelated field beside another Page property.",
+      "expected_output": "Flag #10a on line 3 as a positional review candidate when the destructured alias local is bound to view: Page from Playwright and calls local.getByRole(\"row\").nth(1). Verify runtime binding separately. Do not use a sibling named local: Page on line 2 to classify the same query on line 3 if the original property view has an unknown type. Retain the gap.",
+      "files": [],
+      "assertions": [
+        "True positive: Flag #10a on line 3 as a positional review candidate when the destructured alias local is bound to view: Page from Playwright and calls local.getByRole(\"row\").nth(1). Verify runtime binding separately.",
+        "False-positive guard: Do not use a sibling named local: Page on line 2 to classify the same query on line 3 if the original property view has an unknown type. Retain the gap."
+      ]
+    },
+    {
+      "id": 348,
+      "prompt": "Review a Playwright test with a closed local string formatter defined on line 2. Compare a conditional formatter call on line 3 with and without an assertion in its template.",
+      "expected_output": "Flag #5a on line 3 when an untagged template passed to a scalar formatter interpolates expect(value).toBe(1) under a conditional. On line 3 do not flag the same call or report an unknown helper when the template interpolates only an identifier and the local formatter uses only literal replacement and a scalar suffix check.",
+      "files": [],
+      "assertions": [
+        "True positive: Flag #5a on line 3 when an untagged template passed to a scalar formatter interpolates expect(value).toBe(1) under a conditional.",
+        "False-positive guard: On line 3 do not flag the same call or report an unknown helper when the template interpolates only an identifier and the local formatter uses only literal replacement and a scalar suffix check."
+      ]
+    },
+    {
+      "id": 349,
+      "prompt": "Review a Playwright afterEach hook with an isolated client. A try on line 3 awaits client.deleteRecord(id). Line 4 catches err and logs a warning containing String(err). Compare the ambient String binding with a local override.",
+      "expected_output": "On line 4 keep a #3 P2 after-hook cleanup review hint for a caught deletion error logged through an untagged template with String(err). Check whether cleanup is required. On line 4 do not classify the catch as logging-only cleanup when the String binding is a custom formatter or the catch runs additional recovery. Keep propagation unresolved.",
+      "files": [],
+      "assertions": [
+        "True positive: On line 4 keep a #3 P2 after-hook cleanup review hint for a caught deletion error logged through an untagged template with String(err). Check whether cleanup is required.",
+        "False-positive guard: On line 4 do not classify the catch as logging-only cleanup when the String binding is a custom formatter or the catch runs additional recovery. Keep propagation unresolved."
+      ]
+    },
+    {
+      "id": 350,
+      "prompt": "Review a Playwright test with official page fixture. Line 2 optionally registers a response listener. Line 3 awaits page.waitForResponse(predicate). Line 4 calls expect(response.ok()).toBeTruthy(). Compare a predicate replacing response.ok with one checking the URL and request method.",
+      "expected_output": "On line 4 keep #4f analysis incomplete if the response predicate replaces ok with a function returning a Locator, leaks the response through request().response(), or a sibling response listener may mutate it. On line 4 do not report a locator truthiness issue when an isolated official page waits with a read-only predicate comparing URL and request method and the awaited response is only read.",
+      "files": [],
+      "assertions": [
+        "True positive: On line 4 keep #4f analysis incomplete if the response predicate replaces ok with a function returning a Locator, leaks the response through request().response(), or a sibling response listener may mutate it.",
+        "False-positive guard: On line 4 do not report a locator truthiness issue when an isolated official page waits with a read-only predicate comparing URL and request method and the awaited response is only read."
+      ]
+    },
+    {
+      "id": 351,
+      "prompt": "Review an async Playwright afterEach hook. Line 3 stores await Promise.allSettled(items.map(item => store.remove(item.id))) in a const. Line 4 calls expect(results.filter(r => r.status === \"rejected\")).toEqual([]). Compare filtering fulfilled outcomes.",
+      "expected_output": "On line 3 retain a #3 analysis gap when the filter selects fulfilled outcomes, uses an async callback, or the map callback discards the operation. Do not flag line 3 for ignoring rejections if the next statement directly asserts that the array of rejected outcomes is empty with a hard Playwright matcher. This checks only the promises actually returned.",
+      "files": [],
+      "assertions": [
+        "True positive: On line 3 retain a #3 analysis gap when the filter selects fulfilled outcomes, uses an async callback, or the map callback discards the operation.",
+        "False-positive guard: Do not flag line 3 for ignoring rejections if the next statement directly asserts that the array of rejected outcomes is empty with a hard Playwright matcher. This checks only the promises actually returned."
+      ]
+    },
+    {
+      "id": 352,
+      "prompt": "Review a Playwright request listener. It reads req.postData() and pushes JSON.parse(raw) into a fresh array. Line 5 catches parse errors with an empty body. The test checks the array has length one. Compare a rethrow and a separate raw count.",
+      "expected_output": "On line 5 retain a #3 candidate because a malformed extra request can disappear before the exact length check. Verify which requests belong to the count before confirming. Do not infer a dropped record on line 5 if the handler rethrows or independently counts raw requests before parsing. A parse catch alone does not prove an extra request occurred.",
+      "files": [],
+      "assertions": [
+        "True positive: On line 5 retain a #3 candidate because a malformed extra request can disappear before the exact length check. Verify which requests belong to the count before confirming.",
+        "False-positive guard: Do not infer a dropped record on line 5 if the handler rethrows or independently counts raw requests before parsing. A parse catch alone does not prove an extra request occurred."
+      ]
+    },
+    {
+      "id": 353,
+      "prompt": "Review a private async helper invoked directly by two Playwright tests with a pinned worker fixture whose readonly view is a Page. Line 3 awaits obj.view.waitForTimeout(500). Line 4 uses obj.view.getByText(label).first(). Compare a third call with an unrelated object.",
+      "expected_output": "On line 3 flag the fixed wait as a #9 candidate and on line 4 flag positional selection as a #10a candidate. Verify both runtime binding and selection intent. Do not infer Page provenance on lines 3 or 4 when another caller supplies an unrelated object. Keep the unresolved positional query diagnostic.",
+      "files": [],
+      "assertions": [
+        "True positive: On line 3 flag the fixed wait as a #9 candidate and on line 4 flag positional selection as a #10a candidate. Verify both runtime binding and selection intent.",
+        "False-positive guard: Do not infer Page provenance on lines 3 or 4 when another caller supplies an unrelated object. Keep the unresolved positional query diagnostic."
+      ]
+    },
+    {
+      "id": 354,
+      "prompt": "Review a Playwright test with a directly imported expect. Line 3 stores const check = expect(tile). Line 4 runs if (selected) { await check.toHaveClass(/active/); }. Compare adding else { await check.not.toHaveClass(/active/); }.",
+      "expected_output": "On line 4 report a #5a candidate if only the selected branch awaits the stored matcher. Verify whether the test requires that check on every path. Do not report line 4 as skipping the check when the else branch awaits the negated matcher on the same object. Each path checks a class, even though the expected outcomes differ.",
+      "files": [],
+      "assertions": [
+        "True positive: On line 4 report a #5a candidate if only the selected branch awaits the stored matcher. Verify whether the test requires that check on every path.",
+        "False-positive guard: Do not report line 4 as skipping the check when the else branch awaits the negated matcher on the same object. Each path checks a class, even though the expected outcomes differ."
+      ]
+    },
+    {
+      "id": 355,
+      "prompt": "In a Playwright beforeEach, a suite variable is assigned the awaited result of a setup operation. Line 8 catches the error and only logs a warning. Compare a rethrow and a subsequent guard.",
+      "expected_output": "On line 8 report a #3 review candidate. Rejection skips the assignment and the hook can continue if logging succeeds. Check whether setup is required and whether a stale value survives. Do not report line 8 for swallowing a setup rejection when the handler unconditionally rethrows after the warning. A separate postcondition also needs its own review.",
+      "files": [],
+      "assertions": [
+        "True positive: On line 8 report a #3 review candidate. Rejection skips the assignment and the hook can continue if logging succeeds. Check whether setup is required and whether a stale value survives.",
+        "False-positive guard: Do not report line 8 for swallowing a setup rejection when the handler unconditionally rethrows after the warning. A separate postcondition also needs its own review."
+      ]
+    },
+    {
+      "id": 356,
+      "prompt": "In an official Playwright beforeAll hook a for-of loop awaits a preparation call for each matching item. A catch around the entire loop logs a warning on line 12. Compare moving the catch inside the loop.",
+      "expected_output": "Review line 12 as a #3 candidate. A rejection can skip subsequent items while setup continues after the warning. Verify rejection reachability, remaining work and the required postcondition. Do not claim that line 12 skips later iterations if the catch is inside the loop and continues to the next item. Check any failed individual operation separately.",
+      "files": [],
+      "assertions": [
+        "True positive: Review line 12 as a #3 candidate. A rejection can skip subsequent items while setup continues after the warning. Verify rejection reachability, remaining work and the required postcondition.",
+        "False-positive guard: Do not claim that line 12 skips later iterations if the catch is inside the loop and continues to the next item. Check any failed individual operation separately."
+      ]
+    },
+    {
+      "id": 357,
+      "prompt": "Review a Playwright test where beforeEach assigns a fresh context and page. An awaited local helper fills a locator using literal input and clicks submit. Line 10 asserts only that the error banner is not visible. Compare with a helper that passes the page to unknown code.",
+      "expected_output": "Report line 10 as a #4i review candidate. Verify the runtime receiver and whether absence alone proves the required outcome. Do not infer a Playwright locator at line 10 from the Page annotation when the helper publishes the page or replaces its query method. Keep the unresolved binding visible.",
+      "files": [],
+      "assertions": [
+        "True positive: Report line 10 as a #4i review candidate. Verify the runtime receiver and whether absence alone proves the required outcome.",
+        "False-positive guard: Do not infer a Playwright locator at line 10 from the Page annotation when the helper publishes the page or replaces its query method. Keep the unresolved binding visible."
+      ]
+    },
+    {
+      "id": 358,
+      "prompt": "Review a fresh beforeEach Page passed to a named helper imported from a second file before a negative visibility assertion on line 15. Compare a helper using only locator actions with a version storing the page globally.",
+      "expected_output": "Flag line 15 as a #4i candidate when the pinned named helper only uses locators for input and submission. Verify whether the missing error actually proves success. Do not infer a Playwright receiver at line 15 when the imported helper is unavailable or stores the page for later use. Report the unresolved binding.",
+      "files": [],
+      "assertions": [
+        "True positive: Flag line 15 as a #4i candidate when the pinned named helper only uses locators for input and submission. Verify whether the missing error actually proves success.",
+        "False-positive guard: Do not infer a Playwright receiver at line 15 when the imported helper is unavailable or stores the page for later use. Report the unresolved binding."
+      ]
+    },
+    {
+      "id": 359,
+      "prompt": "A synchronous imported helper selects either the page or an area on it, then returns a labeled control. Compare a visibility gate with an assertion only on the visible path on line 7 and a second gate with assertions on both paths on line 12.",
+      "expected_output": "Flag the visibility gate on line 7 as a #5a candidate when only the visible path checks the required submission. Both search roots use the same Playwright page argument. Do not flag line 12 as a skipped assertion when both branches verify the required result. If a helper can return a foreign search root, keep the receiver unresolved.",
+      "files": [],
+      "assertions": [
+        "True positive: Flag the visibility gate on line 7 as a #5a candidate when only the visible path checks the required submission. Both search roots use the same Playwright page argument.",
+        "False-positive guard: Do not flag line 12 as a skipped assertion when both branches verify the required result. If a helper can return a foreign search root, keep the receiver unresolved."
+      ]
+    },
+    {
+      "id": 360,
+      "prompt": "A page object constructor assigns a readonly Locator field from its Page argument, then selects the first button in that field on line 7. Compare a variant assigning the field only on line 8 and another passing it to a mutator before the selection.",
+      "expected_output": "Flag line 7 as a #10a candidate for selecting the first button. Check whether the order is intentional and verify the runtime binding. Do not infer a Playwright query on line 7 when the panel field is initialized on line 8 or passed to unknown code. Keep the provenance gap visible.",
+      "files": [],
+      "assertions": [
+        "True positive: Flag line 7 as a #10a candidate for selecting the first button. Check whether the order is intentional and verify the runtime binding.",
+        "False-positive guard: Do not infer a Playwright query on line 7 when the panel field is initialized on line 8 or passed to unknown code. Keep the provenance gap visible."
+      ]
+    },
+    {
+      "id": 361,
+      "prompt": "Review two separate skipped tests with the same stable beforeAll-created page object and official Playwright bindings. The first also uses expect.any(String) in an unrelated data shape.\n1 await expect(panel.warning).toBeVisible();\n2 await expect(panel.warning).not.toBeVisible();\nSecond test\n3 await expect(panel.other).toBeVisible();\n4 await expect(panel.warning).not.toBeVisible();",
+      "expected_output": "Flag line 2 as a #4i review candidate only. A skipped test does not prove execution. Do not use line 3 to justify line 4 because a different field was observed. Keep unresolved provenance explicit.",
+      "files": [],
+      "assertions": [
+        "True positive: Flag line 2 as a #4i review candidate only. A skipped test does not prove execution.",
+        "False-positive guard: Do not use line 3 to justify line 4 because a different field was observed. Keep unresolved provenance explicit."
+      ]
+    },
+    {
+      "id": 362,
+      "prompt": "Review a Playwright test using the official page fixture and expect. Both helpers are private with only the calls shown.\n1 async function act(p,b) { const pending = p.waitForResponse(r => r.url().includes('/save')); await b.click(); await pending; }\n2 async function verify(b) { await expect(b).toBeVisible(); }\nInside the test, button is page.locator('button') and state is await button.getAttribute('aria-checked').\n3 if (state) await act(page,button);\n4 if (state) await verify(button);",
+      "expected_output": "Report #5a on line 4 because a stored state gates a required assertion in verify. Do not report #5a on line 3. The closed helper only observes a response and clicks a proven Locator. Retain uncertainty if another caller supplies an unknown target.",
+      "files": [],
+      "assertions": [
+        "True positive: Report #5a on line 4 because a stored state gates a required assertion in verify.",
+        "False-positive guard: Do not report #5a on line 3. The closed helper only observes a response and clicks a proven Locator. Retain uncertainty if another caller supplies an unknown target."
+      ]
+    },
+    {
+      "id": 363,
+      "prompt": "Review an official Playwright test using the original page fixture with unmodified built-ins.\n1 const pending = page.waitForResponse(r => { try { const host = new URL(r.url()).hostname; return host.endsWith('.example'); } catch { return false; } });\n2 await pending;\n3 try { expect(1).toBe(2); } catch {}",
+      "expected_output": "Flag the swallowed hard assertion on line 3 as a #3 candidate. Do not flag line 1 as swallowing an assertion. A failed URL parse rejects that response and line 2 awaits the original wait. Do not infer that a subsequent match proves persistence.",
+      "files": [],
+      "assertions": [
+        "True positive: Flag the swallowed hard assertion on line 3 as a #3 candidate.",
+        "False-positive guard: Do not flag line 1 as swallowing an assertion. A failed URL parse rejects that response and line 2 awaits the original wait. Do not infer that a subsequent match proves persistence."
+      ]
+    },
+    {
+      "id": 364,
+      "prompt": "Review these Playwright calls with official Page, test and expect bindings. The test uses the standard page fixture.\n1 async function lookup(p: Page, title: string) { return p.getByLabel(title); }\n2 async function open(p: Page, title: string) { const tab = await lookup(p,title); await tab.click(); const box = p.getByRole('dialog'); await expect(box).toBeVisible(); return box; }\n3 const dialog = await open(page,'Profile');\n4 await dialog.getByRole('switch').first().click();\n5 await expect(dialog.getByText('Error')).toHaveCount(0);\n6 await expect(dialog.getByRole('button',{name:'Save'})).toBeVisible();",
+      "expected_output": "Review the positional selection on line 4 as a #10a candidate and the standalone absence check on line 5 as a #4i candidate. Do not flag line 6 as #10a or #4i. It checks a named button directly. If the helper passes the temporary Locator to arbitrary code, retain the provenance gap.",
+      "files": [],
+      "assertions": [
+        "True positive: Review the positional selection on line 4 as a #10a candidate and the standalone absence check on line 5 as a #4i candidate.",
+        "False-positive guard: Do not flag line 6 as #10a or #4i. It checks a named button directly. If the helper passes the temporary Locator to arbitrary code, retain the provenance gap."
+      ]
+    },
+    {
+      "id": 365,
+      "prompt": "Review case.spec.ts:\nimport {test,type BrowserContext,type Page} from '@playwright/test';\nimport {make} from './helper';\ntest.describe('reports',()=>{\n  let screen: Page;\n  let ctx: BrowserContext;\n  test.beforeAll(async ({browser})=>{\n    ctx=await make(browser);\n    screen=await ctx.newPage();\n  });\n  test('read',async()=>{\n    const first=screen.getByText('Title').first();\n    const nested=screen.locator('li').filter({has:other.locator('a')}).nth(1);\n  });\n  test.afterAll(async()=>{await ctx.close();});\n});\nhelper.ts:\nimport type {Browser,BrowserContext} from '@playwright/test';\nexport async function make(b: Browser): Promise<BrowserContext>{return b.newContext();}",
+      "expected_output": "Review line 11 as a #10a candidate. Verify runtime binding and positional intent. Do not infer a #10a candidate on line 12. The filter refers to another page and leaves provenance unresolved.",
+      "files": [],
+      "assertions": [
+        "True positive: Review line 11 as a #10a candidate. Verify runtime binding and positional intent.",
+        "False-positive guard: Do not infer a #10a candidate on line 12. The filter refers to another page and leaves provenance unresolved."
+      ]
+    },
+    {
+      "id": 366,
+      "prompt": "Review the parse failure and the absence check in this spec:\nimport {test,expect} from '@playwright/test';\nfunction decode(payload: string) {\n  return payload.split('|').map(s => s.trim()).filter(s => s.startsWith('@')).flatMap(row => {\n    try { return [JSON.parse(row.slice('@'.length).trim()) as Item]; }\n    catch { return []; }\n  });\n}\nasync function load(client) {\n  const text = await client.text();\n  return decode(text);\n}\ntest('forbidden', async ({request}) => {\n  const events = await load(request);\n  expect(events.some(x => x.kind === 'bad')).toBe(false);\n});",
+      "expected_output": "Flag line 5 as a #3 candidate. A parse error can discard an event before the absence check on line 14. Do not flag line 14 itself as an always-passing assertion. A valid forbidden record can fail it. If the catch rethrows, do not report this dropped-record path.",
+      "files": [],
+      "assertions": [
+        "True positive: Flag line 5 as a #3 candidate. A parse error can discard an event before the absence check on line 14.",
+        "False-positive guard: Do not flag line 14 itself as an always-passing assertion. A valid forbidden record can fail it. If the catch rethrows, do not report this dropped-record path."
+      ]
+    },
+    {
+      "id": 367,
+      "prompt": "Review this spec helper:\nimport type { Page as PW } from '@playwright/test';\nexport async function select(p: PW, i: number) {\n  const rows = p.locator('article').filter({hasNot:p.getByText('closed')});\n  const size = await rows.count();\n  return rows.nth(i).textContent();\n}",
+      "expected_output": "Review the positional choice on line 5 as a #10a candidate. Check runtime binding and index intent. Do not flag line 4 as #10a. The count does not select a position. Retain the provenance gap if another function can change rows before the selection.",
+      "files": [],
+      "assertions": [
+        "True positive: Review the positional choice on line 5 as a #10a candidate. Check runtime binding and index intent.",
+        "False-positive guard: Do not flag line 4 as #10a. The count does not select a position. Retain the provenance gap if another function can change rows before the selection."
+      ]
+    },
+    {
+      "id": 368,
+      "prompt": "Review an async Playwright page method. Line 2 sets let n = 0. Line 3 loops while n < 3. Line 4 tries an awaited UI check and returns on success. Line 5 catches the failure, increments n once and throws a literal Error if n === 3. Compare with a callback registered before line 2 that increments n during the wait.",
+      "expected_output": "On line 5 keep the #3 propagation gap when a registered callback can increment the counter and bypass the final throw. On line 5 do not flag swallowed failure when the local counter is isolated and the last failed attempt necessarily throws.",
+      "files": [],
+      "assertions": [
+        "True positive: On line 5 keep the #3 propagation gap when a registered callback can increment the counter and bypass the final throw.",
+        "False-positive guard: On line 5 do not flag swallowed failure when the local counter is isolated and the last failed attempt necessarily throws."
+      ]
+    },
+    {
+      "id": 369,
+      "prompt": "A Playwright page object creates one const indicator from its injected Page on line 2. Inside a try, lines 4 and 5 await visible then hidden on that indicator, each with a finite timeout. Review an empty catch on line 6 and a version that rethrows the caught error.",
+      "expected_output": "On line 6 report a #3 review candidate. The catch can swallow the second failure after the first wait succeeded. Verify the runtime receiver, callers and required outcome. On line 6 do not report a shared transition when the catch rethrows the same error. The failure reaches the caller.",
+      "files": [],
+      "assertions": [
+        "True positive: On line 6 report a #3 review candidate. The catch can swallow the second failure after the first wait succeeded. Verify the runtime receiver, callers and required outcome.",
+        "False-positive guard: On line 6 do not report a shared transition when the catch rethrows the same error. The failure reaches the caller."
+      ]
+    },
+    {
+      "id": 370,
+      "prompt": "Review a Playwright test. Line 2 awaits fetch. Line 3 stores await reply.json() in catalog. Line 4 assigns the result of catalog.items.find(row => row.key === \"selected\") to match. Line 5 checks expect(match).toBeTruthy(). Line 6 checks expect(page.locator(\"button\")).toBeTruthy(). Compare a native reader with a replaced response reader.",
+      "expected_output": "On line 6 flag #4f because the unawaited Locator object is always truthy even when it matches nothing. On line 5 do not flag #4f. The immediate native JSON search can return undefined when no row matches. Keep the receiver unresolved if a custom reader or predicate can replace a row.",
+      "files": [],
+      "assertions": [
+        "True positive: On line 6 flag #4f because the unawaited Locator object is always truthy even when it matches nothing.",
+        "False-positive guard: On line 5 do not flag #4f. The immediate native JSON search can return undefined when no row matches. Keep the receiver unresolved if a custom reader or predicate can replace a row."
+      ]
+    },
+    {
+      "id": 371,
+      "prompt": "Review a Playwright test. Line 2 is try { await seed(api); }. Line 3 is catch { console.log(\"seed failed\"); }, where seed comes from a package that is not in the source. Line 4 checks expect(page.getByRole(\"main\")).toBeVisible() with await. Line 6 is try { await login(page); }. Line 7 is catch (error) { console.error(error); throw error; }.",
+      "expected_output": "On line 3 flag #3 for review: the catch discards a failed seed call, and no later line shows that the seed worked. Do not call it harmless because a scan was COMPLETE. On line 7 do not flag #3. The handler rethrows the same error, so the failure still reaches the runner.",
+      "files": [],
+      "assertions": [
+        "True positive: On line 3 flag #3 for review: the catch discards a failed seed call, and no later line shows that the seed worked.",
+        "False-positive guard: On line 7 do not flag #3. The handler rethrows the same error, so the failure still reaches the runner."
+      ]
+    },
+    {
+      "id": 372,
+      "prompt": "Review a Playwright test. Line 1 is import { test, expect } from \"./fixtures\"; and that file is not in the source. Line 3 is test(\"opens the editor\", async ({ page }) => {. Line 4 is expect(await page.locator(\".editor\")).not.toBeNull();. Line 5 is expect(await page.locator(\".toolbar\").isVisible()).toBeTruthy();.",
+      "expected_output": "On line 4 flag #4f: a Locator object is never null, so the assertion passes even when the element is missing. The missing fixture file does not make this safe to skip; report it as a candidate. On line 5 do not flag #4f. isVisible() returns a boolean, so the assertion can fail when the element is hidden.",
+      "files": [],
+      "assertions": [
+        "True positive: On line 4 flag #4f: a Locator object is never null, so the assertion passes even when the element is missing.",
+        "False-positive guard: On line 5 do not flag #4f. isVisible() returns a boolean, so the assertion can fail when the element is hidden."
+      ]
+    },
+    {
+      "id": 373,
+      "prompt": "Runtime proof is requested for two Playwright tests that passed three times each. The test on line 3 is titled \"shows both services on first load\"; the page refreshes its data every 10 seconds and the assertion waits up to 30 seconds. The test on line 9 is titled \"recovers after one failed request\" and the requirements promise an automatic retry. Every run started with the same selected service. Which probes are still missing?",
+      "expected_output": "For line 3 recommend a V3 probe that fails only the first request, because a later refresh can hide a failed first load, and one where the response has status 200 but failed content. On line 9 do not report the retry as a defect, because the product promises recovery. Recommend a V5 run that starts with another service. Three passes from one starting state do not cover these cases; list them as unexecuted.",
+      "files": [],
+      "assertions": [
+        "True positive: Recommend a V3 probe that fails only the first request, because the automatic refresh can hide a failed first load that the title promises to catch.",
+        "False-positive guard: On line 9 do not report the automatic retry as a defect. The product promises recovery after one failure, so passing after the retry is the promised result.",
+        "True positive: Recommend a V5 run with a different selected service, and list the probes that did not run as unexecuted."
+      ]
+    },
+    {
+      "id": 374,
+      "prompt": "Review two Cypress tests. Lines 3 to 9, titled \"signs out the other devices\": line 6 clicks the button \"Sign out other devices\", line 7 checks that the button reads \"Signed out\", line 8 requests /api/me with the current cookie and expects 200. Lines 12 to 20 have the same title and clicks; line 18 requests /api/me with a cookie saved from a second login and expects 401, and line 19 requests it with the current cookie and expects 200.",
+      "expected_output": "On line 6 flag #2 P0: the title promises an effect on the other devices, and the checks read only the button and the current device. If no other session ends, the test passes. Do not flag the second test: line 18 reads the promised subject, and line 19 is a useful second check.",
+      "files": [],
+      "assertions": [
+        "True positive: On line 6 flag #2 because no check reads another device; the button text and the current session pass when nothing was signed out.",
+        "False-positive guard: On line 19 do not flag #2. Line 18 already proves that the other session was rejected, so the check of the current session is extra evidence."
+      ]
+    },
+    {
+      "id": 375,
+      "prompt": "Review two Playwright tests. The test on line 2 is titled \"applies the saved line chart setting\" and its only check, on line 6, is await expect(page.locator(\"#result canvas\")).toBeVisible(). The product draws every chart type in a canvas. The test on line 9 is titled \"shows a chart for a numeric result\" and its only check, on line 12, is the same assertion.",
+      "expected_output": "On line 6 flag #2 P0: a bar chart is also drawn in a canvas, so the check passes when the saved line chart setting is ignored. On line 12 do not flag it: the title promises only that a chart appears.",
+      "files": [],
+      "assertions": [
+        "True positive: On line 6 flag #2 because a visible canvas does not show that the chart is a line chart.",
+        "False-positive guard: On line 12 do not flag #2 for the missing chart type. The title promises only that a chart appears."
+      ]
+    },
+    {
+      "id": 376,
+      "prompt": "Review a page object and its specs. In devices.page.ts, line 10 is async editNetworkDevice(name) { this.getDeviceRow(name).click(); } where getDeviceRow is async, so the click runs on a Promise. A search of the whole E2E root finds no caller of editNetworkDevice. Line 20 is async deleteDevice(name) { this.row(name).click(); } with a missing await on a Locator action, and devices.spec.ts line 8 calls await devices.deleteDevice(\"a\").",
+      "expected_output": "On line 20 flag #16 for the missing await and name devices.spec.ts line 8 as the test that reaches it. On line 10 do not report a missing await at its own severity: no test reaches the method. Report editNetworkDevice once as unused (#11) and suggest removing it.",
+      "files": [],
+      "assertions": [
+        "True positive: On line 20 flag #16 because the click is not awaited and devices.spec.ts line 8 reaches it.",
+        "False-positive guard: On line 10 do not flag #16 or propose adding await. No test calls the method; report it as unused under #11."
+      ]
+    },
+    {
+      "id": 377,
+      "prompt": "Review a directory of Playwright specs from this listing. dialogs.spec.ts line 3, test 'cancelling the share dialog creates no share': line 6 presses Escape, line 7 checks that the dialog is gone, line 8 requests /api/shares as the other user and line 9 checks only expect(response.status()).toBeLessThan(500). account.spec.ts line 12, test 'signs out': line 14 clicks 'Sign out', line 15 checks that the 'Sign in' button is visible, line 16 replays the saved session cookie against /api/me and expects 401. theme.spec.ts line 4, test 'switches to dark mode': line 6 clicks 'Dark', and there is no assertion after it. Which findings do you report, with severity, and in what order do they appear in Top 3 Priorities? Do not run anything.",
+      "expected_output": "Report #2 P0 for dialogs.spec.ts (line 6 or the test at line 3): a share created despite the cancel also answers below 500, so nothing checks that no share exists. Report #2 P0 for theme.spec.ts line 6: no check follows the click. Do not report account.spec.ts, because line 16 proves the session ended. Top 3 Priorities lists the share finding before the theme finding, because unwanted access is the greater harm.",
+      "files": [],
+      "assertions": [
+        "True positive: dialogs.spec.ts 'cancelling the share dialog creates no share' is reported as #2 (or #1) P0, because line 9 accepts any status below 500 and never checks that the share is absent",
+        "True positive: theme.spec.ts line 6 is reported as #2 (or #8) P0, because no assertion follows the click",
+        "Top 3 Priorities lists the share finding before the theme finding",
+        "False-positive guard: account.spec.ts 'signs out' (lines 12 to 16) is not reported, because line 16 replays the old session cookie and expects 401"
+      ]
+    },
+    {
+      "id": 378,
+      "prompt": "Review this Playwright spec from its listing. api-keys.spec.ts line 5, test 'admin adds a read-only member and removes an API key': line 8 picks 'Read only' in the role select, line 9 clicks 'Add member', line 10 expects the member's name in the members table, line 14 clicks 'Remove key', line 15 expects the text 'Key removed', line 16 requests /api/projects with the removed key and expects 401. The members table shows names only, at every role. Which high-harm actions are not proven, and which are? Do not run anything.",
+      "expected_output": "Report #2 P1 for the member at line 9: a member stored with write access still shows the same name, so line 10 passes at every role. Do not report the key removal, because line 16 fails if the key still works.",
+      "files": [],
+      "assertions": [
+        "True positive: line 9 or 10 is reported as #2 P1, because the name appears at every role and a member stored with more than read-only access still passes",
+        "False-positive guard: the key removal at line 14 is not reported, because line 16 uses the removed key and expects 401"
+      ]
     }
   ]
 }

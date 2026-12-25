@@ -13,6 +13,9 @@ P0 candidates, any gates every confirmed finding, none only reports.
 --allow-incomplete (CI): unresolved analysis no longer forces exit 2; that code is NOT checked and the
 report counts it. Missing inputs and source-integrity failures still exit 2.
 --priority orders findings for review without filtering them; JSON adds a score and rank.
+JSON review options (the full scan and process exit stay unchanged):
+--explain adds pattern guidance and next steps for diagnostic codes.
+--changed-lines FILE:START-END selects finding anchor lines for a separate gate. Repeat for multiple ranges.
 --verbose lists every hit in the text report. --report-file writes the full text report to a new file.
 --trust-module follows a workspace package import to one source file inside PATH.
 --project-eslint --trust-project runs the project's installed ESLint with its configuration (executes project code).

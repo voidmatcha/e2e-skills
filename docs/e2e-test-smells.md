@@ -1,4 +1,4 @@
-# E2E Test Smell Taxonomy
+# 24 E2E test smells in Playwright and Cypress
 
 This catalog is the public reference behind `e2e-reviewer` and the Node scanner (`e2e-skills scan`). It focuses on tests that pass while proving little, tests that hide application bugs, and tests that fail for reasons unrelated to user behavior.
 

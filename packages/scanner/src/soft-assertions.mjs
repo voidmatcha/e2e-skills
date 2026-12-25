@@ -5,17 +5,15 @@
 // prerequisite and dependent work without an intervening hard gate.
 // Configured expect calls, optional/computed access and extracted soft aliases
 // are outside this direct-call slice. Suppression belongs to the caller.
-import { sourceModel, unwrap, walk, ts } from './source.mjs';
+import { sourceModel, unwrap, walkSoftCalls, ts } from './source.mjs';
 
 export function softAssertions(bytes, filename, {scope} = {}) {
   const {source, diagnostics: parseErrors} = sourceModel(bytes, filename);
   const findings = [], diagnostics = [...parseErrors];
   if (diagnostics.length) return {findings, diagnostics};
   if (!scope) return {findings, diagnostics:[{message:'pinned scope is required for soft-assertion provenance'}]};
-  walk(source, node => {
-    if (!ts.isCallExpression(node) || node.questionDotToken) return;
+  walkSoftCalls(source, node => {
     const callee = unwrap(node.expression);
-    if (!ts.isPropertyAccessExpression(callee) || callee.questionDotToken || callee.name.text !== 'soft') return;
     const binding = scope.expression(filename, callee.expression);
     if (!binding.complete) {
       const start = callee.expression.getStart(source);

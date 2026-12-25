@@ -8,9 +8,9 @@ The [source-pinned verification record](https://huggingface.co/datasets/voidmatc
 
 ## 3.3.0 optional test-authoring memo
 
-The [test-authoring memo record](../docs/benchmarks/test-authoring-memo-v1.md) measures an optional project instruction, not a skill. In five pre-registered pairs of small authored apps, failure-path fault detection rose from 12/89 to 80/92 for Codex (`gpt-6-sol`) and from 31/93 to 74/86 for Claude (`claude-sonnet-5-5`); fixed gates were met in 4/5 and 3/5 pairs under either reading of the invalid-rate gate (per host as scored, or pooled as pre-registered). A Codex rerun of one pair with a working browser (1/18 to 15/18) and three real repositories are reported separately and not pooled. Independent replications with this exact memo: on two public example apps with failure-path faults (48 cells, two models), detection was 0/120 without the memo and 98/120 with it; on two other apps with only ordinary-path faults (96 cells), there was no difference. The failure-path faults fall in the memo's own classes. Development-stage evidence with stated limits, not a sealed benchmark.
+The [test-authoring memo record](https://github.com/voidmatcha/e2e-skills/blob/v3.11.0/docs/benchmarks/test-authoring-memo-v1.md) measures an optional project instruction, not a skill. In five pre-registered pairs of small authored apps, failure-path fault detection rose from 12/89 to 80/92 for Codex (`gpt-6-sol`) and from 31/93 to 74/86 for Claude (`claude-sonnet-5-5`); fixed gates were met in 4/5 and 3/5 pairs under either reading of the invalid-rate gate (per host as scored, or pooled as pre-registered). A Codex rerun of one pair with a working browser (1/18 to 15/18) and three real repositories are reported separately and not pooled. Independent replications with this exact memo: on two public example apps with failure-path faults (48 cells, two models), detection was 0/120 without the memo and 98/120 with it; on two other apps with only ordinary-path faults (96 cells), there was no difference. The failure-path faults fall in the memo's own classes. Development-stage evidence with stated limits, not a sealed benchmark.
 
-The [test-failure policy and runtime-probe summary](../docs/benchmarks/test-failure-policy-v1.md) records two further measurements with their allowed wording and limits; the underlying run records are local and not part of the release.
+The [test-failure policy and runtime-probe summary](https://github.com/voidmatcha/e2e-skills/blob/v3.11.0/docs/benchmarks/test-failure-policy-v1.md) records two further measurements with their allowed wording and limits; the underlying run records are local and not part of the release.
 
 ## Results and scope
 
@@ -25,7 +25,7 @@ The [test-failure policy and runtime-probe summary](../docs/benchmarks/test-fail
 
 Reviewer results use frozen skill SHA-256 `7ff53a2999b80f2f777679fe8dd80941f6ad84b74d36ada43084573f3eeb3c10`. Later scanner/configuration changes are outside that snapshot. These runs do not evaluate every final 3.0.0 byte or establish a controlled ranking of models.
 
-Findings have contributed to **16 merged upstream PRs**. These are self-selected adoption case studies, not a representative accuracy sample.
+Findings have contributed to **21 merged upstream PRs**. These are self-selected adoption case studies, not a representative accuracy sample.
 
 ## Read the evidence
 

@@ -33,7 +33,7 @@ class RuntimeTests(unittest.TestCase):
         cls.dependency = cls.root / "typescript"
         (cls.source / "src").mkdir(parents=True)
         (cls.source / "src/cli.mjs").write_text("import {version} from './source.mjs';\nif(false) await import('./optional.mjs');\nconsole.log(version);\n")
-        (cls.source / "src/source.mjs").write_text("import ts from 'typescript';\nexport const version=ts.version;\n")
+        (cls.source / "src/source.mjs").write_text("import { createRequire } from 'node:module';\nconst ts = createRequire(import.meta.url)('typescript');\nexport const version=ts.version;\n")
         (cls.source / "src/optional.mjs").write_text("import fs from 'node:fs';\nexport const value=1;\n")
         (cls.source / "src/check-cli.mjs").write_text("throw new Error('unreachable');\n")
         for name in ("LICENSE", "NOTICE"):

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Shared, source-only receiver proof. No type services or project code run.
-import { sourceModel, unwrap, member, isWritten, walk, objectMutationTarget, ts, PLAYWRIGHT_TEST_MODULES } from './source.mjs';
+import { sharedReceivers, sourceModel, unwrap, member, isWritten, walk, objectMutationTarget, ts, PLAYWRIGHT_TEST_MODULES } from './source.mjs';
 import { LOCATORS, REFINEMENTS, plainLiteral, returnExpressions } from './summaries.mjs';
 // These official registrations receive test-scoped fixtures. describe/step do
 // not, and beforeAll/afterAll cannot consume the built-in test-scoped Page.
@@ -15,7 +15,45 @@ const BUILT_IN_FIXTURES = new Set(['page', 'context', 'request', 'browser']);
 // review lane may still take it.
 const UNPROVEN_INSTANCE = 'member of an unproven class instance', UNPROVEN_MEMBER_OF = 'page-object member is not proven';
 export const UNPROVEN_MEMBER = new Set([UNPROVEN_INSTANCE, UNPROVEN_MEMBER_OF]);
+// Index local spelling once per parsed source. Keep full semantic resolution
+// for shadowing and shorthand, and use the old walk for unusual declarations.
+const candidatesBySource = new WeakMap();
+function walkLocal(source, symbol, name, visit) {
+  const decl = symbol?.declarations?.length === 1 && symbol.declarations[0];
+  if (!decl || !name || !ts.isIdentifier(name) || decl.name !== name ||
+      decl.getSourceFile() !== source || symbol.escapedName !== name.escapedText ||
+      !(ts.isVariableDeclaration(decl) || ts.isBindingElement(decl) || ts.isParameter(decl))) {
+    walk(source, visit);
+    return;
+  }
+  walkNamed(source, name, visit);
+}
+
+// Identifiers spelled like `name`, in walk order. A reference to a binding
+// declared under that name is always spelled that way: aliases, shorthand
+// keys and export specifiers keep the spelling or get a symbol of their own.
+function walkNamed(source, name, visit) {
+  let index = candidatesBySource.get(source);
+  if (index === undefined) {
+    let count = 0;
+    index = new Map();
+    walk(source, item => {
+      if (!index || !ts.isIdentifier(item)) return;
+      if (++count > 16384) { index = null; return; }
+      const list = index.get(item.escapedText);
+      if (list) list.push(item);
+      else index.set(item.escapedText, [item]);
+    });
+    candidatesBySource.set(source, index);
+  }
+  if (!index) return walk(source, visit);
+  for (const item of index.get(name.escapedText) ?? []) visit(item);
+}
+
 export function createReceivers(bytes, filename, { scope } = {}) {
+  return sharedReceivers(bytes, filename, scope, () => buildReceivers(bytes, filename, scope));
+}
+function buildReceivers(bytes, filename, scope) {
   const model = sourceModel(bytes, filename);
   const { source, checker } = model;
   const diagnostics = [...model.diagnostics];
@@ -148,7 +186,7 @@ export function createReceivers(bytes, filename, { scope } = {}) {
     if (symbol?.declarations?.length === 1 && !fn.asteriskToken && ts.isExternalModule(source)) {
       const calls = [];
       let closed = true;
-      walk(source, node => {
+      walkLocal(source, symbol, name, node => {
         if (!closed || !ts.isIdentifier(node) || node === name) return;
         const parent = node.parent;
         if (checker.getSymbolAtLocation(node) !== symbol &&
@@ -219,7 +257,7 @@ export function createReceivers(bytes, filename, { scope } = {}) {
           !(declaration.parent.flags & ts.NodeFlags.Const) || isWritten(source, checker, symbol, { properties: true })) return null;
       if (!fieldOnly.has(symbol)) {
         let only = true;
-        walk(source, item => {
+        walkLocal(source, symbol, declaration.name, item => {
           if (!only || !ts.isIdentifier(item) || item === declaration.name) return;
           if (checker.getSymbolAtLocation(item) !== symbol &&
               !(ts.isShorthandPropertyAssignment(item.parent) && checker.getShorthandAssignmentValueSymbol(item.parent) === symbol)) return;
@@ -329,7 +367,7 @@ export function createReceivers(bytes, filename, { scope } = {}) {
         isWritten(source, checker, symbol, { properties: true, propertyOnly: true })) return null;
     const writes = [];
     let simple = true;
-    walk(source, node => {
+    walkLocal(source, symbol, declaration.name, node => {
       if (!simple || !ts.isIdentifier(node) || node === declaration.name) return;
       const shorthand = ts.isShorthandPropertyAssignment(node.parent) && checker.getShorthandAssignmentValueSymbol(node.parent) === symbol;
       if (!shorthand && checker.getSymbolAtLocation(node) !== symbol) return;
@@ -379,7 +417,7 @@ export function createReceivers(bytes, filename, { scope } = {}) {
   function readsOnlyMembers(symbol, name) {
     if (memberOnly.has(symbol)) return memberOnly.get(symbol);
     let only = true;
-    walk(source, item => {
+    walkLocal(source, symbol, name, item => {
       if (!only || !ts.isIdentifier(item) || item === name) return;
       if (checker.getSymbolAtLocation(item) !== symbol &&
           !(ts.isShorthandPropertyAssignment(item.parent) && checker.getShorthandAssignmentValueSymbol(item.parent) === symbol)) return;
@@ -607,7 +645,7 @@ export function createReceivers(bytes, filename, { scope } = {}) {
       const binding = checker.getSymbolAtLocation(parent.name);
       if (!binding || isWritten(source, checker, binding, { properties: true }) || !readsOnlyMembers(binding, parent.name)) return false;
       let fixed = true;
-      walk(source, use => {
+      walkLocal(source, binding, parent.name, use => {
         if (fixed && ts.isIdentifier(use) && use !== parent.name && checker.getSymbolAtLocation(use) === binding &&
             (rebinding(use.parent) || ts.isPropertyAccessExpression(use.parent) && extracted(use.parent))) fixed = false;
       });
@@ -622,7 +660,7 @@ export function createReceivers(bytes, filename, { scope } = {}) {
       if ((ts.isPropertyAccessExpression(parent) || ts.isElementAccessExpression(parent)) && parent.expression === access &&
           (ts.isElementAccessExpression(parent) ? !calledAccess(parent) : extracted(parent))) sites = null;
     });
-    if (sites) walk(source, item => {
+    if (sites) walkLocal(source, symbol, klass.name, item => {
       if (!sites || !ts.isIdentifier(item) || item === klass.name || checker.getSymbolAtLocation(item) !== symbol) return;
       const parent = item.parent;
       if (ts.isNewExpression(parent) && parent.expression === item) { if (instanceUse(parent)) sites.push(parent); else sites = null; }
@@ -930,7 +968,7 @@ export function createReceivers(bytes, filename, { scope } = {}) {
         parent.operatorToken.kind === ts.SyntaxKind.EqualsToken ? parent : null;
     }
     let assignment = null, destructured = false, safe = true;
-    walk(source, item => {
+    walkLocal(source, symbol, declaration.name, item => {
       if (!safe || !ts.isIdentifier(item) || item === declaration.name) return;
       if (checker.getSymbolAtLocation(item) !== symbol &&
           !(ts.isShorthandPropertyAssignment(item.parent) && checker.getShorthandAssignmentValueSymbol(item.parent) === symbol)) return;
@@ -1462,7 +1500,7 @@ export function createReceivers(bytes, filename, { scope } = {}) {
       });
     }
     let safe = true;
-    walk(source, node => {
+    walkLocal(source, symbol, declarationName, node => {
       if (!safe || !ts.isIdentifier(node) || node === declarationName) return;
       if (checker.getSymbolAtLocation(node) !== symbol &&
           !(ts.isShorthandPropertyAssignment(node.parent) && checker.getShorthandAssignmentValueSymbol(node.parent) === symbol)) return;
@@ -1628,7 +1666,7 @@ export function createReceivers(bytes, filename, { scope } = {}) {
       return false;
     }
     let safe = true;
-    walk(source, node => {
+    walkLocal(source, symbol, name, node => {
       if (!safe || !ts.isIdentifier(node) || node === name) return;
       if (checker.getSymbolAtLocation(node) !== symbol &&
           !(ts.isShorthandPropertyAssignment(node.parent) && checker.getShorthandAssignmentValueSymbol(node.parent) === symbol)) return;
@@ -1708,7 +1746,7 @@ export function createReceivers(bytes, filename, { scope } = {}) {
         ts.isCallExpression(call) && call.expression === parent && !call.questionDotToken && !call.arguments.length);
     }
     let safe = true;
-    walk(source, node => {
+    walkLocal(source, symbol, name, node => {
       if (!safe || !ts.isIdentifier(node) || node === name) return;
       if (checker.getSymbolAtLocation(node) !== symbol &&
           !(ts.isShorthandPropertyAssignment(node.parent) && checker.getShorthandAssignmentValueSymbol(node.parent) === symbol)) return;

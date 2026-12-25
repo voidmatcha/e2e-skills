@@ -2,6 +2,7 @@
 // Pure accounting transform. Call after provenance and JUSTIFIED processing;
 // file identities must already be canonical, pinned inventory paths. No FS reads.
 import path from 'node:path';
+import { validSourcePath } from './project-context.mjs';
 
 const CLASSES = new Map([
   ['#7', 'focused-test'], ['#9', 'playwright-wait'], ['#9b', 'cypress-wait'],
@@ -19,7 +20,7 @@ export function dedupeFindings(input) {
         !['P0', 'P1', 'P2'].includes(finding.severity) ||
         (finding.disposition === 'justified-review' && finding.severity !== 'P0') ||
         typeof finding.file !== 'string' || !path.isAbsolute(finding.file) ||
-        path.normalize(finding.file) !== finding.file || /[:\r\n]/.test(finding.file) ||
+        path.normalize(finding.file) !== finding.file || !validSourcePath(finding.file) ||
         !Number.isSafeInteger(finding.line) || finding.line < 1) {
       throw new TypeError('dedupe requires valid findings with canonical absolute inventory paths');
     }

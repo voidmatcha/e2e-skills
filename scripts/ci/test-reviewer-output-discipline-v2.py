@@ -43,7 +43,8 @@ def require(surface: str, contract: str, name: str) -> None:
 def verify_output_discipline_contract() -> None:
     surface = normalized(REPORTING.read_text(encoding="utf-8"))
     skill = normalized(SKILL.read_text(encoding="utf-8"))
-    require(skill, "Before emitting any review, read `references/reporting.md`", "SKILL.md reporting pointer")
+    require(skill, "the smallest fix that proves more, never less", "SKILL.md single minimal fix")
+    require(skill, "Put the top priorities first, at most three.", "SKILL.md order")
 
     require(
         surface,
@@ -139,12 +140,12 @@ def verify_clean_result_eval() -> None:
 
 def verify_detection_is_untouched() -> None:
     """Output discipline must not shrink the catalog or its severities."""
-    skill = SKILL.read_text(encoding="utf-8")
     semantic_review = (ROOT / "skills/e2e-reviewer/references/semantic-review.md").read_text(encoding="utf-8")
     reporting = REPORTING.read_text(encoding="utf-8")
     for marker in ("| 4i |", "| 4k |"):
         assert marker in semantic_review, f"semantic review lost row {marker}"
-    assert "| 23 |" in skill, "Quick Reference lost row | 23 |"
+    ids = (ROOT / "skills/e2e-reviewer/references/pattern-ids.md").read_text(encoding="utf-8")
+    assert "| 23 |" in ids, "Quick Reference lost row | 23 |"
     assert "P0 (Must fix)" in reporting and "P1 (Should fix)" in reporting, (
         "severity definitions must remain intact"
     )

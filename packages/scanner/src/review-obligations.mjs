@@ -3,6 +3,7 @@
 // No finding, policy count, source file or raw diagnostic is changed here.
 import { createHash } from 'node:crypto';
 import path from 'node:path';
+import { validSourcePath } from './project-context.mjs';
 import { sourceModel, unwrap, walk, ts } from './source.mjs';
 
 const CONTRACTS = [
@@ -53,7 +54,7 @@ function subjectFor(call, contract) {
 /** The caller supplies canonical pinned bytes and final retained findings. */
 export function handoffDiagnostics({ detector, file, bytes, diagnostics, findings }) {
   if (typeof detector !== 'string' || typeof file !== 'string' || !path.isAbsolute(file) ||
-      path.normalize(file) !== file || /[:\r\n\0]/.test(file) || !Buffer.isBuffer(bytes) ||
+      path.normalize(file) !== file || !validSourcePath(file) || !Buffer.isBuffer(bytes) ||
       !Array.isArray(diagnostics) || !Array.isArray(findings)) {
     throw new TypeError('handoff requires canonical source, raw diagnostics and retained findings');
   }

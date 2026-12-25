@@ -9,7 +9,7 @@ import { SCAN_HELP } from './scan-usage.mjs';
 import { inventory, verifyRuntime, SETUP_SKILLS as skills } from './setup-runtime-integrity.mjs';
 export { verifyRuntime } from './setup-runtime-integrity.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
-const HELP = 'Usage: e2e-skills install --host codex|claude [--project PATH] [--dry-run]\n       e2e-skills doctor --host codex|claude [--project PATH] [--check-server]\n       e2e-skills guidance --host codex|claude --project PATH [--memo] [--policy] [--dry-run]\n       e2e-skills scan PATH [scanner flags]\n       e2e-skills check [check subcommands/flags]\n       e2e-skills --version\nDoctor is read-only. --check-server executes trusted project code for MCP initialize/tools/list only. Session tools, approvals and browser readiness remain UNKNOWN.\nGuidance writes only the requested --memo/--policy text, between marker comments, into the project\'s CLAUDE.md (claude) or AGENTS.md (codex); no other command writes it.\n';
+const HELP = 'Usage: e2e-skills install --host codex|claude [--project PATH] [--dry-run]\n       e2e-skills doctor --host codex|claude [--project PATH] [--check-server]\n       e2e-skills guidance --host codex|claude --project PATH [--memo] [--policy] [--dry-run]\n       e2e-skills scan PATH [scanner flags]\n       e2e-skills explain "#4f"\n       e2e-skills check [check subcommands/flags]\n       e2e-skills --version\nDoctor is read-only. --check-server executes trusted project code for MCP initialize/tools/list only. Session tools, approvals and browser readiness remain UNKNOWN.\nGuidance writes only the requested --memo/--policy text, between marker comments, into the project\'s CLAUDE.md (claude) or AGENTS.md (codex); no other command writes it.\n';
 // Next steps print the runnable form the README uses: `e2e-skills` is not on PATH after an npx run.
 function npxCommand(args) {
   let version = null;
@@ -689,12 +689,28 @@ export async function main(args = process.argv.slice(2), hooks = {}) {
   const [command, ...rest] = args;
   if (!command || command === '--help' || command === '-h') { console.log(HELP); return 0; }
   if (command === '--version' || command === '-V') { console.log(JSON.parse(fs.readFileSync(path.join(here, '../package.json'), 'utf8')).version); return 0; }
+  if (command === 'explain' || command === '--explain') {
+    const usage = 'Usage: e2e-skills explain "#4f"';
+    if (rest.some(arg => arg === '--help' || arg === '-h')) { console.log(usage); return 0; }
+    if (rest.length !== 1) throw new Error(usage);
+    const { explain } = await import('./review-view.mjs');
+    const { title, reason, suggestion } = explain(rest[0]);
+    console.log([title, reason === title ? null : reason, suggestion].filter(Boolean).join('\n'));
+    return 0;
+  }
   if (command === 'scan' && rest.some(arg => arg === '--help' || arg === '-h')) { console.log(SCAN_HELP.trimEnd()); return 0; }
   if (command === 'scan' || command === 'check') {
     // `scan` always means the installed scan contract, so a missing PATH or a
     // mistyped flag is reported against this command; an explicit mode is kept.
     const modes = ['--scan', '--experimental-focused', '--experimental-static', '--bounded-static', '--check-report'];
     const forwarded = command === 'scan' && !rest.some(arg => modes.includes(arg)) ? ['--scan', ...rest] : rest;
+    // A one-shot npm scan already owns this process. Preserve process
+    // isolation for callers that import main() and for check subcommands.
+    if (command === 'scan' && hooks.cliEntry) {
+      process.argv = [process.execPath, path.join(here, 'cli.mjs'), ...forwarded];
+      await import('./cli.mjs');
+      return process.exitCode ?? 0;
+    }
     const result = (hooks.spawnSync ?? spawnSync)(process.execPath, [path.join(here, command === 'scan' ? 'cli.mjs' : 'check-cli.mjs'), ...forwarded], { stdio: 'inherit' });
     if (result.error) throw result.error;
     if (result.signal) { process.kill(process.pid, result.signal); return 2; }
@@ -721,5 +737,5 @@ export async function main(args = process.argv.slice(2), hooks = {}) {
   return setup.main(installArgs, { ...hooks, cleanEnv: () => env, nextCommand: npxCommand('doctor').split(' ') });
 }
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try { process.exitCode = await main(); } catch (error) { console.error('e2e-skills: ' + error.message); process.exitCode = 2; }
+  try { process.exitCode = await main(process.argv.slice(2), { cliEntry: true }); } catch (error) { console.error('e2e-skills: ' + error.message); process.exitCode = 2; }
 }

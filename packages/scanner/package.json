@@ -1,6 +1,6 @@
 {
   "name": "@voidmatcha/e2e-skills-scanner",
-  "version": "3.11.0",
+  "version": "3.12.0",
   "type": "module",
   "license": "Apache-2.0",
   "engines": {
@@ -41,7 +41,20 @@
     "commander": "14.0.3",
     "typescript": "6.0.3"
   },
-  "description": "Static Playwright and Cypress test review, configuration context, and explicit evidence-backed probes.",
+  "description": "Find Playwright and Cypress tests that pass while your app is broken: a static scanner for false-green and flaky E2E tests.",
+  "keywords": [
+    "playwright",
+    "cypress",
+    "e2e",
+    "end-to-end-testing",
+    "testing",
+    "linter",
+    "static-analysis",
+    "flaky-tests",
+    "false-green",
+    "test-smells",
+    "agent-skills"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/voidmatcha/e2e-skills.git",

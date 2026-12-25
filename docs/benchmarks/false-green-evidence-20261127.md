@@ -100,7 +100,7 @@ A **false green** here is an E2E test that can pass while the behavior it names 
 
 ## Confirmed P0 precision on real code (2026-12-06)
 
-A pre-registered follow-up asked how often a `[P0][CONFIRMED]` finding from the 3.10.0 scanner is wrong on public code, to decide whether a blocking CI gate can be recommended. It reached 14 findings from 73 repositories, short of the 60 it targeted: none was wrong, 5 were in tests of real behavior and 9 in demo, sample or template tests. The false-alarm upper bound (21.5%) is too wide, so the CI advice stays report-only. Details, labels and INCOMPLETE rates: [confirmed P0 precision](confirmed-p0-precision-20261206.md).
+A pre-registered follow-up asked how often a `[P0][CONFIRMED]` finding from the 3.10.0 scanner is wrong on public code, to decide whether a blocking CI gate can be recommended. It reached 14 findings from 73 repositories, short of the 60 it targeted: none was wrong, 5 were in tests of real behavior and 9 in demo, sample or template tests. The false-alarm upper bound (21.5%) is too wide, so the CI advice stays report-only. Details, labels and INCOMPLETE rates: [confirmed P0 precision](https://github.com/voidmatcha/e2e-skills/blob/v3.11.0/docs/benchmarks/confirmed-p0-precision-20261206.md).
 
 ## Comparison with Playwright best-practice skills (2026-12-07)
 
@@ -113,6 +113,6 @@ A pre-registered comparison gave Claude Sonnet 5.5 the same task on 38 real test
 | Best-practice skill 2 | 31/31 | 10/34 | 8.5 | $0.10 |
 | `e2e-reviewer` | 30/31 | 3/34 | 4.9 | $0.23 |
 
-**Result.** Every setup, including no skill, found nearly all false greens, and there was no detectable difference in recall (exact McNemar, all p = 1.0). `e2e-reviewer` flagged fewer correct lines; only the difference against the second best-practice skill was significant (p = 0.016), and against the others it was not (p = 0.22 and 0.062). On Playwright files alone, all four setups found 19 of 19.
+**Result.** `e2e-reviewer` flagged the fewest correct lines, 3 of 34 against 7 to 10, while finding 30 of 31 false greens. Every setup, including no skill, found nearly all false greens, with no detectable difference in recall (exact McNemar, all p = 1.0). On correct lines, only the difference against the second best-practice skill was significant (p = 0.016), and against the others it was not (p = 0.22 and 0.062). On Playwright files alone, all four setups found 19 of 19.
 
 **Limits.** Recall is at the ceiling (94 to 100% in every setup), so this set cannot rank recall; harder or whole-suite cases are needed. `e2e-reviewer` also reported fewer findings overall, which may explain part of its lower flag rate on correct lines, and findings outside the labeled lines were not adjudicated. This project built holdouts 8 and 9 and has measured `e2e-reviewer` on them before, so the set is not neutral. One model, one run per file, single files without their imports or page objects (the scanner often reported INCOMPLETE). Do not read this as `e2e-reviewer` finding more than a best-practice skill: it did not.

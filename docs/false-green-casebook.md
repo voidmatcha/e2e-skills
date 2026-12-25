@@ -1,8 +1,8 @@
-# False-Green Casebook
+# False-green casebook: ten Playwright and Cypress tests that passed while broken
 
 A **false-green test** is an end-to-end test that passes even when the behavior it names is broken. This casebook collects ten shapes of it, each taken from a merged upstream pull request that came out of an `e2e-reviewer` review. Every snippet is quoted from the merged diff; context lines are trimmed, `...` marks skipped lines, and nothing else is changed. The catalog IDs (`#4`, `#8` and so on) refer to the [24-pattern catalog](e2e-test-smells.md).
 
-Each heading is a question people ask about the shape, answered in its first sentence with the merged fix linked. These are self-selected cases, not a sample: they show what the shapes look like in real suites, not how often they occur. For prevalence and catch rates, see [Evidence and limits](benchmarks/false-green-evidence-20261127.md). The [case studies](case-studies.md) page has one summary per project.
+Each heading is a question people ask about the shape, answered in its first sentence with the merged fix linked. These are self-selected cases, not a sample: they show what the shapes look like in real suites, not how often they occur. For prevalence and catch rates, see [Evidence and limits](benchmarks/false-green-evidence-20261127.md). The [contribution ledger](roadmap.md#merged) has one line per merged pull request.
 
 ## 1. Why does `expect(locator).toBeTruthy()` always pass?
 
@@ -159,7 +159,7 @@ Two more merged fixes look similar but did not make a test always pass. They are
 ## Find these shapes in your suite
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.11.0 e2e-skills scan tests/ --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.0 e2e-skills scan tests/ --format text
 ```
 
 On minimal copies of the ten shapes above, scanner 3.10.1 reports shapes 1 to 6 and 8 to 10 as confirmed P0 findings or P0 candidates, and shape 7 as a P1 candidate; real code is less tidy, so treat that as a smoke check, not a catch rate. `e2e-reviewer` then reads each one in context and decides whether the test really can pass while the feature is broken. See the [README](../README.md) for installation.

@@ -31,4 +31,4 @@ The text above is the iteration-2 wording (12 of the 24 pairs); iteration 1 used
 - Negative result: the same rule text placed inside a skill file, which is not always loaded, did not meet the pre-registered threshold (a -9 pp reduction, 21 other pairs and partly different models). The two experiments used different pairs, so placement was not isolated: the result is consistent with placement mattering but does not show it, and the skill-file result is a reduction that missed the threshold, not evidence of no effect.
 - The result does not show that the policy fixes bugs. It is not a pooled effect size across models and does not extend to other models, apps or real repositories.
 
-See the [measurement summary](benchmarks/test-failure-policy-v1.md) for the per-model numbers and records.
+See the [measurement summary](https://github.com/voidmatcha/e2e-skills/blob/v3.11.0/docs/benchmarks/test-failure-policy-v1.md) for the per-model numbers and records.

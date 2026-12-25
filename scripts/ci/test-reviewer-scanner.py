@@ -3754,11 +3754,10 @@ def assert_unreadable_fixture_module_fails_closed() -> None:
                 ("import-missing", "assertions", "login.spec.ts", login.read_text().index("expect(page"), "expect"),
             ])
             assert not finding_locations(current_blocked, "#4f", severity="P0", disposition="confirmed")
-            if shape == "fixture module":
-                assert f"login.spec.ts:{hit_line}:" in finding_locations(current_blocked, "#4f", severity="P0", disposition="candidate")
-            else:
-                # A missing standalone expect re-export has no pinned assertion binding.
-                assert current_blocked["findings"] == []
+            # Either way the owner of `expect` is unknown, so the written shape is
+            # one review candidate: never confirmed, and the scan stays incomplete.
+            assert f"login.spec.ts:{hit_line}:" in finding_locations(current_blocked, "#4f", severity="P0", disposition="candidate")
+            assert len(current_blocked["findings"]) == 1, (shape, current_blocked["findings"])
 
             for backend, overrides in backends.items():
                 label = (shape, backend)

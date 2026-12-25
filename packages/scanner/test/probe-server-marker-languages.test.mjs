@@ -29,7 +29,7 @@ const freePort = () => new Promise(resolve => { const server = net.createServer(
 // action on /target ('setup' also runs it once at startup).
 const LANGUAGES = {
   php: { tools: ['php'], edit: 'app.php', before: "$saved = 'transfer';", after: "$saved = 'old';", bad: "$saved = ('old';",
-    files: { 'app.php': `<?php\ndeclare(strict_types=1);\n\nnamespace App;\n\nfunction action(): string\n{\n    $saved = 'transfer';\n    return $saved;\n}\n`,
+    files: { 'app.php': `<?php\n// Caf\u00e9 \u{1F680}\ndeclare(strict_types=1);\n\nnamespace App;\n\nfunction action(): string\n{\n    $saved = 'transfer';\n    return $saved;\n}\n`,
       'server.php': `<?php\nrequire __DIR__ . '/app.php';\nif (parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) === '/target') {\n    try { \\App\\action(); } catch (\\Throwable $e) { http_response_code(500); }\n}\necho 'ok';\n` },
     argv: tools => [tools.php, '-n', '-S', '127.0.0.1:PORT', 'server.php'] },
   ruby: { tools: ['ruby'], edit: 'app.rb', before: "saved = 'transfer'", after: "saved = 'old'", bad: "saved = ('old'",

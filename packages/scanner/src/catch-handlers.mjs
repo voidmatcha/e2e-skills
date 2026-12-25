@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Bounded #3 inline .catch callbacks and direct assertion try statements.
 // These are review candidates; broader propagation analysis remains diagnostic.
+import { ASYNC_MATCHERS } from './names.mjs';
 import { createReceivers } from './receivers.mjs';
 import { isWritten, member, objectMutationTarget, unwrap, walk, ts } from './source.mjs';
 import { demoteToReviewHint } from './review-hints.mjs';
@@ -1613,10 +1614,7 @@ export function catchHandlers(bytes, filename, { scope, waitTimeouts } = {}) {
     return new Set(['unknown']);
   }
   // ---- swallowed assertions and callbacks (try/catch, rejection handlers) ----
-  const ASYNC_MATCHERS = new Set(['toBeVisible', 'toBeHidden', 'toHaveText', 'toContainText', 'toHaveCount', 'toBeEnabled',
-    'toBeDisabled', 'toBeChecked', 'toBeEditable', 'toBeEmpty', 'toHaveValue', 'toHaveValues', 'toHaveAttribute', 'toHaveClass',
-    'toHaveCSS', 'toHaveId', 'toHaveJSProperty', 'toBeAttached', 'toBeFocused', 'toBeInViewport', 'toHaveURL', 'toHaveTitle',
-    'toHaveScreenshot', 'toHaveAccessibleName', 'toHaveAccessibleDescription', 'toHaveRole', 'toMatchAriaSnapshot', 'toContainClass', 'toPass']);
+  const SWALLOWABLE = new Set([...ASYNC_MATCHERS, 'toPass']);
   let cypressFile;
   function chaiGlobal(node) {
     node = unwrap(node);
@@ -1651,7 +1649,7 @@ export function catchHandlers(bytes, filename, { scope, waitTimeouts } = {}) {
     if (!value.complete || value.kind !== 'expect') return false;
     // An unawaited web-first matcher rejects later, outside any try block:
     // 'pending' (still an assertion for .then/.catch/allSettled handlers).
-    if (rejecting || ASYNC_MATCHERS.has(access.name)) {
+    if (rejecting || SWALLOWABLE.has(access.name)) {
       const outer = skipParens(node).parent;
       if (!outer || !ts.isAwaitExpression(outer)) return 'pending';
     }

@@ -34,13 +34,13 @@ const BUILT_IN_MATCHERS = new Set(('not resolves rejects soft poll configure ext
 const verdict = (kind, reasons = []) => ({ kind, complete: reasons.length === 0, reasons });
 const unknown = reason => verdict('unknown', [reason]);
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
-const isExcludedPath = file => file.split(path.sep).some(part => EXCLUDED.has(part)) || /(?:^|\/)cypress\/reports(?:\/|$)/.test(file) || /\.min\.(?:js|ts)$/.test(file);
+const isExcludedPath = file => file.split(path.sep).some(part => EXCLUDED.has(part)) || /(?:^|\/)cypress\/reports(?:\/|$)/.test(file.split(path.sep).join('/')) || /\.min\.(?:js|ts)$/.test(file);
 
 /** sources must contain bytes read through the inventory's integrity boundary.
  * Caller revalidates the filesystem manifest around the consuming operation;
  * validate() below proves only this in-memory snapshot, never live disk state.
  */
-export function createScope({ manifest, sources, trustedModules, aliases, packages } = {}) {
+export function createScope({ manifest, sources, trustedModules, aliases, packages, sourcePool } = {}) {
   const failures = [];
   const records = new Map();
   const models = new Map();
@@ -50,7 +50,14 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
   const root = manifest?.root?.canonical;
   // Exclusions match only segments below the scan root (a root under an
   // `out/` or `build/` directory is still scanned).
+  const exclusions = new Map();
   const isExcluded = file => {
+    if (exclusions.has(file)) return exclusions.get(file);
+    const excluded = computeExclusion(file);
+    if (exclusions.size < 4096) exclusions.set(file, excluded);
+    return excluded;
+  };
+  const computeExclusion = file => {
     const relative = root ? path.relative(root, file) : file;
     return isExcludedPath(!root || relative.startsWith('..') || path.isAbsolute(relative) ? file : relative);
   };
@@ -85,7 +92,7 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
     if (failures.length) return null;
     if (!records.has(file) || isExcluded(file)) return null;
     if (!models.has(file)) {
-      try { models.set(file, sourceModel(records.get(file).bytes, file)); }
+      try { models.set(file, sourceModel(records.get(file).bytes, file, sourcePool)); }
       catch { failures.push(`source parsing unavailable: ${file}`); return null; }
     }
     const result = models.get(file);
@@ -98,6 +105,8 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
     const named = clause.namedBindings;
     return Boolean(clause.name || !named || ts.isNamespaceImport(named) || named.elements.some(binding => !binding.isTypeOnly));
   }
+  const relativeModules = new Map();
+  let cachedModules = 0;
   function resolveModule(file, specifier) {
     // A user-declared --trust-module maps a bare specifier to one pinned file.
     if (trustedModules instanceof Map && trustedModules.has(specifier)) {
@@ -110,6 +119,18 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
     if (aliased !== undefined) return records.has(aliased) && !isExcluded(aliased) ? { file: aliased } : { error: `missing pinned module: ${specifier}` };
     if (!specifier.startsWith('./') && !specifier.startsWith('../')) return { error: `unsupported package/path alias: ${specifier}` };
     if (specifier.includes('\\') || /[:\n\0]/.test(specifier)) return { error: `unsupported module path: ${specifier}` };
+    // Only pinned records below this point. Always recheck explicit mappings above.
+    let cache = relativeModules.get(file);
+    if (cache?.has(specifier)) return { ...cache.get(specifier) };
+    const resolved = resolveRelative(file, specifier);
+    if (cachedModules < 4096 && specifier.length <= 1024) {
+      if (!cache) relativeModules.set(file, cache = new Map());
+      cache.set(specifier, { ...resolved });
+      cachedModules++;
+    }
+    return resolved;
+  }
+  function resolveRelative(file, specifier) {
     const candidate = path.resolve(path.dirname(file), specifier);
     if (!within(candidate) || isExcluded(candidate)) return { error: `module leaves pinned project scope: ${specifier}` };
     const base = /\.(?:js|jsx|mjs|cjs)$/.test(candidate) ? candidate.slice(0, candidate.lastIndexOf('.')) : candidate;
@@ -175,6 +196,12 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
         !statement || !ts.isVariableStatement(statement) || statement.parent !== m.source) return null;
     return call.arguments[0].text;
   }
+  // The JS binder may point at the module identifier itself for
+  // shorthand object exports, and at the assignment for other exports.
+  function syntheticCommonJsDeclaration(declaration) {
+    return ts.isBinaryExpression(declaration) ||
+      (ts.isIdentifier(declaration) && member(declaration.parent)?.object === declaration);
+  }
   function lexicalGlobalShadow(m, location, name) {
     // CJS binding synthesizes require without declarations and module/exports
     // from assignment expressions. Neither is a local lexical declaration.
@@ -182,7 +209,7 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
     // the global; it creates no runtime binding.
     return m.checker.getSymbolsInScope(location, ts.SymbolFlags.Value | ts.SymbolFlags.Alias)
       .some(symbol => symbol.name === name && symbol.declarations?.some(declaration =>
-        !ts.isBinaryExpression(declaration) && !(ts.isIdentifier(declaration) && member(declaration.parent)?.object === declaration) &&
+        !syntheticCommonJsDeclaration(declaration) &&
         !(declaration.flags & ts.NodeFlags.Ambient)));
   }
   function writtenGlobal(m, name, { properties = false } = {}) {
@@ -396,9 +423,7 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
       while ((access = member(base))) base = unwrap(access.object);
       if (ts.isIdentifier(base) && ['module', 'exports'].includes(base.text)) {
         const symbol = m.checker.getSymbolAtLocation(base);
-        // In JS the TS binder synthesizes module/exports symbols whose
-        // declarations are the assignments themselves, not lexical locals.
-        if (!lexicalGlobalShadow(m, base, base.text) && (!symbol || symbol.declarations?.every(ts.isBinaryExpression))) commonJsExports.push(node);
+        if (!lexicalGlobalShadow(m, base, base.text) && (!symbol || symbol.declarations?.every(syntheticCommonJsDeclaration))) commonJsExports.push(node);
       }
     });
     commonJsAssignmentLists.set(m, Object.freeze(commonJsExports));
@@ -509,7 +534,20 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
     });
     return found;
   }
+  // Membership depends on the pinned scope. Never reuse a verdict reached
+  // inside another provenance traversal or after a model failure.
+  const memberships = new Map();
   function framework(file) {
+    if (active.size || failures.length || !records.has(file)) return computeFramework(file);
+    if (!memberships.has(file)) {
+      const value = computeFramework(file);
+      if (failures.length || value.reasons.some(reason => /^cyclic provenance|depth exceeds/.test(reason))) return value;
+      memberships.set(file, value);
+    }
+    const { complete, frameworks, reasons } = memberships.get(file);
+    return { complete, frameworks: [...frameworks], reasons: [...reasons] };
+  }
+  function computeFramework(file) {
     const m = model(file);
     if (!m) return { complete: false, frameworks: [], reasons: [`source unavailable or syntactically invalid: ${file}`] };
     let cypress = false, foreign = false, runtime = false, playwright = false;
@@ -1204,6 +1242,26 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
         written(m, m.checker.getSymbolAtLocation(key))) return null;
     return literalKeys(file, entries.arguments[0], depth + 1);
   }
+  // extendChain builds a new array for every query, so the per-chain memo
+  // below never served a second query: each fixture read walked every
+  // definition again. A proven chain is one sequence of extend objects, so a
+  // whole proof is shared per (objects, fixture name) and checked against the
+  // sequence before reuse. Each proof still starts from an empty memo: a
+  // verdict cut by a self-reference depends on the fixture it started from.
+  const fixtureRoots = new WeakMap(), officialRoots = new Map();
+  function rootProof(chain, name) {
+    const head = chain[0]?.object;
+    let proofs = head ? fixtureRoots.get(head) : officialRoots;
+    if (!proofs) fixtureRoots.set(head, proofs = new Map());
+    const prior = proofs.get(name);
+    if (prior && prior.chain.length === chain.length &&
+        prior.chain.every((item, i) => item.object === chain[i].object && item.file === chain[i].file)) return prior;
+    const patched = new Set(), names = new Set();
+    const kind = fixtureKindFrom(chain, 0, name, 0, patched, names);
+    const proof = { chain, kind, patched: [...patched], names: [...names] };
+    proofs.set(name, proof);
+    return proof;
+  }
   function fixtureKindFrom(chain, index, name, depth, patched = new Set(), names = new Set()) {
     names.add(name);
     // One verdict per (chain position, name) within a chain: repeated use()
@@ -1349,12 +1407,11 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
     fixtureProof(file, node, name) {
       const selected = pinnedExpression(file, node);
       const chain = selected && failures.length === 0 ? extendChain(file, selected) : null;
-      const patched = new Set(), names = new Set();
-      const kind = chain ? fixtureKindFrom(chain, 0, name, 0, patched, names) : null;
+      const proof = chain ? rootProof(chain, name) : null, kind = proof?.kind;
       // `names`: every fixture the proof read, so a caller can reject it when
       // test.use replaces any of them.
-      if (kind && typeof kind === 'object') return { kind: 'page-object', instance: kind, patched: [...patched], names: [...names] };
-      return kind ? { kind, patched: [...patched], names: [...names] } : null;
+      if (kind && typeof kind === 'object') return { kind: 'page-object', instance: kind, patched: [...proof.patched], names: [...proof.names] };
+      return kind ? { kind, patched: [...proof.patched], names: [...proof.names] } : null;
     },
     framework, validate,
     // Page-object and helper summaries (summaries.mjs): proven shapes only.

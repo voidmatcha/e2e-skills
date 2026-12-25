@@ -22,6 +22,7 @@ const app=fs.readFileSync('app.js','utf8');
 const message=control?'Error: '+JSON.parse(app.split('throw new Error(')[1].split(')')[0]):policy==='unlinked'?'unrelated setup failure':'AssertionError: expected saved transfer but received old at test.spec.ts:25:3';
 fs.writeFileSync(process.env.E2E_PROBE_REPORT,JSON.stringify({config:{workers:1},suites:[{specs:[{title:'copies content',file:'test.spec.ts',tests:[{expectedStatus:'passed',results:[{status,retry:0,errors:failed?[{message}]:[]}]}]}]}]}));
 if(strong&&policy==='mutate') fs.writeFileSync('app.js','tampered');
+if(strong&&policy==='overwrite-original') fs.writeFileSync('../../original/fault/project/observed.json','changed');
 process.exitCode=failed?1:0;`;
 const app = "function action() { return 'WORKS'; }";
 const observer = `import fs from 'node:fs';import vm from 'node:vm';import {createHash} from 'node:crypto';
@@ -58,6 +59,17 @@ function fixture(t) {
   }
   return {root,source,plan,patch,invoke,execute};
 }
+
+test('a patch cannot rely on overwritten original observations',t=>{
+  const f=fixture(t);
+  fs.writeFileSync(path.join(f.source,'policy.txt'),'overwrite-original');
+  const result=f.execute();
+  assert.equal(result.verdict,'CANNOT_VERIFY',result.error);
+  assert.match(result.error,/observer evidence/);
+  assert.equal(result.evidence_complete,false);
+  assert.equal(result.behavior_proof,false);
+  assert.equal(result.code,2);
+});
 
 test('patch loop proves original survival then detection with the same fault and immutable checkout',t=>{
   const f=fixture(t),result=f.execute();

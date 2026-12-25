@@ -406,3 +406,110 @@ test('warm CommonJS inventories keep export names and cyclic queries independent
   assert.equal(binding(other.scope, 'test.cjs', 'test').kind, 'unknown');
   assert.equal(binding(scope, 'test.cjs', 'test').kind, 'playwright-test');
 });
+
+test('framework membership stays isolated across consumers and pinned snapshots', () => {
+  const file = path.join(root, 'test.ts');
+  const { scope } = fixture({ 'test.ts': "import { test } from '@playwright/test';" });
+  const first = scope.framework(file);
+  assert.deepEqual(first, { complete: true, frameworks: ['playwright'], reasons: [] });
+  first.frameworks.splice(0);
+  first.reasons.push('changed');
+  first.complete = false;
+  assert.deepEqual(scope.framework(file), { complete: true, frameworks: ['playwright'], reasons: [] });
+
+  const other = fixture({ 'test.ts': "import runner from './missing'; runner.test.only('a', () => {});" });
+  const unresolved = other.scope.framework(file);
+  assert.equal(unresolved.complete, false);
+  assert.deepEqual(unresolved.frameworks, []);
+  assert.match(unresolved.reasons.join(' '), /missing pinned module/);
+  unresolved.reasons.splice(0);
+  assert.match(other.scope.framework(file).reasons.join(' '), /missing pinned module/);
+  assert.deepEqual(scope.framework(file).frameworks, ['playwright']);
+});
+
+test('a failed model invalidates an earlier membership decision', () => {
+  const file = path.join(root, 'test.ts');
+  const { scope } = fixture({ 'test.ts': "import { test } from '@playwright/test';", 'bad.ts': Buffer.from([255]) });
+  assert.deepEqual(scope.framework(file).frameworks, ['playwright']);
+  assert.equal(scope.framework(path.join(root, 'bad.ts')).complete, false);
+  assert.equal(scope.validate().complete, false);
+  assert.deepEqual(scope.framework(file).frameworks, []);
+  assert.equal(scope.framework(file).complete, false);
+});
+
+test('CommonJS shorthand exports cannot silently erase an unresolved binding', () => {
+  const prefix = "const { test, expect } = require('@playwright/test'); ";
+  for (const suffix of ['', ' module.exports.test = fake;']) {
+    for (const ext of ['js', 'cjs']) {
+      const { scope } = fixture({
+        ['adapter.' + ext]: prefix + 'module.exports = { test, expect };' + suffix,
+        'consumer.ts': "import { test, expect } from './adapter." + ext + "';",
+      });
+      for (const name of ['test', 'expect']) {
+        assert.equal(binding(scope, 'consumer.ts', name).complete, false, name + ext + suffix);
+      }
+    }
+  }
+});
+
+test('a locally shadowed module does not contaminate an independent ESM re-export', () => {
+  const { scope } = fixture({
+    'adapter.js': "function write(module, test) { module.exports = { test }; } export { test } from '@playwright/test';",
+    'consumer.ts': "import { test } from './adapter.js';",
+  });
+  assert.equal(binding(scope, 'consumer.ts', 'test').kind, 'playwright-test');
+});
+
+test('unresolved, ambiguous, cyclic, type-only and modified bindings stay opaque', () => {
+  for (const entry of [
+    "export { run } from './absent';",
+    "export { run } from 'external';",
+    "export { run } from './cycle';",
+    "export { run } from './origin'; export { run } from './other';",
+    "export * from './origin';",
+    "export type { run } from './origin';",
+    "import { type run } from './origin'; export { run };",
+    "import type { run } from './origin'; export { run };",
+    "import { run } from './origin'; run = other; export { run };",
+    "import { run } from './origin'; export { run as elsewhere };",
+    "import {run as base} from './origin'; export const run = base.extend({});",
+  ]) {
+    const { scope } = fixture({'case.ts':'','entry.ts':entry,'origin.ts':'export function run() {}',
+      'other.ts':'export function run() {}', 'cycle.ts':"export { run } from './entry';"});
+    assert.equal(scope.importedFunction(path.join(root,'case.ts'),'./entry','run'),null,entry);
+    assert.ok(scope.importedFunction(path.join(root,'case.ts'),'./origin','run'),entry);
+  }
+});
+
+const scopedQuery = `export function query(owner, label, area?: string) {
+  const base = area ? owner.getByTestId(\`area-\${area}\`) : owner;
+  return base.getByLabel(label, { exact: true }).first();
+}`;
+function queryProof(helper = scopedQuery, args = "page, 'Name', 'side'") {
+  const file = path.join(root,'case.spec.ts');
+  const text = "import { query } from './ui'; query("+args+");";
+  const { scope } = fixture({'case.spec.ts':text,'ui.ts':helper});
+  const call = sourceModel(Buffer.from(text),file).source.statements[1].expression;
+  return scope.called(file,call);
+}
+
+test('a foreign branch, mutation, dynamic input or escape defeats a scoped query', () => {
+  for (const [before,after] of [
+    [': owner;',': other;'],[': owner;',': label;'],[': owner;',': owner.frameLocator("frame");'],
+    ['owner.getByTestId','owner?.getByTestId'],['owner.getByTestId','wrap(owner).getByTestId'],
+    ['const base','let base'],['const base','store(owner); const base'],
+    ['return base','base.getByLabel = fake; return base'],
+    ['return base','return other'],['exact: true','exact: publish(base)'],
+    ['exact: true','...extra'],['exact: true','[save(owner)]: true'],
+    ['area ?','mutate(owner) ?'],['area?: string','area = mutate(owner)'],
+    ['getByLabel(label','getByLabel(owner'],['.first()','.first(...args)'],
+    ['function query','async function query'],
+  ]) {
+    const code = scopedQuery.replace(before,after);
+    assert.notEqual(code,scopedQuery);
+    assert.equal(queryProof(code),null,code);
+  }
+  for (const args of ["...args","page, dynamic", "page, 'x', options()", "page, page"])
+    assert.equal(queryProof(scopedQuery,args),null,args);
+});
+

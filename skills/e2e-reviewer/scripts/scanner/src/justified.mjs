@@ -131,6 +131,7 @@ function computeJustifiedCoverage(bytes, filename) {
 export function applyJustified(bytes, filename, findings) {
   if (!Array.isArray(findings)) throw new TypeError('findings must be an array');
   const result = justifiedCoverage(bytes, filename);
+  if (!findings.length) return { findings: [], suppressed: [], diagnostics: result.diagnostics };
   const lineCount = bytes.length ? bytes.toString('utf8').split('\n').length - Number(bytes.at(-1) === 10) : 0;
   const coverage = new Map(result.coverage.map(entry => [entry.line, entry]));
   const diagnostics = [...result.diagnostics], retained = [], suppressed = [];

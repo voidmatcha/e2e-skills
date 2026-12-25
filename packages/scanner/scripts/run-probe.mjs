@@ -210,7 +210,8 @@ body = ast.parse(sys.stdin.read(), sys.argv[1]).body
 skip = lambda i, node: (i == 0 and isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)) or (isinstance(node, ast.ImportFrom) and node.module == '__future__')
 print(next((node.lineno for i, node in enumerate(body) if not skip(i, node)), 0))`;
 // Byte offset after the open tag and any declare/namespace statements.
-const PHP_LOAD_OFFSET = `$o = 0; $at = null;
+const PHP_LOAD_OFFSET = `if (!function_exists('token_get_all')) { echo 'no-tokenizer'; exit; }
+$o = 0; $at = null;
 foreach (token_get_all(stream_get_contents(STDIN)) as $t) {
   $text = is_array($t) ? $t[1] : $t; $id = is_array($t) ? $t[0] : null; $o += strlen($text);
   if ($at === null) { if ($id === T_OPEN_TAG) { $at = $o; $state = 0; } continue; }
@@ -230,8 +231,17 @@ function loadLine(spec, name, text, load) {
       return at < 0 ? insertAt(text,text.length,load) : [...lines.slice(0,at),load + '\n',...lines.slice(at)].join('');
     }
     case 'php': {
-      const at = Number(checked('php',['-n','-r',PHP_LOAD_OFFSET],text,'PHP').trim());
-      require(at >= 0,'a PHP server-marker file must start with an open tag');
+      // Some distributions ship tokenizer as a shared extension. Keep -n
+      // even there so preview never loads the project's PHP configuration.
+      const offset = flags => checked('php',['-n',...flags,'-r',PHP_LOAD_OFFSET],text,'PHP').trim();
+      let raw = offset([]);
+      if (raw === 'no-tokenizer') raw = offset(['-d','extension=tokenizer']);
+      require(raw !== 'no-tokenizer','the PHP tokenizer extension is required for server markers');
+      require(/^\d+$/.test(raw),'a PHP server-marker file must start with an open tag');
+      // PHP counts UTF-8 bytes. insertAt slices JavaScript strings in UTF-16.
+      const prefix = Buffer.from(text).toString('utf8',0,Number(raw));
+      require(Buffer.byteLength(prefix) === Number(raw) && text.startsWith(prefix),'invalid PHP token offset');
+      const at = prefix.length;
       const result = insertAt(text,at,load), dir = fs.mkdtempSync(path.join(os.tmpdir(),'e2e-probe-php-')), file = path.join(dir,'check.php');
       try { fs.writeFileSync(file,result); checked('php',['-n','-l',file],'','PHP'); } finally { fs.rmSync(dir,{recursive:true,force:true}); }
       return result;
@@ -979,6 +989,25 @@ export async function runCommand(config,project,phase,report,out) {
 // run, so the verdict path continues; survival needs more (see the control).
 const faultReached = item => item.observer?.fault_reached === true || item.test_reachability?.complete === true || item.test_reachability?.seen_complete === true || item.server_coverage?.complete === true || item.server_marker?.complete === true;
 function writeJson(filename,value) { fs.writeFileSync(filename,JSON.stringify(value,null,2) + '\n'); }
+function checkObservation(project, entry) {
+  const filename = path.join(project,relative(entry.path));
+  noSymlinks(filename);
+  require(exists(filename) && fs.statSync(filename).isFile() &&
+    digest(fs.readFileSync(filename)) === entry.sha256,'observer evidence missing or hash mismatch');
+}
+
+// Later commands can reuse an artifact path, even across the two halves of a patch run.
+function recheckObservations(phases) {
+  for (const [name, {observer}] of Object.entries(phases)) {
+    if (!observer) continue;
+    try {
+      for (const entry of observer.evidence) checkObservation(observer.project,entry);
+    } catch (e) {
+      throw new Error(name + ' observer evidence failed final verification: ' + e.message);
+    }
+  }
+}
+
 export async function execute(plan,prepared,output) {
   const {source,patch,patchHash} = prepared;
   if (!patch) return executePhases(plan,prepared,output);
@@ -987,8 +1016,13 @@ export async function execute(plan,prepared,output) {
   writeJson(path.join(originalOutput,'result.json'),original);
   const patchEvidence = {test_patch_sha256:patchHash,original_probe:original};
   const consistentObservations = result => result.evidence_complete && ['normal','restored'].every(p => result.phases[p].observer.promised_effect && !result.phases[p].observer.fault_reached) && faultReached(result.phases.fault) && !result.phases.fault.observer.promised_effect;
-  if (original.verdict !== 'SURVIVED' || !consistentObservations(original)) return {...original,...patchEvidence,verdict:'CANNOT_VERIFY',error:'original probe must freshly SURVIVE with consistent observations before testing a fix',behavior_proof:false};
+  if (original.verdict !== 'SURVIVED' || !consistentObservations(original)) return {...original,...patchEvidence,verdict:'CANNOT_VERIFY',error:original.error ?? 'original probe must freshly SURVIVE with consistent observations before testing a fix',behavior_proof:false};
   const result = await executePhases({...plan,expected_failure:patch.expected_failure},prepared,output,patch.edits);
+  try { recheckObservations(original.phases); }
+  catch (e) {
+    const invalid = {verdict:'CANNOT_VERIFY',evidence_complete:false,behavior_proof:false,error:e.message};
+    return {...result,...patchEvidence,...invalid,original_probe:{...original,...invalid},probe_verdict:result.verdict};
+  }
   const probeVerdict = result.verdict;
   if (!consistentObservations(result)) { result.verdict = 'CANNOT_VERIFY'; result.behavior_proof = false; result.error ??= 'loop observations must consistently establish the same fault and promise'; }
   else if (probeVerdict === 'DETECTED') result.verdict = 'FIX_VERIFIED';
@@ -1186,7 +1220,7 @@ async function executePhases(plan,{source,files,deps,effectiveEnvironment = envi
       const marks = serverMarker && exists(serverMarker.path) ? (noSymlinks(serverMarker.path),readText(serverMarker.path)) : '';
       const report = path.join(project,plan.report.path); phases[phase] = item;
       if (plan.observer) { const observerDir = path.join(folder,'observer'); fs.mkdirSync(observerDir); const observed = await runCommand({...plan.observer,_selector:plan.test_selector,_environment:phaseEnvironment},project,phase,report,observerDir); require(observed.exit_code === 0,'observer command failed'); const observation = JSON.parse(readText(path.join(observerDir,'stdout.txt'))); require(typeof observation.promised_effect === 'boolean','invalid observer promised_effect boolean'); require(observation.project === project,'observer phase provenance mismatch'); require(Array.isArray(observation.evidence) && observation.evidence.length,'observer requires actual evidence files');
-        for (const entry of observation.evidence) { keys(entry,['path','sha256'],['path','sha256']); const name = relative(entry.path); require(!Object.hasOwn(files,name) && name !== plan.report.path,'observer evidence must be a fresh observation artifact'); const filename = path.join(project,name); noSymlinks(filename); require(exists(filename) && fs.statSync(filename).isFile() && digest(fs.readFileSync(filename)) === entry.sha256,'observer evidence missing or hash mismatch'); }
+        for (const entry of observation.evidence) { keys(entry,['path','sha256'],['path','sha256']); const name = relative(entry.path); require(!Object.hasOwn(files,name) && name !== plan.report.path,'observer evidence must be a fresh observation artifact'); checkObservation(project,entry); }
         let hits = [];
         if (reach && exists(reach.artifact)) {
           noSymlinks(reach.artifact);
@@ -1430,6 +1464,14 @@ async function executePhases(plan,{source,files,deps,effectiveEnvironment = envi
       if (!confirmRun.linked) { verdict = 'CANNOT_VERIFY'; error = 'confirm rerun did not reproduce the linked failure; treat this detection as flaky'; }
     } catch (e) { verdict = 'CANNOT_VERIFY'; error = 'confirm rerun did not complete: ' + e.message; }
   }
+  if (!error) {
+    try { recheckObservations(phases); }
+    catch (e) {
+      error = e.message;
+      verdict = 'CANNOT_VERIFY';
+      behaviorComparison = undefined;
+    }
+  }
   // Final original-source snapshot after every run (primary, control, confirm):
   // assign the observed digest first, then compare; a failed snapshot leaves
   // integrity unknown and the verdict inconclusive.
@@ -1448,6 +1490,28 @@ async function executePhases(plan,{source,files,deps,effectiveEnvironment = envi
     failure_attribution:linked ? 'structured-expected-failure' : null,...(reachControl ? {reach_control:reachControl} : {}),...(survivalReach ? {survival_reach:survivalReach} : {}),...(confirmRun ? {confirm_detection:confirmRun} : {}),
     ...(behaviorComparison ? {behavior_comparison:behaviorComparison} : {}),limitation:LIMITATION,source_before_sha256:beforeDigest,source_after_sha256:afterDigest,original_source_unchanged:integrity,behavior_proof:plan.mode === 'behavior-fault' && ['SURVIVED','DETECTED'].includes(verdict)};
 }
+// Derive advice from the final verdict only. A patch can replace the inner verdict.
+function nextAssertion(plan, result) {
+  if (result.verdict !== 'SURVIVED' || !result.behavior_proof || !result.evidence_complete ||
+      !result.survival_reach || result.original_source_unchanged !== true) return;
+  const {normal} = result.phases;
+  const spec = normal.reported_spec;
+  const hash = normal.source_files[spec];
+  const observations = {};
+  for (const [name, phase] of Object.entries(result.phases)) {
+    if (!hash || phase.reported_spec !== spec || phase.source_files[spec] !== hash ||
+        phase.native !== 'passed') return;
+    observations[name] = phase.observer.evidence;
+  }
+  return {
+    scope:'selected-test', review_required:true,
+    spec, selector:plan.test_selector, spec_sha256:hash,
+    promise:plan.promise,
+    action:'Assert the promised outcome after the action. Compare the normal and restored observations with the fault before choosing a matcher.',
+    observations
+  };
+}
+
 export async function main(argv = process.argv.slice(2)) {
   if (argv.length === 1 && ['--help','-h'].includes(argv[0])) { console.log('Preview: node run-probe.mjs --plan manifest.json [--test-patch patch.json] --output-dir /fresh/preview\nExecute: node run-probe.mjs --approved-preview /fresh/preview/preview.json --output-dir /fresh/run --execute --trust-checkout --approve-sha256 DIGEST\n' + LIMITATION); return 0; }
   let result = {verdict:'ERROR',limitation:LIMITATION}, output, source, plan, ownsOutput = false;
@@ -1471,6 +1535,8 @@ export async function main(argv = process.argv.slice(2)) {
     if (prepared.patch) { fs.writeFileSync(path.join(output,'test-patch.json'),prepared.patchText); fs.writeFileSync(path.join(output,'proposed-test-fix.diff'),testDiff(source,prepared.patch)); }
     if (options['--execute']) { require(prepare(plan,readPatch(),prepared.effectiveEnvironment).approval === prepared.approval,'source changed since approval check'); result = await execute(plan,prepared,output); } else result = {verdict:'PREVIEW',approval_sha256:prepared.approval,limitation:LIMITATION,commands_executed:0,...(prepared.patch ? {test_patch_sha256:prepared.patchHash} : {})};
   } catch (e) { result.error = e.message; }
+  const advice = nextAssertion(plan,result);
+  if (advice) result.next_assertion = advice;
   result.candidate = {source:source ?? null,selector:object(plan) ? plan.test_selector ?? null : null}; result.runner = {sha256:digest(fs.readFileSync(SELF)),runtime_sha256:runtimeHashes(),execution:'trusted local subprocesses; no sandbox'}; result.sourceUnchanged = result.original_source_unchanged ?? null; result.temporaryArtifactsRemaining = output && exists(output) ? output : null;
   result.verification = Object.fromEntries(['V1','V2','V3','V4','V5','V6'].map(key => [key,{verdict:'CANNOT_VERIFY',reason:'Not established by this bounded probe'}]));
   if (result.verdict === 'ASSERTION_SENSITIVE') result.verification.V2 = {verdict:'PASS',reason:'Normal/recovery pass and exact assertion mutation produces linked failure; no behavior proof'};

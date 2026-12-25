@@ -22,7 +22,7 @@
 //   plain keys and no `visible` or `attached` key, quoted or not; an options
 //   variable, a spread or a computed key is skipped.
 import { demoteToReviewHint } from './review-hints.mjs';
-import { unwrap, walk, literalString, ts } from './source.mjs';
+import { unwrap, walkCalls, literalString, ts } from './source.mjs';
 
 const STRUCTURAL = new Set(['first', 'last', 'nth']);
 const TEXT_SELECTOR = /(?:^|>>\s*)text\s*=|:has-text\(|:text(?:-is|-matches)?\(/i;
@@ -99,8 +99,7 @@ function presenceMatcher(call) {
 // Called by reviewCandidates with its parsed source.
 export function negativeFilterOracles(source, filename) {
   const findings = [];
-  walk(source, node => {
-    if (!ts.isCallExpression(node)) return;
+  walkCalls(source, node => {
     const receiver = presenceMatcher(node);
     const subject = receiver && expectSubject(receiver);
     if (!subject || !negativeOnlyChain(subject)) return;

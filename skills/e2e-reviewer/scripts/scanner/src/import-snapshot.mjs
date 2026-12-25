@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Pin reachable source imports without running project configuration or modules.
 import fs from 'node:fs';
+import { openSourceFile } from './project-context.mjs';
 import path from 'node:path';
 import { builtinModules } from 'node:module';
 import { createHash } from 'node:crypto';
@@ -27,7 +28,7 @@ const forbiddenDataPath = file => {
 };
 const directoryIdentity = stat => ['dev', 'ino', 'mode'].map(key => String(stat[key]));
 const fileIdentity = stat => ['dev', 'ino', 'mode', 'size', 'mtimeNs', 'ctimeNs'].map(key => String(stat[key]));
-const excludedPath = file => file.split(path.sep).some(part => EXCLUDED.has(part)) || /(?:^|\/)cypress\/reports(?:\/|$)|\.min\.(?:js|ts)$/.test(file);
+const excludedPath = file => file.split(path.sep).some(part => EXCLUDED.has(part)) || /(?:^|\/)cypress\/reports(?:\/|$)|\.min\.(?:js|ts)$/.test(file.split(path.sep).join('/'));
 const within = (root, file) => file === root || file.startsWith(root === path.sep ? root : root + path.sep);
 
 const PLAYWRIGHT_CONFIG = /^playwright\.config\.(?:ts|js|mts|mjs|cts|cjs)$/;
@@ -40,7 +41,7 @@ const MAX_MARKER_BYTES = 1024 * 1024;
 // `paths` key can shadow one with a local file.
 const FRAMEWORK_SPECIFIERS = new Set(['@playwright/test', 'playwright/test', 'playwright', 'playwright-core', 'cypress', 'vitest', 'jest', '@jest/globals', 'mocha', 'bun:test', '@wdio/globals']);
 
-export function prepareImportSnapshot({ manifest, sources } = {}) {
+export function prepareImportSnapshot({ manifest, sources, sourcePool } = {}) {
   // Exclusions match only segments below the scan root, or below the project
   // root for a file outside the scan root: a project kept under `~/out/` or
   // `~/build/` is still analysed.
@@ -66,19 +67,36 @@ export function prepareImportSnapshot({ manifest, sources } = {}) {
   };
   // Every component is checked with lstat, including absent resolution choices.
   // Directory identities exclude mtime: unrelated sibling edits are permitted.
-  function observe(file) {
+  // Cache only path construction. Every observation still checks every
+  // existing component, including on revalidation and repeated imports.
+  const components = new Map();
+  function* prefixes(parts) {
+    let current = root;
+    yield current;
+    for (const part of parts) {
+      current = path.join(current, part);
+      yield current;
+    }
+  }
+  function pathComponents(file) {
+    if (components.has(file)) return components.get(file);
     if (!within(root, file) || excluded(file)) throw new Error('unsafe import path');
     const parts = path.relative(root, file).split(path.sep).filter(Boolean);
-    let current = root;
+    // Stream long paths so a missing component still stops work early.
+    if (components.size >= 2048 || parts.length > 31 || file.length > 1024) return prefixes(parts);
+    const paths = [...prefixes(parts)];
+    components.set(file, paths);
+    return paths;
+  }
+  function observe(file) {
     const entries = [];
-    for (const part of ['', ...parts]) {
-      if (part) current = path.join(current, part);
+    for (const current of pathComponents(file)) {
       let stat;
-      try { stat = fs.lstatSync(current, { bigint: true }); }
+      try { stat = fs.lstatSync(current, { bigint: true, throwIfNoEntry: false }); }
       catch (error) {
-        if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return { entries, missing: current, kind: 'absent' };
-        throw error;
+        if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error;
       }
+      if (!stat) return { entries, missing: current, kind: 'absent' };
       if (stat.isSymbolicLink() || (!stat.isDirectory() && !stat.isFile())) throw new Error('unsupported import entry');
       const kind = stat.isDirectory() ? 'directory' : 'file';
       entries.push([current, kind, kind === 'directory' ? directoryIdentity(stat) : fileIdentity(stat)]);
@@ -171,7 +189,7 @@ export function prepareImportSnapshot({ manifest, sources } = {}) {
   function readRegular(file, limit) {
     let fd;
     try {
-      fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0));
+      fd = openSourceFile(file);
       const stat = fs.fstatSync(fd);
       if (!stat.isFile() || stat.size > limit) return null;
       const buffer = Buffer.alloc(stat.size);
@@ -434,7 +452,7 @@ export function prepareImportSnapshot({ manifest, sources } = {}) {
     return found && /\.(?:ts|tsx|js|jsx|mts|mjs|cts|cjs)$/.test(found) && !forbiddenDataPath(found) ? found : null;
   }
   function edges(bytes, file) {
-    const model = sourceModel(bytes, file), result = [];
+    const model = sourceModel(bytes, file, sourcePool), result = [];
     if (model.diagnostics.length) { add('import-parse-invalid', file); return result; }
     function emit(node, specifier, dataLeaf = false) {
       if (specifier && (ts.isStringLiteral(specifier) || ts.isNoSubstitutionTemplateLiteral(specifier))) result.push({ specifier: specifier.text, start: node.getStart(model.source), dataLeaf });

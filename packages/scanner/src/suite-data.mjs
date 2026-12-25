@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Raw #10b serial suite and #19 initialized-let slice only. No suppression or
 // full shared-state semantics: var/const mutation requires later review.
-import { sourceModel, member, unwrap, walk, ts } from './source.mjs';
+import { sourceModel, member, unwrap, walkMethodCalls, ts } from './source.mjs';
 
 export function suiteData(bytes, filename, { scope } = {}) {
   const { source, text, diagnostics: parseDiagnostics } = sourceModel(bytes, filename);
@@ -19,8 +19,7 @@ export function suiteData(bytes, filename, { scope } = {}) {
     if (!value.complete) diagnostics.push({ message: value.reasons.join('; ') });
     return value.complete && value.kind === 'playwright-test';
   }
-  walk(source, node => {
-    if (!ts.isCallExpression(node) || node.questionDotToken) return;
+  walkMethodCalls(source, 5, node => {
     const method = member(node.expression);
     if (!method || node.expression.questionDotToken || !['serial', 'configure'].includes(method.name)) return;
     const describe = member(method.object);
