@@ -157,7 +157,7 @@ These are enforced by CI. Breaking one fails the build.
 
 - **Pattern IDs are frozen.** 24 anti-pattern entries (`#1`–`#23` plus `#3b`), each with a P0/P1/P2 severity. Do not renumber, remove, or change the severity of an existing ID — downstream evals and external adopters depend on them. Severity meaning: **P0** = silently always passes, **P1** = poor diagnostics, **P2** = maintenance.
 - **English-only public surface.** `README.md`, `SKILL.md`, and `docs/` are English; CI enforces this. The sanctioned exception is root-level `README.<lang>.md` translations and the language-switcher line that links to them.
-- **Severity-first ordering.** Tables in `SKILL.md`, `README.md`, and `docs/e2e-test-smells.md` group by P0/P1/P2 in the same order.
+- **Severity-first ordering.** Tables in the skill references and `docs/e2e-test-smells.md` group by P0/P1/P2 in the same order.
 - **`// JUSTIFIED: <reason>` comments** document an intentional exception at the matching expression or supported callback/chain boundary, not an entire test or `describe` block. P0 candidates remain visible until the rationale is verified; `#7` (focused tests) has no exemption. Follow the exact [suppression rules](skills/e2e-reviewer/references/scanner-workflow.md#phase-1-mechanical-scan), never use a marker to hide a real finding.
 - **Keep security exemptions exact.** If a new tracked regression fixture copies a shipped scanner, record any justified HOL scanner false-positive exemption in both `.plugin-scanner.toml` and `scripts/ci/test-security-gates.py`. Historical copies stay in the external archive and do not need tracked-path exemptions.
 
@@ -168,7 +168,6 @@ Pattern and failure-code semantics live in several files that must move together
 - `skills/e2e-reviewer/references/pattern-ids.md` (the Quick Reference table),
 - `skills/e2e-reviewer/references/pattern-reference.md` (the per-pattern contract),
 - `docs/e2e-test-smells.md`,
-- the `README.md` pattern table,
 - the detector and report mappings in `packages/scanner/src/` (rebuild the installed bundle with `scripts/dev/build-scanner-runtime.py`; do not hand-edit generated files),
 - `scripts/ci/lib/reviewer_taxonomy_contract.py` (the stable reviewer ID/title/severity order).
 

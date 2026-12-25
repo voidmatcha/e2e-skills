@@ -91,6 +91,7 @@ VERIFICATION_RULES = (
 )
 V3_ADAPTER = ROOT / "scripts/evals/hybrid-check-pilot/registered-adapter.md"
 README = ROOT / "README.md"
+SCANNER_GUIDE = ROOT / "docs/scanner-cli.md"
 BENCHMARK_STATUS = ROOT / "benchmarks" / "STATUS.md"
 REVIEWER_HOLDOUT_V6_README = (
     ROOT / "benchmarks" / "reviewer-holdout-v6" / "README.md"
@@ -1953,13 +1954,13 @@ def verify_current_docs() -> None:
         "extension set:",
         "Inspect **actual import statements**",
     )
-    readme_extensions = documented_extensions(
-        readme,
+    guide_extensions = documented_extensions(
+        SCANNER_GUIDE.read_text(encoding="utf-8"),
         SCANNER_EXTENSIONS_START,
         SCANNER_EXTENSIONS_END,
     )
     assert phase_zero_extensions == expected_extensions
-    assert readme_extensions == expected_extensions
+    assert guide_extensions == expected_extensions
 
     for contract in (
         "classify those sampled files only",
@@ -2266,20 +2267,18 @@ def verify_current_docs() -> None:
         source = "reporting.md" if contract in reporting_contracts else "review-scope.md"
         require_contract(surface, contract, source)
 
-    assert_node_scanner_docs(scanner_workflow, " ".join(readme.split()))
-    for path in TRANSLATED_READMES:
-        translated = path.read_text(encoding="utf-8")
-        assert documented_extensions(translated, SCANNER_EXTENSIONS_START, SCANNER_EXTENSIONS_END) == expected_extensions
-        for contract in ("Node.js 22", "TypeScript", "--format json", "--report-file <new-file>",
-                         "--project-eslint --trust-project", "--fail-on p0-candidate", "P0=0", "INCOMPLETE"):
-            assert contract in translated, (path, contract)
+    assert_node_scanner_docs(scanner_workflow, normalized(SCANNER_GUIDE))
+    for path in (README, *TRANSLATED_READMES):
+        text = path.read_text(encoding="utf-8")
+        for contract in ("Node.js 22", "](docs/scanner-cli.md)", "INCOMPLETE"):
+            assert contract in text, (path, contract)
         for obsolete in ("PCRE2", "NUL-safe", "Tier 2 AST", "E2E_SMELL_NO_", "E2E_SMELL_ALLOW_PROJECT_ESLINT"):
-            assert obsolete not in translated, (path, obsolete)
+            assert obsolete not in text, (path, obsolete)
 
 
-def assert_node_scanner_docs(workflow: str, readme: str) -> None:
+def assert_node_scanner_docs(workflow: str, guide: str) -> None:
     # Match contract concepts independently rather than pinning paragraph wording.
-    for surface, label in ((workflow, "scanner workflow"), (readme, "README")):
+    for surface, label in ((workflow, "scanner workflow"), (guide, "scanner guide")):
         for concept in ("Node.js 22", "TypeScript", "--format json", "--report-file <new-file>",
                         "--project-eslint --trust-project", "--fail-on", "p0-candidate", "INCOMPLETE"):
             assert concept in surface, (label, concept)

@@ -309,6 +309,12 @@ mutate "$file" "| #1 |" "| #99 |"
 assert_fails "Check 1b — docs missing QR id" "missing rows for Quick Reference ids"
 restore "$file"
 
+# Case 2a: a P2 id under the P0 table of the catalog (Check 2)
+backup "$file"
+mutate "$file" "| #1 |" "| #11 |"
+assert_fails "Check 2 — docs P0 row with P2 id" "#11 under P0 but Quick Reference says"
+restore "$file"
+
 # Case 2b: malformed docs taxonomy row — ID/severity parity can pass while
 # the public Markdown row drops its rationale/action columns.
 file="docs/e2e-test-smells.md"
@@ -349,24 +355,24 @@ restore "$file"
 # table. Reviewer-informed maintenance is deliberately tracked separately.
 file="docs/roadmap.md"
 backup "$file"
-mutate "$file" "**Merged:** 16 upstream PRs" "**Merged:** 17 upstream PRs"
+mutate "$file" "**Merged:** 20 upstream PRs" "**Merged:** 21 upstream PRs"
 assert_fails \
   "Check 1e — roadmap merged summary matches table rows" \
-  "Merged summary count 17 does not match 16 table rows"
+  "Merged summary count 21 does not match 20 table rows"
 restore "$file"
 
 # Case 2g: an open maintenance cleanup must not inflate the false-green
 # campaign's In-review count.
 file="docs/roadmap.md"
 backup "$file"
-mutate "$file" "**In review:** 5 active/open upstream PRs" "**In review:** 6 active/open upstream PRs"
+mutate "$file" "**In review:** 12 active/open upstream PRs" "**In review:** 13 active/open upstream PRs"
 assert_fails \
   "Check 1e — roadmap maintenance stays outside in-review count" \
-  "In review summary count 6 does not match 5 table rows"
+  "In review summary count 13 does not match 12 table rows"
 restore "$file"
 
-# Case 2h: the canonical README merged-fixes table must name the same merged PRs as
-# the roadmap, not merely carry the same row count.
+# Case 2h: every PR in the README merged-fixes table must be a merged entry in
+# the roadmap.
 file="README.md"
 backup "$file"
 mutate \
@@ -375,29 +381,25 @@ mutate \
   "https://github.com/storybookjs/storybook/pull/34142"
 assert_fails \
   "Check 1e — README merged PR URLs match roadmap" \
-  "README.md: merged PR URL set differs from docs/roadmap.md"
+  "README.md: merged PR URLs must be merged entries in docs/roadmap.md"
 restore "$file"
 
-# Case 2h2: the section splits the PRs into a visible top-5 table and a
-# collapsed table; a PR in the collapsed table is still part of the checked set.
+# Case 2h2: the README shows a few merged fixes and must link to the full list.
 file="README.md"
 backup "$file"
-mutate \
-  "$file" \
-  "https://github.com/QwikDev/qwik/pull/8777" \
-  "https://github.com/QwikDev/qwik/pull/8778"
+mutate "$file" "](docs/roadmap.md#merged)" "](docs/roadmap.md)"
 assert_fails \
-  "Check 1e: README collapsed merged-fixes rows match roadmap" \
-  "README.md: merged PR URL set differs from docs/roadmap.md"
+  "Check 1e: README links to the full merged list" \
+  "README.md: Merged upstream fixes must link to docs/roadmap.md#merged"
 restore "$file"
 
 # Case 2i: the badge is a public count claim and must follow the roadmap table.
 file="README.md"
 backup "$file"
-mutate "$file" "merged_PRs-16-" "merged_PRs-17-"
+mutate "$file" "merged_PRs-20-" "merged_PRs-21-"
 assert_fails \
   "Check 1e — README merged badge matches roadmap" \
-  "README.md merged badge 17 does not match roadmap 16"
+  "README.md merged badge 21 does not match roadmap 20"
 restore "$file"
 
 # Case 2j: the benchmark status repeats the merged-fix count and must not drift.
@@ -405,11 +407,11 @@ file="benchmarks/STATUS.md"
 backup "$file"
 mutate \
   "$file" \
-  "Findings have contributed to **16 merged upstream PRs**" \
-  "Findings have contributed to **17 merged upstream PRs**"
+  "Findings have contributed to **20 merged upstream PRs**" \
+  "Findings have contributed to **21 merged upstream PRs**"
 assert_fails \
   "Check 1e — benchmark status merged count matches roadmap" \
-  "benchmarks/STATUS.md merged count 17 does not match roadmap 16"
+  "benchmarks/STATUS.md merged count 21 does not match roadmap 20"
 restore "$file"
 
 # Case 2k: even a coordinated 6 -> 7 count change cannot classify the ToolJet
@@ -433,8 +435,8 @@ end = next(
 lines.insert(end - 1, row)
 text = "\n".join(lines) + "\n"
 text = text.replace(
-    "**In review:** 5 active/open upstream PRs",
-    "**In review:** 6 active/open upstream PRs",
+    "**In review:** 12 active/open upstream PRs",
+    "**In review:** 13 active/open upstream PRs",
     1,
 )
 path.write_text(text, encoding="utf-8")
@@ -451,7 +453,7 @@ file="docs/roadmap.md"
 backup "$file"
 mutate \
   "$file" \
-  "https://github.com/hcengineering/platform/pull/10922" \
+  "https://github.com/Kong/insomnia/pull/10405" \
   "https://github.com/TanStack/router/pull/7616"
 assert_fails \
   "Check 1e — in-review rows require distinct PR URLs" \
@@ -478,28 +480,37 @@ file="docs/roadmap.md"
 backup "$file"
 mutate \
   "$file" \
-  "- **Closed without merge:** 5." \
-  "- **Closed without merge:** 6."
+  "- **Closed without merge:** 7." \
+  "- **Closed without merge:** 8."
 assert_fails \
   "Check 1e — closed summary count must match its table rows" \
-  "Closed without merge summary count 6 does not match 5 table rows"
+  "Closed without merge summary count 8 does not match 7 table rows"
 restore "$file"
 
 # Case 2m: translated badges repeat the public merged count and must remain
 # bound to the roadmap just like the canonical README badge.
 file="README.ko.md"
 backup "$file"
-mutate "$file" "merged_PRs-16-" "merged_PRs-17-"
+mutate "$file" "merged_PRs-20-" "merged_PRs-21-"
 assert_fails \
   "Check 1e — localized merged badge matches roadmap" \
-  "README.ko.md merged badge 17 does not match roadmap 16"
+  "README.ko.md merged badge 21 does not match roadmap 20"
+restore "$file"
+
+# Case 2m2: the in-review count in a README must follow the roadmap.
+file="README.md"
+backup "$file"
+mutate "$file" "12 more are in review" "13 more are in review"
+assert_fails \
+  "Check 1e: README in-review count matches roadmap" \
+  "README.md in-review counts ['13'] do not match roadmap 12"
 restore "$file"
 
 # Case 2n: translated visible prose must not drift while its badge stays
 # correct. The localized merged-fix claim is part of the public count surface.
 file="README.ko.md"
 backup "$file"
-mutate "$file" "PR **16건이" "PR **17건이"
+mutate "$file" "PR **20건이" "PR **21건이"
 assert_fails \
   "Check 1e — localized merged prose matches roadmap" \
   "README.ko.md merged prose counts"
@@ -511,18 +522,18 @@ file="docs/roadmap.md"
 backup "$file"
 mutate \
   "$file" \
-  "- **Merged:** 16 upstream PRs accepted in real projects." \
-  $'- **Merged:** 16 upstream PRs accepted in real projects.\n- **Merged:** 17 upstream PRs accepted in real projects.'
+  "- **Merged:** 20 upstream PRs accepted in real projects." \
+  $'- **Merged:** 20 upstream PRs accepted in real projects.\n- **Merged:** 21 upstream PRs accepted in real projects.'
 assert_fails \
   "Check 1e — roadmap summary must be unique" \
   "expected exactly one Merged summary count, found 2"
 restore "$file"
 
-# Case 3: README severity placement — relabel a P2 item under P0 table (Check 3)
+# Case 3: the README must link to the pattern catalog it no longer repeats (Check 3)
 file="README.md"
 backup "$file"
-mutate "$file" "| 1 | **Name-assertion mismatch**" "| 11 | **Name-assertion mismatch**"
-assert_fails "Check 3 — README P0 row with P2 id" "Quick Reference severity is P2"
+mutate_all "$file" "](docs/e2e-test-smells.md)" "](docs/e2e-smells.md)"
+assert_fails "Check 3 — README links to the pattern catalog" "README.md: missing link to docs/e2e-test-smells.md"
 restore "$file"
 
 # Case 4: pattern-reference.md severity placement — relabel a P2 id under P0 section (Check 3b)
@@ -931,27 +942,13 @@ mutate "$file" "## skill 설치" "###skill-설치-변조"
 assert_fails "README i18n parity — section drift in README.ko.md" "README i18n parity: README.ko.md has"
 restore "$file"
 
-# The four shortened scanner transcripts preserve the same actionable fixture lines.
-file="README.ko.md"
+# The landing page stays short; details belong in docs/.
+file="README.md"
 backup "$file"
-mutate \
-  "$file" \
-  "Summary: 2 total hit(s), 2 P0" \
-  "Summary: 2 total hit(s), 1 P0"
+python3 -c 'import sys; open(sys.argv[1], "a", encoding="utf-8").write("padding " * 1000)' "$file"
 assert_fails \
-  "README i18n parity — scanner transcript stays reproducible" \
-  "README.ko.md scanner transcript must preserve the current P0 finding and summary output"
-restore "$file"
-
-file="README.ja.md"
-backup "$file"
-mutate \
-  "$file" \
-  '"login.spec.ts":6: #4f' \
-  '"login.spec.ts":7: #4f'
-assert_fails \
-  "README i18n parity — localized scanner transcript matches canonical bytes" \
-  "README.ja.md scanner transcript differs from README.md"
+  "README size — details stay in docs" \
+  "README.md exceeds 24000 bytes"
 restore "$file"
 
 # The bundled scripts are POSIX-oriented; native Windows support must not be
@@ -1009,7 +1006,7 @@ restore "$file"
 # false-green walkthrough in every language.
 file="README.md"
 backup "$file"
-mutate "$file" " ([all 16](#merged-upstream-fixes))" ""
+mutate "$file" " ([details](#merged-upstream-fixes))" ""
 assert_fails \
   "README i18n parity — merged-fixes proof link stays above first example" \
   "README i18n parity: README.md Merged upstream fixes link must appear before What a false green looks like"
@@ -1017,7 +1014,7 @@ restore "$file"
 
 file="README.ko.md"
 backup "$file"
-mutate "$file" " ([16개 전체](#merged-upstream-fixes))" ""
+mutate "$file" "([자세히](#merged-upstream-fixes))" ""
 assert_fails \
   "README i18n parity — localized merged-fixes proof link stays above first example" \
   "README i18n parity: README.ko.md merge된 upstream 수정 link must appear before false green의 모습"
@@ -1312,7 +1309,7 @@ assert_fails \
   "docs/scanner-cli.md:5: pins 0.0.1, expected release ${release}"
 restore "$file"
 
-file="README.md"
+file="docs/installation.md"
 backup "$file"
 mutate_all "$file" \
   "npx --no-install playwright init-agents --loop=codex" \
@@ -1322,7 +1319,7 @@ assert_fails \
   "README.md install section missing tokens"
 restore "$file"
 
-file="README.ko.md"
+file="docs/installation.md"
 backup "$file"
 mutate "$file" \
   "codex plugin add e2e-skills@voidmatcha" \
@@ -1330,7 +1327,7 @@ mutate "$file" \
 bash scripts/dev/install-codex-agents.sh"
 assert_fails \
   "README install — a removed dedicated-agent installer is rejected" \
-  "README.ko.md still documents removed install path"
+  "README.md still documents removed install path"
 restore "$file"
 
 file="docs/installation.md"
@@ -1362,25 +1359,6 @@ for file in README.ko.md README.ja.md README.zh-cn.md; do
     "$file missing installation guide link"
   restore "$file"
 done
-
-# The translated taxonomy tables must retain the canonical pattern IDs and
-# severities.
-for file in README.ko.md README.ja.md README.zh-cn.md; do
-  backup "$file"
-  mutate "$file" "| 12 |" "| 12x |"
-  assert_fails \
-    "README i18n taxonomy — $file pattern ID drift" \
-    "$file pattern ID/severity contract differs from README.md"
-  restore "$file"
-done
-
-file="README.ko.md"
-backup "$file"
-mutate "$file" "#### P1:" "#### P0:"
-assert_fails \
-  "README i18n taxonomy — severity drift" \
-  "README.ko.md pattern ID/severity contract differs from README.md"
-restore "$file"
 
 # Translation contract snapshots protect a small set of safety and scope claims.
 # They do not assess translation quality. Changing the visible protected prose
@@ -1415,16 +1393,14 @@ restore "$file"
 # The scanner trust disclosure must preserve the narrow read-scope exception:
 # findings stay under the requested path, while provenance resolution may read
 # relative fixture/support imports elsewhere in the same containing project.
-for file in README.ko.md README.ja.md README.zh-cn.md; do
-  backup "$file"
-  mutate "$file" "fixture/support" "fixture/helper"
-  assert_fails \
-    "README i18n scanner read scope — $file provenance exception drift" \
-    "$file protected scanner read-scope contract"
-  restore "$file"
-done
+file="docs/scanner-cli.md"
+backup "$file"
+mutate "$file" "fixture/support" "fixture/helper"
+assert_fails \
+  "README i18n scanner read scope — provenance exception drift" \
+  "docs/scanner-cli.md protected scanner read-scope contract"
+restore "$file"
 
-file="README.zh-cn.md"
 backup "$file"
 mutate \
   "$file" \
@@ -1432,7 +1408,7 @@ mutate \
   "<!-- README-I18N-CONTRACT:SCANNER-READ-SCOPE:REMOVED -->"
 assert_fails \
   "README i18n scanner read scope — missing protected block fails" \
-  "README.zh-cn.md missing or duplicated protected scanner read-scope contract"
+  "docs/scanner-cli.md missing or duplicated protected scanner read-scope contract"
 restore "$file"
 
 # Each translation acknowledges the exact byte revision of canonical README.md.

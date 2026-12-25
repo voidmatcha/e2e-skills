@@ -58,7 +58,7 @@ The [3.0.0 validation record](https://huggingface.co/datasets/voidmatcha/e2e-ski
 
 ## Does it work on large test suites?
 
-Yes. From 3.10.1 the reviewer is meant to read every spec whole (one measured run read 24 of 26), so cost grows with the suite: in one Sonnet run on a 100-spec suite it read all 100 for $2.77, about 3 times the $0.85 of a 3.10.0 run that read only part of it. These are 3.10.1 figures, not re-measured on 3.11.0 or 3.12.0, which change what a review reads and reports. Review one directory at a time to keep cost down. If a run stops early, the report says `sampled k/N`.
+Review one directory at a time. The reviewer is told to read every spec in scope whole, so cost grows with the suite. The 3.12.0 skill was measured only on folders of up to 8 spec files, where it used 0.87 to 1.16 times the output tokens of the same agent without it ([method and limits](benchmarks/reviewer-short-skill-20261224.md)); large suites were not measured. For scale, the longer 3.10.1 skill read a 100-spec suite for $2.77 in one Sonnet run. The report lists any spec the reviewer did not read whole.
 
 ## Does it run my tests or change my code?
 

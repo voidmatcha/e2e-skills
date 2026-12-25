@@ -20,9 +20,10 @@ This page tracks self-selected upstream contributions and future candidates. Mer
 
 ## Cadence and status
 
-- **Merged:** 16 upstream PRs accepted in real projects.
-- **In review:** 5 active/open upstream PRs.
-- **Closed without merge:** 5. Recorded below rather than dropped; the merge count above is meaningless without them.
+- **Merged:** 20 upstream PRs accepted in real projects.
+- **In review:** 12 active/open upstream PRs.
+- **Closed without merge:** 7. Recorded below rather than dropped; the merge count above is meaningless without them.
+- **Candidates:** about 370 suspected false-green tests recorded by 2026-12-24, including those already submitted. Most come from reading code and have not been confirmed by running the application, so this is a work queue, not a result. The plan is to reproduce a candidate before proposing it and to submit a few at a time; many will be dropped on the way.
 - **Generated ledger:** the counts above cover this hand-curated page. [Field review v1](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks/blob/2992d57564bb5b0d7eae0650a64f392481211d41/snapshots/git-93afd3b105b869b15589634c88676230c7d92254/benchmarks/field-review-v1/README.md) is generated from GitHub for every pull request whose body names the skill and currently records more submissions, merges, and rejections than this page lists. Neither is complete: this page omits some marked pull requests, and the ledger cannot see an unmarked one such as [calcom/cal.diy#28486](https://github.com/calcom/cal.diy/pull/28486).
 - **Upstream tooling:** the always-passing-Locator-assertion smell (`#4f`) was contributed to the official [`eslint-plugin-playwright`](https://github.com/mskelton/eslint-plugin-playwright) as the `no-unnecessary-assertions` rule ([mskelton/eslint-plugin-playwright#470](https://github.com/mskelton/eslint-plugin-playwright/pull/470), merged), and a Cypress rule with the same name followed in `eslint-plugin-cypress` 7.2.0 ([cypress-io/eslint-plugin-cypress#400](https://github.com/cypress-io/eslint-plugin-cypress/pull/400), merged) as an assertion-clarity check, not a `#4f` equivalent. Both are tracked separately from the test-fix count below.
 - **Queue policy:** prefer high-signal P0 silent-pass fixes; accept concrete P1 sequencing or diagnostics fixes without relabeling them as P0 evidence, and avoid padding with subjective P1/P2 style findings.
@@ -37,6 +38,7 @@ Selected merged PRs below are sorted roughly by repository recognition, not chro
 | Storybook | ★90.4k | [storybookjs/storybook#34141](https://github.com/storybookjs/storybook/pull/34141) | Missing `await` on `fill()` / `blur()`, discarded `isVisible()` checks | Playwright promises must be awaited, and `isVisible()` is a point-in-time query, not a web-first assertion. |
 | code-server | ★78.1k | [coder/code-server#7845](https://github.com/coder/code-server/pull/7845) | `it.only` silently skipped tests for months, plus matcher-less `expect()`, dangling locators, and one-shot visibility reads | Focused-test leaks remove coverage without failing CI; weak checks hide inside the green suite. |
 | Strapi | ★72.5k | [strapi/strapi#26630](https://github.com/strapi/strapi/pull/26630) | Discarded `isVisible()` / `isHidden()` / `isEnabled()` reads and unawaited clicks | Discarded boolean reads assert nothing, even when they look like the test's main contract. |
+| Vaultwarden | ★73.3k | [dani-garcia/vaultwarden#8140](https://github.com/dani-garcia/vaultwarden/pull/8140) | Wrong Send password, wrong authenticator code, recovery-code login and a removed emergency contact were not checked against the server | For a security feature, test the refusal as well as the success. |
 | Ghost | ★54.1k | [TryGhost/Ghost#28712](https://github.com/TryGhost/Ghost/pull/28712) | Promise-valued disabled-state checks passed without proving button state | Async state checks need awaited web-first assertions. |
 | Cal.com | ★45.8k | [calcom/cal.diy#28486](https://github.com/calcom/cal.diy/pull/28486) | Weak assertions and hard waits in E2E tests | Replacing timing sleeps with web-first checks makes the test fail on real regressions. |
 | Bruno | ★45.2k | [usebruno/bruno#8317](https://github.com/usebruno/bruno/pull/8317) | WebSocket visibility assertion was not awaited | Floating assertions race later work and normally surface rejection with degraded attribution. |
@@ -50,16 +52,26 @@ Selected merged PRs below are sorted roughly by repository recognition, not chro
 | Apache Zeppelin | ★6.7k | [apache/zeppelin#5180](https://github.com/apache/zeppelin/pull/5180) | `toBeGreaterThanOrEqual(0)` and `toBeAttached()` on static elements always passed; `if (isVisible) { expect() }` silently skipped | An assertion that cannot fail is not coverage, and a guarded assertion removes coverage without failing. |
 | ngx-bootstrap | ★5.5k | [valor-software/ngx-bootstrap#6854](https://github.com/valor-software/ngx-bootstrap/pull/6854) | Guarded tab-presence checks replaced with real assertions; the spec moved into the docs e2e project so CI runs it (maintainer follow-up to #6820, original commit kept) | A guarded assertion that never runs is not coverage, and a spec no runner picks up proves nothing. |
 | module-federation/core | ★2.6k | [module-federation/core#4826](https://github.com/module-federation/core/pull/4826) | Redundant blanket `uncaught:exception` suppression removed from a Cypress spec | Blanket exception handlers swallow real app errors; suppress only the specific expected error, with a comment. |
+| slink | ★1.6k | [andrii-kryvoviaz/slink#261](https://github.com/andrii-kryvoviaz/slink/pull/261) | The logout test passed even when the refresh token was never revoked | Logout clears the browser's cookies, so ask the server whether the old token still works. |
+| Apache StreamPipes | ★0.8k | [apache/streampipes#5402](https://github.com/apache/streampipes/pull/5402) | The disable test never checked that the notification had appeared first | An absence check needs proof that the thing was present before. |
+| Apache SkyWalking Horizon UI | ★27 | [apache/skywalking-horizon-ui#231](https://github.com/apache/skywalking-horizon-ui/pull/231) | A comparison test counted requests without requiring a successful one for the pinned service; a failed save confirmation was swallowed | Count successful results for the thing under test, and never swallow a failing assertion. |
 
 ## In review
 
 | Repository | ★ | PR | Status | Anti-pattern family |
 |------------|----|----|--------|---------------------|
-| hcengineering/platform | ★26.3k | [hcengineering/platform#10922](https://github.com/hcengineering/platform/pull/10922) | Open | `expect(locator).toBeDefined()` checks replaced with `toBeVisible()`. |
 | TanStack Router | ★14.7k | [TanStack/router#7616](https://github.com/TanStack/router/pull/7616) | Open | Always-passing E2E assertions and missing awaits. |
 | Rocket.Chat | ★46.1k | [RocketChat/Rocket.Chat#41792](https://github.com/RocketChat/Rocket.Chat/pull/41792) | Open | Imported users and rooms were never asserted in the import e2e tests. |
 | Kong Insomnia | ★40.0k | [Kong/insomnia#10405](https://github.com/Kong/insomnia/pull/10405) | Open | Prompt template tag visibility was not asserted in the smoke test. |
-| DefGuard | ★2.7k | [DefGuard/defguard#4145](https://github.com/DefGuard/defguard/pull/4145) | Open (resubmitted against `stable/2.x` after #3146 targeted `stable/2.0.x`) | Async `find()` callback selected the wrong row; follow-up `toBeDefined()` was always true. |
+| Cal.com | ★51.1k | [calcom/cal.diy#30807](https://github.com/calcom/cal.diy/pull/30807) | Open | The change-password test ended at the 200 response; it now signs in with the new password. |
+| Payload | ★46.4k | [payloadcms/payload#20479](https://github.com/payloadcms/payload/pull/20479) | Open | Bulk delete checked how many rows were left, not which ones. |
+| Headlamp | ★7.8k | [kubernetes-sigs/headlamp#9819](https://github.com/kubernetes-sigs/headlamp/pull/9819) | Open | Pagination checked the caption, not that the rows changed. |
+| Mission Control | ★6.6k | [builderz-labs/mission-control#1049](https://github.com/builderz-labs/mission-control/pull/1049) | Open | A test named for a 409 also accepted a 200. |
+| Kan | ★6.2k | [kanbn/kan#896](https://github.com/kanbn/kan/pull/896) | Open | Removing a member checked the list, not that access ended. |
+| Apache HBase | ★5.6k | [apache/hbase#9005](https://github.com/apache/hbase/pull/9005) | Open | Website navigation and sidebar tests lacked assertions. |
+| OxiCloud | ★3.8k | [AtalayaLabs/OxiCloud#1023](https://github.com/AtalayaLabs/OxiCloud/pull/1023) | Open | Password reset checked that the dialog closed, not that the new password works. |
+| PwnDoc | ★3.0k | [pwndoc/pwndoc#777](https://github.com/pwndoc/pwndoc/pull/777) | Open | Disabling an account checked the success message, not the stored state. |
+| Tidarr | ★0.8k | [cstaelen/tidarr#983](https://github.com/cstaelen/tidarr/pull/983) | Open | The wrong-password test answered itself with a 401 and never asked the server. |
 
 ## Closed without merge
 
@@ -72,6 +84,8 @@ Every submission that closed without merging, with the reason it closed. They ar
 | Cal.com | ★45.8k | [calcom/cal.diy#28466](https://github.com/calcom/cal.diy/pull/28466) | Closed 2026-03-18; superseded by [calcom/cal.diy#28486](https://github.com/calcom/cal.diy/pull/28486), which merged and is counted above. | False-passing assertions and brittle waits. |
 | Supabase | ★104.8k | [supabase/supabase#47053](https://github.com/supabase/supabase/pull/47053) | Closed 2026-08-20 under the repository's 60-day staleness policy, unreviewed. | One-shot grid-cell text read replaced with web-first text assertion. |
 | Expo | ★50.3k | [expo/expo#46699](https://github.com/expo/expo/pull/46699) | Closed 2026-08-14 as superseded; the maintainer pointed to [expo/expo#48706](https://github.com/expo/expo/pull/48706) as where the wait-for-visible assertions landed. Not counted as a merge here. | Router E2E assertions wait for UI state instead of racing. |
+| hcengineering/platform | ★26.3k | [hcengineering/platform#10922](https://github.com/hcengineering/platform/pull/10922) | Closed 2026-12-18 by the author after a maintainer ported the commit to the project's new repository ([Platform-Collective/platform#153](https://github.com/Platform-Collective/platform/pull/153)), where it merged on 2026-10-30. Not counted as a merge here. | `expect(locator).toBeDefined()` checks replaced with `toBeVisible()`. |
+| DefGuard | ★2.7k | [DefGuard/defguard#4145](https://github.com/DefGuard/defguard/pull/4145) | Closed 2026-12-09; the maintainer called the fix correct but found the helpers unused and will remove them. | Async `find()` callback selected the wrong row; follow-up `toBeDefined()` was always true. |
 
 ## Reviewer-informed maintenance
 

@@ -27,6 +27,23 @@ Scanning does not run tests or probes. The LLM selects a candidate, supplies sou
 
 The reviewer skill includes its own scanner, so reviewing an existing project does not require this npm package. Use the unified CLI below to install skills and host agents without cloning the repository.
 
+## What a scan covers
+
+It reports mechanically confirmed findings and unconfirmed candidates; it cannot decide whether a test proves the intended behavior. The TypeScript parser is bundled, and the bundled scanner does not download tools or load project configuration by default.
+
+`INCOMPLETE` means some code was not analysed, not that tests failed, and normally means exit 2. With `--allow-incomplete`, exit 0 still does not establish a clean result. Retained candidates still need review; `P0=0` does not clear them. Use `--format json` for JSON or `--report-file <new-file>` for a private text report.
+
+Executing project ESLint with `--project-eslint --trust-project` requires explicit checkout trust and approval of the exact command.
+
+> **Read boundary.**
+> <!-- README-I18N-CONTRACT:SCANNER-READ-SCOPE:START -->
+> Bundled checks report source beneath the requested path. Framework provenance resolution may also read relative fixture/support imports elsewhere in the containing project.
+> <!-- README-I18N-CONTRACT:SCANNER-READ-SCOPE:END -->
+
+<!-- README-CONTRACT:SCANNER-EXTENSIONS:START -->
+Bundled checks read `.ts`, `.js`, `.tsx`, `.jsx`, `.mts`, `.mjs`, `.cts`, and `.cjs` sources.
+<!-- README-CONTRACT:SCANNER-EXTENSIONS:END -->
+
 ## Unified CLI
 
 The unified CLI provides `e2e-skills install`, `doctor`, `guidance`, `scan` and `check`:
