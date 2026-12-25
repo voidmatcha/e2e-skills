@@ -599,6 +599,13 @@ assert_fails "Check 7 — docs orphan detection" "$ORPHAN_BAD_FILE: orphan"
 rm -f "$ORPHAN_BAD_FILE"
 unset ORPHAN_BAD_FILE
 
+# Case 7b: the index vouches for a document only while the README links to it.
+file="README.md"
+backup "$file"
+mutate "$file" "](docs/README.md)" "](docs/faq.md)"
+assert_fails "Check 7b: docs index must be linked from the README" "docs/replay-past-bug.md: orphan"
+restore "$file"
+
 # Case 8: manifest version drift — bump .codex-plugin/plugin.json out of sync with the others
 file=".codex-plugin/plugin.json"
 backup "$file"

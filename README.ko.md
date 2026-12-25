@@ -22,16 +22,16 @@
 <a href="README.md">English</a> | <strong>한국어</strong> | <a href="README.ja.md">日本語</a> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=f7591486d7d300901592eddc97e23e7d6468006b36b8234f0a214623ded6b474; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=eb0378e78198244eec1cf80d551d76aa6702e2b8e60f578b2121505ae064934a; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **false-green 테스트**는 이름에 적힌 동작이 제대로 동작하지 않는데도 통과하는 E2E 테스트입니다(always-passing test, vacuous assertion이라고도 합니다). `e2e-skills`는 Playwright와 Cypress E2E 테스트용 오픈소스 skill 3개와 무료 command line scanner로 구성됩니다. Claude Code와 Codex에서 테스트했고, skills CLI로 50개 이상의 다른 coding agent에도 설치할 수 있습니다. 테스트에서 false-green 테스트를 찾고, 그렇게 통과할 수 없는 테스트를 작성하고 고치도록 돕습니다. 결과는 agent가 바로 처리할 수 있도록 문제마다 줄, 근거, 수정안을 담습니다.
 
-- **흔합니다.** 공개 저장소 998곳을 조사한 결과, star 1k 이상이고 사람이 관리하는 인기 프로젝트 약 20곳 중 1곳에, 로그인, 결제, 데이터 삭제 같은 핵심 흐름을 검사하는 false-green 테스트가 있습니다. 그중 7곳에서는 일부러 기능이 동작하지 않게 바꿔 봤는데도 테스트가 계속 통과했습니다([방법과 한계](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)).
+**틀린 2FA 코드로도 로그인됐습니다. 로그아웃한 뒤에도 복사해 둔 세션 토큰이 살아 있었습니다. 그런데도 테스트는 모두 통과했습니다.** 오픈소스 프로젝트 두 곳의 로컬 사본에서 일부러 기능을 고장 내 확인한 결과이며, 강화한 테스트는 두 곳 모두 merge됐습니다([무엇을 고장 냈는지 보기](#false-green의-모습)).
+
+- **흔합니다.** 2026년 11월에 공개 저장소 998곳을 조사했습니다. 그중 star 1k 이상이고 주로 사람이 관리하는 프로젝트는 274곳이었고, 15곳(약 20곳 중 1곳)에 로그인, 결제, 데이터 삭제 같은 핵심 흐름을 검사하는 false-green 테스트가 있었습니다. 이 15곳 중 7곳에서는 일부러 기능을 고장 냈는데도 테스트가 계속 통과했습니다([방법과 한계](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)).
 - **피해가 큰 문제부터 보여줍니다.** 저장소 20곳을 Codex 모델 두 개로 40번 리뷰했을 때, 리뷰 skill은 이미 알고 있던 허점을 상위 3개 안에 28번 올렸고, skill이 없는 같은 agent는 12번 올렸습니다. 허점을 찾은 횟수는 똑같이 34번이고 비용도 비슷했습니다([방법과 한계](docs/benchmarks/reviewer-short-skill-20261224.md)).
 - **scanner에는 AI가 필요 없습니다.** 실패할 수 없는 검사를 로컬이나 CI에서 찾아 주고, 같은 코드에는 같은 결과를 냅니다. 측정에서 3.12.0은 3.11.0보다 2~3배 빨랐습니다([변경 기록](CHANGELOG.md)).
 - **maintainer가 수정을 받아들였습니다.** 리뷰 결과로 Storybook, code-server, Strapi, Vaultwarden, Ghost 등에서 PR 20개가 merge됐습니다([자세히](#merged-upstream-fixes)).
-
-실태 조사는 2026년 11월에 했습니다.
 
 **함께 쓰기 좋습니다.** best-practice skill과 Playwright 공식 test agent는 테스트 작성을 돕고, `e2e-skills`는 이미 있는 테스트를 검사합니다. 그 agent가 만든 테스트도 포함됩니다. `eslint-plugin-playwright`, `eslint-plugin-cypress`와도 함께 씁니다.
 
@@ -141,23 +141,41 @@ P0은 기능이 제대로 동작하지 않아도 테스트가 통과할 수 있�
 
 ## false green의 모습
 
+로컬 사본에서 아래 기능을 하나씩 일부러 고장 냈습니다. 원래 테스트는 그대로 통과했습니다.
+
+| 고장 낸 기능 | 테스트 결과 | 수정 |
+| --- | --- | --- |
+| 2단계 인증이 **틀린 코드**를 받아 줌 | ✅ 통과 | [Vaultwarden](https://github.com/dani-garcia/vaultwarden/pull/8140) (merge됨) |
+| 비밀번호로 보호한 공유 링크가 **틀린 비밀번호**로 열림 | ✅ 통과 | [Vaultwarden](https://github.com/dani-garcia/vaultwarden/pull/8140) (merge됨) |
+| 삭제한 비상 연락처가 **여전히 금고 접근을 요청할 수 있음** | ✅ 통과 | [Vaultwarden](https://github.com/dani-garcia/vaultwarden/pull/8140) (merge됨) |
+| 로그아웃한 뒤에도 **예전 세션 토큰이 계속 작동함** | ✅ 통과 | [slink](https://github.com/andrii-kryvoviaz/slink/pull/261) (merge됨) |
+
+앱에 이런 버그가 있었던 것은 아닙니다. 버그가 생겨도 테스트가 알아채지 못한다는 뜻입니다. 로그아웃 테스트는 이렇게 고쳤습니다(줄인 코드):
+
 ```diff
-- expect(page.getByText('Welcome back')).toBeDefined()
-+ await expect(page.getByText('Welcome back')).toBeVisible()
+  await logOut(page);
+  // 전: 로그아웃하면 이 브라우저의 쿠키가 지워지므로, 서버가 세션을 끝내지 않아도 통과합니다.
+  await page.goto('/profile');
+  await expect(page).toHaveURL(/login/);
++ // 후: 예전 토큰이 아직 작동하는지 서버에 물어봅니다.
++ const res = await request.post('/api/auth/refresh', { data: { refresh_token: oldToken } });
++ expect(res.status()).toBe(400);
 ```
 
-첫 줄은 Locator 객체가 있는지만 확인하므로 항상 참입니다. 실제 사례는 이보다 눈에 덜 띕니다(식별자는 바꿨습니다):
+아예 실패할 수 없는 테스트도 있습니다(식별자는 바꿨습니다):
 
 ```ts
+// 항상 참입니다. Locator 객체는 언제나 있습니다.
+expect(page.getByText('Welcome back')).toBeDefined();
+
 // URL을 받았을 때만 token을 검사합니다. 지금 코드로는 URL을 받는 일이 없습니다.
 if (signedUrl) expect(new URL(signedUrl).searchParams.get('token')).toBe(SCOPED_TOKEN);
 
 // "메일이 발송되지 않았다"는 검사입니다. catch가 실패하는 expect까지 삼킵니다.
 try { await findMail({ to: user.email }); expect(false).toBeTruthy(); } catch {}
-
-// regression이 생길 때만 정확히 건너뛰는 regression 방지 검사입니다.
-if (await chart.isVisible().catch(() => false)) await expect(page.getByText(/render error/i)).toHaveCount(0);
 ```
+
+scanner는 두 번째 묶음 같은 코드 모양을 찾습니다. 첫 번째 묶음은 코드를 읽고 판단해야 하며, `e2e-reviewer`가 모든 테스트에 던지는 질문이 바로 이것입니다. 서버가 성공이라고만 답하고 아무것도 하지 않아도 이 테스트는 통과할까요?
 
 목록에는 이런 패턴 24개가 있습니다([목록](docs/e2e-test-smells.md)).
 
@@ -245,32 +263,12 @@ jobs:
 
 ## 더 알아보기
 
-- [자주 묻는 질문](docs/faq.md)(영어): ESLint, best-practice skill과의 비교, 정확도와 비용 근거, 큰 테스트 묶음, 지원하는 agent와 플랫폼
-- [설치와 설정](docs/installation.md): 모든 host, plugin 설치, 테스트 생성 설정, 메모, 문제 해결
-- [scanner와 GitHub Action](docs/scanner-cli.md): 옵션, 종료 코드, INCOMPLETE, CI
-- [False-green 사례집](docs/false-green-casebook.md): merge된 upstream 수정에서 뽑은 10가지 모양과 공개된 diff, 항상 통과했던 이유
-- [E2E test smell 24개](docs/e2e-test-smells.md): 패턴 목록, 그리고 [AI가 쓴 테스트 리뷰 가이드](docs/review-ai-generated-e2e-tests.md)
-- 방법 안내(영어): [Playwright와 Cypress에 쓸 Claude Code·Codex 스킬 비교](docs/claude-code-codex-skills-for-playwright-cypress.md), [테스트가 실제로 버그를 잡는지 확인하기](docs/do-my-e2e-tests-catch-bugs.md), [Playwright E2E 테스트의 mutation testing](docs/mutation-testing-playwright-e2e.md), [AI agent로 flaky 테스트 디버깅하기](docs/debug-flaky-e2e-tests-with-ai-agent.md), [항상 통과하는 테스트를 잡는 linter](docs/eslint-front-door.md#is-there-a-linter-for-playwright-or-cypress-tests-that-always-pass)
-- [근거와 한계](docs/benchmarks/false-green-evidence-20261127.md): 빈도, holdout, 검출, 오탐, 비용. [벤치마크 현황과 실패 결과](benchmarks/STATUS.md)
-- 발표: [Can You Trust E2E Tests That Pass?](https://voidmatcha.art/talks/awskrug-e2e-2026-en)(AWSKRUG 프론트엔드 밋업), [Green Isn’t Proof](https://voidmatcha.art/talks/react-day-berlin-2026-en)(React Day Berlin 2026)
-
-<details>
-<summary>추가 참고 자료</summary>
-
-- [선택 사항: 테스트 작성 메모](docs/test-authoring-memo.md)와 [근거 기록](docs/benchmarks/test-authoring-memo-v1.md)
-- [선택 사항: 테스트 실패 정책](docs/test-failure-policy.md)과 [측정 요약](docs/benchmarks/test-failure-policy-v1.md)
-- [오픈소스 E2E 테스트 묶음의 false-green 테스트 조사(2026-11-26)](docs/benchmarks/oss-false-green-audit-20261126.md)
-- [실제 과거 버그 하나 재현하기](docs/replay-past-bug.md): 프로젝트가 이미 고친 버그를 테스트가 잡아내는지 확인합니다
-- [규칙 자체 감사](docs/rule-self-audit.md)
-- [오픈소스 사례 연구](docs/case-studies.md)
-- [과거 벤치마크 전체 보관본(Hugging Face 데이터셋)](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks)
-- [외부 연구 근거 원장](docs/llm-generated-e2e-test-evidence.md)
-- [로컬 E2E 규칙 브리지와 권장 lint](docs/installation.md#optional-project-lint)
-- [로드맵](docs/roadmap.md)
-- [ESLint를 첫 관문으로](docs/eslint-front-door.md)
-- 데모 영상 [MP4](docs/assets/demo.mp4)
-
-</details>
+- [설치와 설정](docs/installation.md)
+- [scanner와 CI](docs/scanner-cli.md)
+- [패턴 24개](docs/e2e-test-smells.md)
+- [근거와 한계](docs/benchmarks/false-green-evidence-20261127.md)
+- [자주 묻는 질문](docs/faq.md)
+- [전체 문서, 안내서, 발표](docs/README.md)
 
 ## 기여
 

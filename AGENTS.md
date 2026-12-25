@@ -185,7 +185,7 @@ When you bump the bundle version, touch all three manifests in one commit. The d
 
 ## What Not to Do
 
-- Do **not** add new file types under `docs/` without linking them from `README.md` or referencing them from a CI script — the docs orphan check will fail.
+- Do **not** add new file types under `docs/` without linking them from `docs/README.md` (the full index; the root README links only what most readers need) or referencing them from a CI script — the docs orphan check will fail.
 - Do **not** silently change a pattern ID or severity. Downstream evals and OSS adopters depend on them.
 - Do **not** introduce out-of-scope framework code paths. Skills must say "out of scope" rather than emit half-working examples for Selenium/WebdriverIO/etc.
 - Do **not** push commits without running `/bin/bash -p scripts/ci/ci-local.sh`.

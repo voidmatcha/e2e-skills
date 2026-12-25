@@ -21,16 +21,16 @@
 <p align="center">
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <a href="README.ja.md">日本語</a> | <strong>简体中文</strong>
 </p>
-<!-- README-CANONICAL-REVISION: sha256=f7591486d7d300901592eddc97e23e7d6468006b36b8234f0a214623ded6b474; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=eb0378e78198244eec1cf80d551d76aa6702e2b8e60f578b2121505ae064934a; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **false green 测试**指的是，即使它所命名的行为已经损坏，测试仍然通过的端到端测试（也称为 always-passing test 或 vacuous assertion）。`e2e-skills` 提供三个面向 Playwright 和 Cypress 端到端（E2E）测试的开源 skill，已在 Claude Code 和 Codex 上测试，也可以通过 skills CLI 安装到 50 多种其他 AI 编程 agent，另附一个免费的命令行 scanner。它们帮你找出测试集中的 false green 测试，并协助编写和修复不会这样通过的测试。每条发现都写给 agent 直接处理：包含行号、证据和修复方法。
 
-- **它们很常见。** 在对 998 个公开仓库的调查中，主要由人维护的热门项目（1k+ star）约每 20 个就有 1 个存在检验登录、支付或数据删除等关键流程的 false green 测试；其中 7 个项目里，我们弄坏了功能，测试依然是绿的（[方法与局限](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)）。
+**错误的 2FA 验证码也能登录。退出登录后，复制的会话令牌依然有效。而两个测试都通过了。** 这是我们在两个开源项目的本地副本中故意弄坏功能后得到的结果；加强后的测试都已被合并（[看看我们弄坏了什么](#false-green-是什么样子)）。
+
+- **它们很常见。** 2026 年 11 月，我们调查了 998 个公开仓库。其中主要由人维护的热门项目（1k+ star）有 274 个，15 个（约每 20 个中有 1 个）存在检验登录、支付或数据删除等关键流程的 false green 测试。在这 15 个中的 7 个里，我们弄坏了功能，测试依然是绿的（[方法与局限](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)）。
 - **危害最大的问题排在最前。** 我们用两个 Codex 模型对 20 个仓库共做了 40 次审查：审查 skill 有 28 次把已知漏洞列入前三，不使用 skill 的同一 agent 只有 12 次。两者找到漏洞的次数同为 34 次，成本也相近（[方法与局限](docs/benchmarks/reviewer-short-skill-20261224.md)）。
 - **scanner 不需要 AI。** 它在本地或 CI 中找出不可能失败的检查，相同的代码得到相同的结果。在我们的测量中，3.12.0 的速度是 3.11.0 的 2 到 3 倍（[变更记录](CHANGELOG.md)）。
 - **维护者合并了这些修复。** 这些发现促成了 20 个已合并的 pull request，涉及 Storybook、code-server、Strapi、Vaultwarden 和 Ghost 等项目（[详情](#merged-upstream-fixes)）。
-
-普遍性调查于 2026 年 11 月进行。
 
 **可以一起使用。** best-practice skill 和 Playwright 官方 test agent 帮你编写测试；`e2e-skills` 检查你已有的测试，包括这些 agent 生成的测试。它也可以与 `eslint-plugin-playwright` 和 `eslint-plugin-cypress` 一起使用。
 
@@ -140,23 +140,41 @@ P0 表示测试在功能损坏时仍能通过；P1 涉及可靠性或诊断；P2
 
 ## false green 是什么样子
 
+我们在本地副本中逐一故意弄坏了下面的功能，原来的测试依然通过。
+
+| 弄坏的功能 | 测试结果 | 修复 |
+| --- | --- | --- |
+| 双重验证接受**错误的验证码** | ✅ 通过 | [Vaultwarden](https://github.com/dani-garcia/vaultwarden/pull/8140) (已合并) |
+| 受密码保护的分享用**错误的密码**就能打开 | ✅ 通过 | [Vaultwarden](https://github.com/dani-garcia/vaultwarden/pull/8140) (已合并) |
+| 已移除的紧急联系人**仍可请求访问密码库** | ✅ 通过 | [Vaultwarden](https://github.com/dani-garcia/vaultwarden/pull/8140) (已合并) |
+| 退出登录后，**旧的会话令牌仍然有效** | ✅ 通过 | [slink](https://github.com/andrii-kryvoviaz/slink/pull/261) (已合并) |
+
+这些应用本身没有这样的 bug。问题在于，即使出现了，测试也不会发现。退出登录测试的修复如下（有删减）：
+
 ```diff
-- expect(page.getByText('Welcome back')).toBeDefined()
-+ await expect(page.getByText('Welcome back')).toBeVisible()
+  await logOut(page);
+  // 修复前：退出登录会清除此浏览器的 cookie，所以即使服务器从未结束会话，测试也会通过。
+  await page.goto('/profile');
+  await expect(page).toHaveURL(/login/);
++ // 修复后：询问服务器旧令牌是否仍然有效。
++ const res = await request.post('/api/auth/refresh', { data: { refresh_token: oldToken } });
++ expect(res.status()).toBe(400);
 ```
 
-第一行只检查 Locator 对象是否存在，这永远为真。真实案例没有这么明显（已替换标识符）：
+还有一些测试根本不可能失败（标识符已更改）：
 
 ```ts
-// 只有捕获到 URL 时才检查 token。按现有写法，URL 永远捕获不到。
+// 永远为真：Locator 对象总是存在。
+expect(page.getByText('Welcome back')).toBeDefined();
+
+// 只有取得 URL 时才检查令牌。而按现在的写法，永远不会取得。
 if (signedUrl) expect(new URL(signedUrl).searchParams.get('token')).toBe(SCOPED_TOKEN);
 
-// 检查“没有发送邮件”。失败的 expect 也会被 catch 吞掉。
+// “没有发送邮件”的检查。catch 把失败的 expect 也吞掉了。
 try { await findMail({ to: user.email }); expect(false).toBeTruthy(); } catch {}
-
-// 一个防回归检查，恰好在回归发生时被跳过。
-if (await chart.isVisible().catch(() => false)) await expect(page.getByText(/render error/i)).toHaveCount(0);
 ```
+
+scanner 寻找第二组这样的代码形态。第一组需要读代码来判断，这也正是 `e2e-reviewer` 对每个测试提出的问题：如果服务器只返回成功却什么都没做，这个测试还会通过吗？
 
 目录中收录了 24 种这样的模式（[目录](docs/e2e-test-smells.md)）。
 
@@ -244,32 +262,12 @@ jobs:
 
 ## 了解更多
 
-- [常见问题](docs/faq.md)（英文）：与 ESLint 和 best-practice skill 的比较、准确率与成本的证据、大型测试集、支持的 agent 和平台
-- [安装与设置](docs/installation.md)：所有宿主、插件方式、测试生成设置、备忘录、故障排查
-- [Scanner 和 GitHub Action](docs/scanner-cli.md)：flags、退出码、INCOMPLETE、CI
-- [False-green 案例集](docs/false-green-casebook.md)：从已合并的上游修复中整理的 10 种形态，附公开的 diff 和它为何总是通过
-- [24 个 E2E 测试异味](docs/e2e-test-smells.md)：完整目录，并附[审查 AI 生成测试](docs/review-ai-generated-e2e-tests.md)的指南
-- 操作指南（英文）：[适用于 Playwright 和 Cypress 的 Claude Code 与 Codex 技能对比](docs/claude-code-codex-skills-for-playwright-cypress.md)、[检查测试是否真的能发现缺陷](docs/do-my-e2e-tests-catch-bugs.md)、[Playwright E2E 测试的变异测试](docs/mutation-testing-playwright-e2e.md)、[用 AI 编码代理调试不稳定的测试](docs/debug-flaky-e2e-tests-with-ai-agent.md)、[检出总是通过的测试的 linter](docs/eslint-front-door.md#is-there-a-linter-for-playwright-or-cypress-tests-that-always-pass)
-- [证据与限制](docs/benchmarks/false-green-evidence-20261127.md)：出现比例、holdout、检出、误报、成本；[基准状态与负面结果](benchmarks/STATUS.md)
-- 演讲：[通过的 E2E 测试值得信任吗？](https://voidmatcha.art/talks/awskrug-e2e-2026-en)（AWSKRUG Frontend Meetup，英文）和 [Green Isn’t Proof](https://voidmatcha.art/talks/react-day-berlin-2026-en)（React Day Berlin 2026，英文）
-
-<details>
-<summary>更多参考资料</summary>
-
-- [可选的测试编写备忘](docs/test-authoring-memo.md)及其[证据记录](docs/benchmarks/test-authoring-memo-v1.md)
-- [可选的测试失败策略](docs/test-failure-policy.md)及其[测量摘要](docs/benchmarks/test-failure-policy-v1.md)
-- [开源 E2E 测试套件中的 false green 测试（2026-11-26）](docs/benchmarks/oss-false-green-audit-20261126.md)
-- [重现一个真实的历史 bug](docs/replay-past-bug.md)：检查测试能否发现项目已经修复过的 bug
-- [规则自审](docs/rule-self-audit.md)
-- [开源案例研究](docs/case-studies.md)
-- [完整历史基准冻结 snapshot（Hugging Face 数据集）](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks)
-- [外部证据台账](docs/llm-generated-e2e-test-evidence.md)
-- [本地 E2E 规则桥接与推荐 lint](docs/installation.md#optional-project-lint)
-- [路线图](docs/roadmap.md)
-- [以 ESLint 为第一道关口](docs/eslint-front-door.md)
-- 演示视频：[MP4](docs/assets/demo.mp4)
-
-</details>
+- [安装与设置](docs/installation.md)
+- [scanner 与 CI](docs/scanner-cli.md)
+- [24 种模式](docs/e2e-test-smells.md)
+- [证据与局限](docs/benchmarks/false-green-evidence-20261127.md)
+- [常见问题](docs/faq.md)
+- [全部文档、指南和演讲](docs/README.md)
 
 ## 贡献
 

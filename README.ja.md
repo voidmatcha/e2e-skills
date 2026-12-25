@@ -22,16 +22,16 @@
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <strong>日本語</strong> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=f7591486d7d300901592eddc97e23e7d6468006b36b8234f0a214623ded6b474; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=eb0378e78198244eec1cf80d551d76aa6702e2b8e60f578b2121505ae064934a; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **false-green テスト**とは、名前で示した動作が壊れていても成功する E2E（エンドツーエンド）テストのことです（always-passing test、vacuous assertion とも呼ばれます）。`e2e-skills` は、Playwright と Cypress の E2E テスト向けオープンソース skill 3 つと、無料のコマンドライン scanner です。Claude Code と Codex でテストしており、skills CLI でその他 50 以上のコーディング agent にもインストールできます。スイートの中の false-green テストを見つけ、そうならないテストの作成と修正を手伝います。指摘はエージェントがそのまま対応できるよう、行、根拠、修正案をまとめて示します。
 
-- **よくあります。** 公開リポジトリ 998 件の調査では、主に人が保守する人気プロジェクト（スター 1,000 以上）の約 20 件に 1 件が、ログイン、決済、データ削除といった重要なフローの false-green テストを抱えています。そのうち 7 件では、実際に機能を壊してもテストは成功したままでした（[方法と限界](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)）。
+**誤った 2FA コードでもログインできました。ログアウト後も、コピーしたセッショントークンは有効なままでした。それでもテストはどちらも成功しました。** 2 つのオープンソースプロジェクトのローカルコピーで、わざと機能を壊して確かめた結果です。強化したテストはどちらもマージされました（[何を壊したかを見る](#false-green-の例)）。
+
+- **よくあります。** 2026 年 11 月に公開リポジトリ 998 件を調査しました。そのうち、主に人が保守する人気プロジェクト（スター 1,000 以上）は 274 件で、15 件（約 20 件に 1 件）に、ログイン、決済、データ削除といった重要なフローの false-green テストがありました。この 15 件のうち 7 件では、実際に機能を壊してもテストは成功したままでした（[方法と限界](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)）。
 - **被害の大きい問題から示します。** 20 のリポジトリを 2 つの Codex モデルで計 40 回レビューしたところ、レビュー skill は既知の見落としを上位 3 件に 28 回挙げました。skill なしの同じエージェントでは 12 回でした。見つけた回数はどちらも 34 回で、コストも同程度です（[方法と限界](docs/benchmarks/reviewer-short-skill-20261224.md)）。
 - **scanner に AI は不要です。** 失敗しえないチェックをローカルや CI で検出し、同じコードには同じ結果を返します。測定では、3.12.0 は 3.11.0 の 2～3 倍の速さでした（[変更履歴](CHANGELOG.md)）。
 - **maintainer が修正をマージしました。** 検出結果は、Storybook、code-server、Strapi、Vaultwarden、Ghost などのプロジェクトで 20 件の pull request のマージにつながりました（[詳細](#merged-upstream-fixes)）。
-
-実態調査は 2026 年 11 月に行いました。
 
 **併用できます。** best-practice skill や Playwright 公式の test agent はテストを書く手助けをし、`e2e-skills` はすでにあるテストを、それらの agent が生成したものも含めて検査します。`eslint-plugin-playwright` や `eslint-plugin-cypress` とも併用できます。
 
@@ -141,23 +141,41 @@ P0 は機能が壊れても成功し得るテスト、P1 は信頼性や診断�
 
 ## false green の例
 
+ローカルコピーで、次の機能を 1 つずつわざと壊しました。元のテストは成功したままでした。
+
+| 壊した機能 | テストの結果 | 修正 |
+| --- | --- | --- |
+| 2 要素認証が**誤ったコード**を受け付ける | ✅ 成功 | [Vaultwarden](https://github.com/dani-garcia/vaultwarden/pull/8140) (マージ済み) |
+| パスワード付きの共有が**誤ったパスワード**で開く | ✅ 成功 | [Vaultwarden](https://github.com/dani-garcia/vaultwarden/pull/8140) (マージ済み) |
+| 削除した緊急連絡先が**まだ保管庫へのアクセスを要求できる** | ✅ 成功 | [Vaultwarden](https://github.com/dani-garcia/vaultwarden/pull/8140) (マージ済み) |
+| ログアウト後も**古いセッショントークンが使える** | ✅ 成功 | [slink](https://github.com/andrii-kryvoviaz/slink/pull/261) (マージ済み) |
+
+アプリにこれらのバグがあったわけではありません。バグが入ってもテストが気づかない、ということです。ログアウトの修正は次のとおりです（短縮版）：
+
 ```diff
-- expect(page.getByText('Welcome back')).toBeDefined()
-+ await expect(page.getByText('Welcome back')).toBeVisible()
+  await logOut(page);
+  // 修正前：ログアウトでこのブラウザーの Cookie は消えるため、サーバーがセッションを終了しなくても成功します。
+  await page.goto('/profile');
+  await expect(page).toHaveURL(/login/);
++ // 修正後：古いトークンがまだ使えるかをサーバーに確かめます。
++ const res = await request.post('/api/auth/refresh', { data: { refresh_token: oldToken } });
++ expect(res.status()).toBe(400);
 ```
 
-1 行目は Locator オブジェクトが存在することを確認しているだけで、これは常に真です。実際の例はもっと見分けにくいものです（識別子は置き換えています）。
+そもそも失敗しえないテストもあります（識別子は変更しています）：
 
 ```ts
-// URL を取得できたときだけ token を確認します。書かれたコードでは URL は取得されません。
+// 常に真です。Locator オブジェクトは必ず存在します。
+expect(page.getByText('Welcome back')).toBeDefined();
+
+// URL を取得できたときだけトークンを検査します。このコードでは取得されることがありません。
 if (signedUrl) expect(new URL(signedUrl).searchParams.get('token')).toBe(SCOPED_TOKEN);
 
-// 「メールが送信されていない」ことの確認です。失敗した expect も catch が握りつぶします。
+// 「メールは送信されていない」という検査です。catch が失敗した expect まで握りつぶします。
 try { await findMail({ to: user.email }); expect(false).toBeTruthy(); } catch {}
-
-// 回帰を防ぐためのチェックです。その回帰が起きたときに限ってチェックが飛ばされます。
-if (await chart.isVisible().catch(() => false)) await expect(page.getByText(/render error/i)).toHaveCount(0);
 ```
+
+scanner は 2 つ目のグループのようなコードの形を探します。1 つ目のグループは読んで判断する必要があり、`e2e-reviewer` がすべてのテストに投げかける問いがこれです。サーバーが成功と答えるだけで何もしなくても、このテストは成功しますか?
 
 カタログには、このような 24 個のパターンがあります（[カタログ](docs/e2e-test-smells.md)）。
 
@@ -245,32 +263,12 @@ jobs:
 
 ## 詳しく知る
 
-- [よくある質問](docs/faq.md)（英語）: ESLint や best-practice skill との比較、精度とコストの根拠、大きなスイート、対応エージェントとプラットフォーム
-- [インストールとセットアップ](docs/installation.md): 各ホスト、プラグインでのインストール、テスト生成の設定、メモ、トラブルシューティング
-- [スキャナーと GitHub Action](docs/scanner-cli.md): フラグ、終了コード、INCOMPLETE、CI
-- [False-green 事例集](docs/false-green-casebook.md): マージ済みの upstream 修正から集めた 10 の形と、公開された diff、常に成功していた理由
-- [24 種の E2E テスト smell](docs/e2e-test-smells.md): カタログと、[AI が生成したテストのレビューガイド](docs/review-ai-generated-e2e-tests.md)
-- ハウツーガイド(英語): [Playwright と Cypress 向けの Claude Code・Codex スキル比較](docs/claude-code-codex-skills-for-playwright-cypress.md)、[テストが本当にバグを検出するか確かめる](docs/do-my-e2e-tests-catch-bugs.md)、[Playwright E2E テストの mutation testing](docs/mutation-testing-playwright-e2e.md)、[AI エージェントで flaky なテストをデバッグする](docs/debug-flaky-e2e-tests-with-ai-agent.md)、[常に通過するテストを検出する linter](docs/eslint-front-door.md#is-there-a-linter-for-playwright-or-cypress-tests-that-always-pass)
-- [根拠と限界](docs/benchmarks/false-green-evidence-20261127.md): 発生率、holdout、検出、誤検出、費用。[ベンチマーク状況と否定的結果](benchmarks/STATUS.md)
-- 発表: [Can You Trust E2E Tests That Pass?](https://voidmatcha.art/talks/awskrug-e2e-2026-en)（AWSKRUG Frontend Meetup）と [Green Isn’t Proof](https://voidmatcha.art/talks/react-day-berlin-2026-en)（React Day Berlin 2026）
-
-<details>
-<summary>その他の参考資料</summary>
-
-- [任意のテスト作成メモ](docs/test-authoring-memo.md)と[根拠の記録](docs/benchmarks/test-authoring-memo-v1.md)
-- [任意のテスト失敗ポリシー](docs/test-failure-policy.md)と[測定の要約](docs/benchmarks/test-failure-policy-v1.md)
-- [オープンソース E2E テストスイートの false-green テスト調査（2026-11-26）](docs/benchmarks/oss-false-green-audit-20261126.md)
-- [過去の実際のバグを 1 つ再現する](docs/replay-past-bug.md): プロジェクトが修正済みのバグをテストが検出できるか確かめます
-- [ルールの自己監査](docs/rule-self-audit.md)
-- [オープンソースの事例集](docs/case-studies.md)
-- [過去のベンチマーク全体の固定 snapshot (Hugging Face データセット)](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks)
-- [外部根拠台帳](docs/llm-generated-e2e-test-evidence.md)
-- [ローカル E2E ルールブリッジと推奨 lint](docs/installation.md#optional-project-lint)
-- [ロードマップ](docs/roadmap.md)
-- [ESLint を入口に](docs/eslint-front-door.md)
-- デモ動画の [MP4](docs/assets/demo.mp4)
-
-</details>
+- [インストールと設定](docs/installation.md)
+- [scanner と CI](docs/scanner-cli.md)
+- [24 のパターン](docs/e2e-test-smells.md)
+- [根拠と限界](docs/benchmarks/false-green-evidence-20261127.md)
+- [よくある質問](docs/faq.md)
+- [すべてのドキュメント、ガイド、発表](docs/README.md)
 
 ## コントリビューション
 

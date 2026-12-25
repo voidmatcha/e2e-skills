@@ -24,12 +24,12 @@
 
 A **false-green test** is an end-to-end test that passes even when the behavior it names is broken (also called an always-passing test or a vacuous assertion). `e2e-skills` provides three open-source skills for Playwright and Cypress end-to-end (E2E) testing, tested on Claude Code and Codex and installable into 50+ other coding agents through the skills CLI, plus a free command-line scanner. They find false-green tests in your suite and help you write and fix tests that cannot pass that way. Each finding is written for your agent to act on: the line, the evidence and a fix.
 
-- **They are common.** In a sweep of 998 public repositories, about 1 in 20 popular, human-maintained projects (1k+ stars) ships a false-green test of a critical flow such as sign-in, payments or data deletion; in seven of them we broke the feature and the test stayed green ([method and limits](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)).
+**The login accepted any 2FA code. The logout left a copied session token working. Both tests stayed green.** We broke those features on purpose in local copies of two open source projects; the maintainers merged the stronger tests ([see what we broke](#what-a-false-green-looks-like)).
+
+- **They are common.** In November 2026 we swept 998 public repositories. Of the 274 popular, human-maintained ones (1k+ stars), 15 (about 1 in 20) shipped a false-green test of a critical flow such as sign-in, payments or data deletion. In 7 of those 15 we broke the feature and the test stayed green ([method and limits](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)).
 - **The worst ones come first.** In 40 reviews of 20 repositories with two Codex models, the review skill put the known gap in its top three 28 times; the same agent without the skill did so 12 times. Each found the gap 34 times, at similar cost ([method and limits](docs/benchmarks/reviewer-short-skill-20261224.md)).
 - **The scanner needs no AI.** It flags checks that cannot fail, locally or in CI, and gives the same result for the same code. 3.12.0 is two to three times faster than 3.11.0 in our measurements ([changelog](CHANGELOG.md)).
 - **Maintainers merged the fixes.** Our reviews led to 20 merged pull requests in projects such as Storybook, code-server, Strapi, Vaultwarden and Ghost ([details](#merged-upstream-fixes)).
-
-The prevalence sweep ran in November 2026.
 
 **Works with** best-practice skills and Playwright's official test agents, which help you write tests: `e2e-skills` checks the tests you already have, including the ones those agents generate. It also runs alongside `eslint-plugin-playwright` and `eslint-plugin-cypress`.
 
@@ -139,23 +139,41 @@ P0 means a test can pass while the feature is broken; P1 is reliability or diagn
 
 ## What a false green looks like
 
+We broke each of these features on purpose in a local copy. The original test still passed.
+
+| What we broke | What the test said | Fix |
+| --- | --- | --- |
+| Two-factor login accepts **a wrong code** | ✅ passed | [Vaultwarden](https://github.com/dani-garcia/vaultwarden/pull/8140) (merged) |
+| A password-protected share opens with **a wrong password** | ✅ passed | [Vaultwarden](https://github.com/dani-garcia/vaultwarden/pull/8140) (merged) |
+| A removed emergency contact **can still request access to the vault** | ✅ passed | [Vaultwarden](https://github.com/dani-garcia/vaultwarden/pull/8140) (merged) |
+| After logout, **the old session token still works** | ✅ passed | [slink](https://github.com/andrii-kryvoviaz/slink/pull/261) (merged) |
+
+The apps themselves were fine. The tests would not have noticed if they were not. This is the logout fix, shortened:
+
 ```diff
-- expect(page.getByText('Welcome back')).toBeDefined()
-+ await expect(page.getByText('Welcome back')).toBeVisible()
+  await logOut(page);
+  // Before: logout clears this browser's cookies, so this passes even if the server never ends the session.
+  await page.goto('/profile');
+  await expect(page).toHaveURL(/login/);
++ // After: ask the server whether the old token still works.
++ const res = await request.post('/api/auth/refresh', { data: { refresh_token: oldToken } });
++ expect(res.status()).toBe(400);
 ```
 
-The first line checks that a Locator object exists, which is always true. Real cases are less obvious (identifiers changed):
+Others cannot fail at all (identifiers changed):
 
 ```ts
+// Always true: a Locator object always exists.
+expect(page.getByText('Welcome back')).toBeDefined();
+
 // A token check that runs only if the URL was captured. As written, it never is.
 if (signedUrl) expect(new URL(signedUrl).searchParams.get('token')).toBe(SCOPED_TOKEN);
 
 // A "no mail was sent" check. The catch also swallows the failing expect.
 try { await findMail({ to: user.email }); expect(false).toBeTruthy(); } catch {}
-
-// A regression guard that is skipped exactly when the regression happens.
-if (await chart.isVisible().catch(() => false)) await expect(page.getByText(/render error/i)).toHaveCount(0);
 ```
+
+The scanner looks for code shapes like this second group. The first group takes a reader, and it is the question `e2e-reviewer` asks of every test: if the server answered success and did nothing, would this still pass?
 
 The catalog describes 24 patterns like these ([catalog](docs/e2e-test-smells.md)).
 
@@ -243,32 +261,12 @@ Point `path` at your real E2E folder, not the repository root, and leave out exa
 
 ## Learn more
 
-- [Frequently asked questions](docs/faq.md): ESLint and best-practice skills compared, accuracy and cost evidence, large suites, supported agents and platforms
-- [Installation and setup](docs/installation.md): every host, the plugin route, test generation setup, the memo, troubleshooting
-- [Scanner and GitHub Action](docs/scanner-cli.md): flags, exit codes, INCOMPLETE, CI
-- [False-green casebook](docs/false-green-casebook.md): ten shapes from merged upstream fixes, each with the published diff and why it always passed
-- [24 E2E test smells](docs/e2e-test-smells.md): the catalog, with a guide to [reviewing AI-generated tests](docs/review-ai-generated-e2e-tests.md)
-- How-to guides: [which Claude Code and Codex skills to use for Playwright and Cypress](docs/claude-code-codex-skills-for-playwright-cypress.md), [check whether your tests catch bugs](docs/do-my-e2e-tests-catch-bugs.md), [mutation testing for Playwright E2E tests](docs/mutation-testing-playwright-e2e.md), [debug a flaky test with an AI agent](docs/debug-flaky-e2e-tests-with-ai-agent.md), [a linter for tests that always pass](docs/eslint-front-door.md#is-there-a-linter-for-playwright-or-cypress-tests-that-always-pass)
-- [Evidence and limits](docs/benchmarks/false-green-evidence-20261127.md): prevalence, holdouts, detection, false alarms, cost; [benchmark status and negative results](benchmarks/STATUS.md)
-- Talks: [Can You Trust E2E Tests That Pass?](https://voidmatcha.art/talks/awskrug-e2e-2026-en) (AWSKRUG Frontend Meetup) and [Green Isn’t Proof](https://voidmatcha.art/talks/react-day-berlin-2026-en) (React Day Berlin 2026)
-
-<details>
-<summary>More references</summary>
-
-- [Optional test-authoring memo](docs/test-authoring-memo.md) and its [evidence record](docs/benchmarks/test-authoring-memo-v1.md)
-- [Optional test-failure policy](docs/test-failure-policy.md) and its [measurement summary](docs/benchmarks/test-failure-policy-v1.md)
-- [False-green tests in open-source E2E suites (2026-11-26)](docs/benchmarks/oss-false-green-audit-20261126.md)
-- [Replay one real past bug](docs/replay-past-bug.md) to check whether a test catches a bug the project already fixed
-- [Self-audit of the rules](docs/rule-self-audit.md)
-- [Open-source case studies](docs/case-studies.md)
-- [Frozen historical benchmark snapshot (Hugging Face dataset)](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks)
-- [External evidence ledger](docs/llm-generated-e2e-test-evidence.md)
-- [Local E2E rule bridge and recommended lint](docs/installation.md#optional-project-lint)
-- [Roadmap](docs/roadmap.md)
-- [ESLint as the front door](docs/eslint-front-door.md)
-- Demo video as [MP4](docs/assets/demo.mp4)
-
-</details>
+- [Installation and setup](docs/installation.md)
+- [Scanner and CI](docs/scanner-cli.md)
+- [The 24 patterns](docs/e2e-test-smells.md)
+- [Evidence and limits](docs/benchmarks/false-green-evidence-20261127.md)
+- [Frequently asked questions](docs/faq.md)
+- [All documents, guides and talks](docs/README.md)
 
 ## Contributing
 

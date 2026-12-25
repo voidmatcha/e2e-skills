@@ -1460,6 +1460,11 @@ if not doc_files:
     sys.exit(0)
 
 readme_text = pathlib.Path('README.md').read_text(encoding='utf-8') if pathlib.Path('README.md').exists() else ''
+# docs/README.md is the full index; it counts only while the README links to it.
+index_path = pathlib.Path('docs/README.md')
+index_text = ''
+if '](docs/README.md)' in readme_text and index_path.exists():
+    index_text = index_path.read_text(encoding='utf-8')
 ci_text_parts = []
 for path in all_repo_files:
     if path.as_posix() in excluded_paths:
@@ -1473,10 +1478,13 @@ for doc in doc_files:
     rel = doc.as_posix()
     name = doc.name
     # A doc qualifies if README links to it OR a CI script names it
-    in_readme = rel in readme_text or name in readme_text
+    in_readme = (
+        rel in readme_text or name in readme_text
+        or f"]({doc.relative_to('docs').as_posix()}" in index_text
+    )
     in_ci = rel in ci_text or name in ci_text
     if not (in_readme or in_ci):
-        errors.append(f"{rel}: orphan — not linked from README.md or any scripts/")
+        errors.append(f"{rel}: orphan — not linked from README.md, docs/README.md or any scripts/")
 
 if errors:
     for err in errors:
@@ -1484,9 +1492,9 @@ if errors:
     sys.exit(1)
 PY
   then
-    ok "every docs/ file is linked from README.md or referenced by CI"
+    ok "every docs/ file is linked from README.md or docs/README.md, or referenced by CI"
   else
-    err "orphan doc files found — link from README.md or remove"
+    err "orphan doc files found — link from docs/README.md or remove"
   fi
 else
   err "python3 not available; cannot run docs orphan check"
