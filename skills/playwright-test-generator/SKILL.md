@@ -8,7 +8,7 @@ metadata:
   testing-types: e2e
   languages: typescript,javascript
   mode: runs-browser,runs-tests,writes-tests
-  version: "3.12.0"
+  version: "3.12.1"
 ---
 
 # Playwright Test Generator

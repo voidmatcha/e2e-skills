@@ -46,7 +46,7 @@ The [false-green casebook](false-green-casebook.md) has ten more shapes from mer
 Scan the E2E folder. It is read-only, takes seconds and needs no install (Node.js 22+):
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.0 e2e-skills scan tests/e2e --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.1 e2e-skills scan tests/e2e --format text
 ```
 
 A scan finds shapes, not intent. Ask [`e2e-reviewer`](../skills/e2e-reviewer/SKILL.md) whether each test checks what its title promises:
