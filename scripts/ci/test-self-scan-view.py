@@ -145,11 +145,13 @@ class ViewTests(unittest.TestCase):
 
     def control_report(self):
         file = str(self.fixture)
-        gaps = [("catchHandlers", "import-unpinned", None),
+        gaps = [("actions", "import-unpinned", 1517), ("catchHandlers", "import-unpinned", None),
+                ("accessibleNames", "import-unpinned", 543),
                 ("conditionalAssertions", "provenance-unsupported", 1801),
                 ("conditionalAssertions", "import-unpinned", 1920),
                 ("conditionalAssertions", "import-unpinned", 2115)]
-        locations = {1801: (26, 99, 1826), 1920: (29, 13, 1926), 2115: (32, 13, 2121)}
+        locations = {1517: (21, 11, 1537), 543: (9, 18, 547),
+                     1801: (26, 99, 1826), 1920: (29, 13, 1926), 2115: (32, 13, 2121)}
         identity = [HELPER.FROZEN_SHA256, file, "conditionalAssertions", "provenance-unsupported", 1801, 1826]
         digest = hashlib.sha256(json.dumps(identity, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
         task = {"taskId": f"analysis-sha256:{digest}", "status": "UNRESOLVED",
@@ -333,12 +335,14 @@ class ViewTests(unittest.TestCase):
     def test_additive_incomplete_summary_must_account_for_frozen_diagnostics(self):
         report = self.control_report()
         file = str(self.fixture)
-        report["incompleteSummary"] = {"total": 4, "groups": [
+        report["incompleteSummary"] = {"total": 6, "groups": [
             {"detector": detector, "code": code, "count": count,
              "topFiles": [{"file": file, "count": count}],
              "hint": "This code was not checked.", "specificHint": True}
             for detector, code, count in (
+                ("actions", "import-unpinned", 1),
                 ("catchHandlers", "import-unpinned", 1),
+                ("accessibleNames", "import-unpinned", 1),
                 ("conditionalAssertions", "import-unpinned", 2),
                 ("conditionalAssertions", "provenance-unsupported", 1),
             )
