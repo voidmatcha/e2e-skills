@@ -1,10 +1,10 @@
 # Changelog
 
-## [3.12.0] - 2026-12-24
+## [3.12.0] - 2026-12-25
 
 In short:
 
-- Scans are about three times faster on our 12 test folders and list more false greens on our labelled lines, with no more marks on correct ones.
+- Scans are two to three times faster. On 40 test folders we had not used before, the findings were the same as in 3.11.0.
 - The review skill is about a fifth of its former size. In our check it finds as many gaps as an agent without it, at similar cost, and shows the most harmful ones first.
 - New review aids for pull requests: `explain` and `--changed-lines`.
 
@@ -19,8 +19,8 @@ In short:
 
 - `e2e-reviewer` has a new, short procedure. It reads every spec in scope, asks of each test whether it would still pass if the server answered success and did nothing, and orders the report by the harm of the missed failure. An ordinary or pull-request review no longer reads the long reference files, no longer runs the scanner, and no longer lists selector style or other maintenance notes from the catalog. Ask for a scan, or for an audit against all 24 patterns, to get those. In our measurements the former 19 KB procedure found no more gaps than a plain agent and used about 2.7 times the output tokens ([method and limits](docs/benchmarks/reviewer-short-skill-20261224.md)).
 - Scans are about three times faster than 3.11.0 on 12 open-source test folders (38 s of CPU time instead of 131 s in one measurement on a busy computer). The scanner reuses parsed files, call lists, fixture proofs and framework checks within a scan. Reuse requires the same path and source text.
-- On our labelled lines, part of which we also used for development, the scanner now lists 187 of 224 false greens (177 in 3.11.0) and still flags 76 of 403 correct lines. The gain comes from the three new shapes above, so `--fail-on any` can report new findings on unchanged tests. The number of unresolved locations is about the same as in 3.11.0.
-- The npm scanner accepts local drive paths on native Windows. This is experimental: CI installs it on Windows Server x64 and runs a small scan, and larger projects are untested there.
+- On our labelled lines, part of which we also used for development, the scanner now lists 187 of 224 false greens (177 in 3.11.0) and still flags 76 of 403 correct lines. The gain comes from the three new shapes above, which are rare: on test folders of 40 other repositories 3.12.0 reported exactly the 3,839 findings of 3.11.0. They are candidates in an `INCOMPLETE` report, so only `--allow-incomplete --fail-on p0-candidate` can newly fail on unchanged tests. The number of unresolved locations is about the same as in 3.11.0.
+- The npm scanner accepts local drive paths on native Windows, in any letter case. This is experimental: CI installs it on Windows Server x64 and runs a small scan, and larger projects are untested there.
 - Experimental V3 probes recheck observation hashes before reporting a result. When a selected test survives a reached fault, the report points to its source promise and observations for human review. A neighboring test may already cover that behavior.
 - PHP server probes handle shared tokenizer installations and multibyte comments before a namespace without loading project PHP configuration.
 - The Like demo now removes only the rollback while keeping the error message. It checks optimistic state, retry, reload and rejection of an already saved like.

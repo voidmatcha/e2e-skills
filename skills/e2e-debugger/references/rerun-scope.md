@@ -18,6 +18,8 @@ For an approved wider run, keep each attempt's named test result separate from o
 
 ## After a repair: prove the test can fail
 
+The first approval covers creating, running and deleting the copy below only if you named it there, with its command line. Otherwise ask before this step, or list it under NOT done.
+
 Three passes show that the repaired test runs, not that it would catch the failure. After they pass, copy the repaired spec next to the original as `<name>.prove-fail.<ext>`, keeping the ending that the project's `testMatch` or `specPattern` selects. In the copy, change only the expected value of the assertion that carries the test's promise to one the app cannot produce, or invert it.
 
 Run the narrowed command once with the copy's path in place of the original's, for example `<name>.prove-fail.spec.ts:<line>`. Check first with `--list` (Playwright) that it selects exactly that one test in the copy.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Playwright names several detectors look up. One list each, so that adding a
-// matcher or a runner reaches every detector.
+// matcher or a runner reaches every detector that uses it.
 
 // Matchers that return a promise and wait (toPass and poll are separate).
 export const ASYNC_MATCHERS = new Set((
@@ -15,6 +15,3 @@ export const LOCATOR_MATCHERS = new Set([...ASYNC_MATCHERS].filter(name => !['to
 
 // Other runners' modules: their test and expect follow other rules.
 export const FOREIGN_RUNNERS = new Set(['vitest', 'jest', '@jest/globals', 'node:test', 'bun:test', 'mocha', '@wdio/globals']);
-
-// A helper named like this probably checks something.
-export const CHECK_NAME = /^(?:expect|assert|assertion|should|fail|verify|validate|confirm|check|ensure|poll)(?=$|[A-Z_])/;

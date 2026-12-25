@@ -50,6 +50,23 @@ test('bad options fail closed',()=>{
       ['--explain','--format','text'],['--review-call','x'],['--previous-review']])
     assert.equal(run(['scan',file,...args],'invalid').status,2,args.join(' '));
 });
+test('changed lines accept a linked path and reject bad syntax before scanning',()=>{
+  const link=path.join(os.tmpdir(),`review-link-${process.pid}`);
+  fs.symlinkSync(folder,link,'junction');
+  try {
+    const r=run(['scan',file,'--changed-lines',path.join(link,file)+':4']);
+    assert.equal(JSON.parse(r.stdout).reviewView.changedLines.indexes.length,1,r.stderr);
+  } finally { fs.unlinkSync(link); }
+  const bad=run(['scan','no-such-folder','--changed-lines',file]);
+  assert.equal(bad.status,2);
+  assert.match(bad.stderr,/--changed-lines needs a scanned file/);
+});
+test('explain has help',()=>{
+  for (const flag of ['--help','-h']) {
+    const r=run(['explain',flag]);
+    assert.equal(r.status,0); assert.match(r.stdout,/^Usage: e2e-skills explain/);
+  }
+});
 test('incomplete inputs cannot pass the changed-line gate',()=>{
   const name='missing.spec.ts';
   fs.writeFileSync(path.join(folder,name),"import {test} from './missing';\ntest('a',()=>{});");

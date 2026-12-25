@@ -108,7 +108,7 @@ export function networkIdle(bytes, filename, { scope } = {}) {
     });
     return mutated ? 'mutated' : 'linked';
   }
-  walkMethodCalls(source, 5,  node => {
+  walkMethodCalls(source, 4, node => {
     const access = member(node.expression);
     if (!access || node.expression.questionDotToken ||
         (access.name !== 'waitForLoadState' && !OPTIONS_INDEX.has(access.name))) return;

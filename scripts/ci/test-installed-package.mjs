@@ -51,6 +51,8 @@ test('signs in', async ({ page }) => {
   await expect(page.locator('#name')).toHaveText('Ada');
 });
 `);
+write('lifecycle/playwright.config.ts', "export default { globalSetup: './setup.ts' };\n");
+write('lifecycle/setup.ts', 'process.exit(0);\n');
 const installed = spawnSync('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', './scanner.tgz'],
   { cwd: project, encoding: 'utf8', shell: process.platform === 'win32' });
 assert.equal(installed.status, 0, installed.stdout + installed.stderr);
@@ -78,10 +80,19 @@ for (const [name, target] of [['a relative path', 'tests'], ['an absolute path',
     assert.equal(report.status, 'COMPLETE', why);
     assert.equal(exit, 1);
   });
+test('a path in other letter case finds the same problems', { skip: process.platform !== 'win32' }, () => {
+  const { report, ids, why } = scan(path.join(project, 'tests').toLowerCase());
+  assert.deepEqual(ids, EXPECTED);
+  assert.equal(report.status, 'COMPLETE', why);
+});
 test('a file with Windows line endings gives the same findings', () => {
   const { report, ids, why } = scan('windows-lines');
   assert.deepEqual(ids, EXPECTED);
   assert.equal(report.status, 'COMPLETE', why);
+});
+test('a zero exit in the global setup is found through the config', () => {
+  const { ids, why } = scan('lifecycle');
+  assert.ok(ids.includes('#3:1'), `${ids} ${why}`);
 });
 test('a correct test is clean', () => {
   const { exit, report, ids, why } = scan('clean', '--fail-on', 'any');

@@ -169,7 +169,8 @@ function visitTree(node, visit) {
 }
 
 const callsBySource = new WeakMap();
-const methodKinds = new Map(Object.entries({"wait": 4, "waitForTimeout": 4, "goto": 5, "waitForURL": 5, "reload": 5, "goBack": 5, "goForward": 5, "waitForLoadState": 5, "getByRole": 6, "getByLabel": 6, "getByPlaceholder": 6, "findByRole": 6, "click": 7, "dblclick": 7, "tap": 7, "fill": 7, "clear": 7, "type": 7, "press": 7, "pressSequentially": 7, "check": 7, "uncheck": 7, "setChecked": 7, "selectOption": 7, "setInputFiles": 7, "hover": 7, "focus": 7, "dragTo": 7, "drop": 7, "dispatchEvent": 7, "scrollIntoViewIfNeeded": 7, "selectText": 7, "serial": 8, "configure": 8}));
+const methodKinds = new Map([...['goto', 'waitForURL', 'reload', 'goBack', 'goForward', 'waitForLoadState'].map(name => [name, 4]),
+  ['serial', 5], ['configure', 5]]);
 function methodKind(node) {
   if (node.questionDotToken) return 0;
   const callee = unwrap(node.expression);
@@ -177,11 +178,11 @@ function methodKind(node) {
   if (!ts.isPropertyAccessExpression(callee)) return 1;
   const name = callee.name.text;
   if (!callee.questionDotToken && name === 'soft') return 2;
-  return methodKinds.get(name) ?? (/^to[A-Z]/.test(name) ? 9 : 1);
+  return methodKinds.get(name) ?? 1;
 }
 
 // Kinds: 0 optional call, 2 `.soft()`, 3 computed callee (may be any method),
-// 4 and up the method groups above.
+// 4 navigation, 5 suite mode.
 export function walkMethodCalls(source, kind, visit) {
   for (const node of callsFor(source).buckets[kind]) visit(node);
 }
@@ -190,7 +191,7 @@ function callsFor(source) {
   const previous = callsBySource.get(source);
   if (previous) return previous;
   const nodes = [], all = [], direct = [], soft = [];
-  const buckets = Array.from({ length: 10 }, () => []);
+  const buckets = Array.from({ length: 6 }, () => []);
   walk(source, node => {
     if (nodes.length <= 65536) nodes.push(node);
     if (!ts.isCallExpression(node)) return;
@@ -198,7 +199,7 @@ function callsFor(source) {
     all.push(node);
     if (kind !== 0) direct.push(node);
     if (kind === 2) soft.push(node);
-    if (kind === 3) for (let k = 4; k <= 9; k++) buckets[k].push(node);
+    if (kind === 3) for (const k of [4, 5]) buckets[k].push(node);
     else if (kind >= 4) buckets[kind].push(node);
   });
   if (nodes.length <= 65536) active = { source, nodes };

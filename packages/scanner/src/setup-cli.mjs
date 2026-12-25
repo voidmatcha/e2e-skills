@@ -690,7 +690,9 @@ export async function main(args = process.argv.slice(2), hooks = {}) {
   if (!command || command === '--help' || command === '-h') { console.log(HELP); return 0; }
   if (command === '--version' || command === '-V') { console.log(JSON.parse(fs.readFileSync(path.join(here, '../package.json'), 'utf8')).version); return 0; }
   if (command === 'explain' || command === '--explain') {
-    if (rest.length !== 1) throw new Error('Usage: e2e-skills explain "#4f"');
+    const usage = 'Usage: e2e-skills explain "#4f"';
+    if (rest.some(arg => arg === '--help' || arg === '-h')) { console.log(usage); return 0; }
+    if (rest.length !== 1) throw new Error(usage);
     const { explain } = await import('./review-view.mjs');
     const { title, reason, suggestion } = explain(rest[0]);
     console.log([title, reason === title ? null : reason, suggestion].filter(Boolean).join('\n'));

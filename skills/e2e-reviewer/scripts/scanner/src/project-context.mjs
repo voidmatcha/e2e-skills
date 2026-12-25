@@ -17,6 +17,10 @@ export function validSourcePath(file) {
   return process.platform === 'win32' ? localWindowsPath(file) : !/[:\r\n\0]/.test(file);
 }
 
+// Windows paths match in any letter case and through 8.3 short names; the
+// native call returns the stored spelling that checkedEntry requires.
+export const canonicalPath = file => process.platform === 'win32' ? fs.realpathSync.native(file) : fs.realpathSync(file);
+
 function checkedEntry(file) {
   const stat = fs.lstatSync(file, { bigint: true });
   if (!stat.isFile() || stat.isSymbolicLink() || !stat.ino ||
@@ -90,7 +94,7 @@ function observe(file,{git=false}={}){
 function requestedRoot(requested){
   const lexical=path.resolve(requested),stat=fs.lstatSync(lexical,{bigint:true});
   if(stat.isSymbolicLink()||!stat.isDirectory()&&!stat.isFile())throw new Error('requested scope must be a regular file or directory, not a symbolic link');
-  const canonical=fs.realpathSync(lexical);
+  const canonical=canonicalPath(lexical);
   if(lexical!==canonical)throw new Error('symbolic-link ancestor in requested scope');
   return {requested:lexical,canonical,kind:stat.isDirectory()?'directory':'file',identity:stat.isDirectory()?directoryIdentity(stat):identity(stat)};
 }

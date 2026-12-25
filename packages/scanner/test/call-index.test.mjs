@@ -22,7 +22,6 @@ test('one traversal sorts optional, soft and direct calls in source order', () =
 test('a method group holds its own names and every computed callee', () => {
   const bytes = Buffer.from("page.goto('/'); page[name](); page.click('a'); page.goto?.('/'); other();");
   const { source } = sourceModel(bytes, '/case.ts');
-  assert.deepEqual(collect(source, walkMethodCalls, 5), ["page.goto('/')", 'page[name]()']);
-  assert.deepEqual(collect(source, walkMethodCalls, 7), ['page[name]()', "page.click('a')"]);
-  assert.deepEqual(collect(source, walkMethodCalls, 9), ['page[name]()']);
+  assert.deepEqual(collect(source, walkMethodCalls, 4), ["page.goto('/')", 'page[name]()']);
+  assert.deepEqual(collect(source, walkMethodCalls, 5), ['page[name]()']);
 });

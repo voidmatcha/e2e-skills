@@ -4,7 +4,7 @@
 import path from 'node:path';
 import { sourceModel, member, unwrap, walk, ts } from './source.mjs';
 
-const CONFIG = /(?:^|\/)(playwright|cypress)\.config\.[cm]?[jt]s$/;
+const CONFIG = /(?:^|[\\/])(playwright|cypress)\.config\.[cm]?[jt]s$/;
 const EXTENSIONS = ['.ts', '.js', '.mts', '.mjs', '.cts', '.cjs'];
 
 function name(node) {

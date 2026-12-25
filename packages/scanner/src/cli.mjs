@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
 import fs from 'node:fs';
-import { reviewView } from './review-view.mjs';
-import { createSourcePool, withSharedSource } from './source.mjs';
+import { CHANGED_LINES, CHANGED_LINES_USAGE, reviewView } from './review-view.mjs';
+import { createSourcePool, resetReceivers, withSharedSource } from './source.mjs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { excludedTree, inventory, revalidate } from './inventory.mjs';
@@ -178,6 +178,7 @@ function argumentsFor(argv) {
     else if (arg === '--changed-lines') {
       const value = argv[++index];
       if (!value || value.startsWith('-')) throw new Error(arg + ' needs a value');
+      if (!CHANGED_LINES.test(value)) throw new Error(CHANGED_LINES_USAGE);
       view.lines.push(value);
     }
     else if (arg === '--priority' && !priority) priority = true;
@@ -579,5 +580,3 @@ if (process.argv.slice(2).includes('--check-report')) {
   process.stderr.write(`${error.message}\n${process.argv.includes('--scan') ? SCAN_USAGE : HELP}`);
   process.exitCode = 2;
 }
-
-import { resetReceivers } from './source.mjs';

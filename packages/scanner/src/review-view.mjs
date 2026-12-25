@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Optional review aids. Never replace or filter the canonical scan report.
+import fs from 'node:fs';
 import path from 'node:path';
 import { patternLabel, checkNote, CHECK_NOTES, PATTERN_TITLES } from './pattern-titles.mjs';
 import { sourceModel } from './source.mjs';
@@ -54,14 +55,20 @@ const hints = {
   'propagation-unsupported': 'Trace rejection and catch paths. Confirm unexpected failures reach the test runner.',
 };
 
+export const CHANGED_LINES = /^(.+):([1-9]\d*)(?:-([1-9]\d*))?$/;
+export const CHANGED_LINES_USAGE = '--changed-lines needs a scanned file and a line range, e.g. tests/a.spec.ts:4-9';
+
+// Reports use real paths; the caller may name a file through a link or in other letter case.
+function realFile(file) { try { return fs.realpathSync.native(file); } catch { return file; } }
+
 function ranges(values, sources) {
   const selected = new Map();
   const files = new Map([...sources.keys()].map(file => [path.resolve(file), file]));
   const lengths = new Map();
   for (const raw of values) {
-    const match = /^(.+):([1-9]\d*)(?:-([1-9]\d*))?$/.exec(raw);
-    const file = match && files.get(path.resolve(match[1]));
-    if (!file) throw new Error('--changed-lines needs a scanned file and a line range, e.g. tests/a.spec.ts:4-9');
+    const match = CHANGED_LINES.exec(raw), named = match && path.resolve(match[1]);
+    const file = match && (files.get(named) ?? files.get(realFile(named)));
+    if (!file) throw new Error(CHANGED_LINES_USAGE);
     const start = Number(match[2]), end = Number(match[3] ?? match[2]);
     if (!lengths.has(file)) {
       const { source } = sourceModel(sources.get(file), file);

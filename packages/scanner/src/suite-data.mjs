@@ -19,7 +19,7 @@ export function suiteData(bytes, filename, { scope } = {}) {
     if (!value.complete) diagnostics.push({ message: value.reasons.join('; ') });
     return value.complete && value.kind === 'playwright-test';
   }
-  walkMethodCalls(source, 8,  node => {
+  walkMethodCalls(source, 5, node => {
     const method = member(node.expression);
     if (!method || node.expression.questionDotToken || !['serial', 'configure'].includes(method.name)) return;
     const describe = member(method.object);

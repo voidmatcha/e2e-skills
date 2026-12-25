@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { validSourcePath, openSourceFile, discoverProjectContext, revalidateProjectContext } from './project-context.mjs';
+import { canonicalPath, validSourcePath, openSourceFile, discoverProjectContext, revalidateProjectContext } from './project-context.mjs';
 
 const EXTENSIONS = new Set(['ts', 'js', 'tsx', 'jsx', 'mts', 'mjs', 'cts', 'cjs']);
 const EXCLUDED = new Set(['node_modules', '.git', 'playwright-report', 'test-results', 'dist', 'build', '.next', 'out', 'coverage']);
@@ -16,6 +16,7 @@ const FIELDS = ['dev', 'ino', 'mode', 'size', 'mtimeNs', 'ctimeNs'];
 const rootIdentity = stat => ['dev', 'ino', 'mode'].map(key => String(stat[key]));
 const equalRootIdentity = (a, b) => a.length === b.length && a.every((value, index) => value === b[index]);
 const same = (a, b) => FIELDS.every(key => a[key] === b[key]);
+const cypressReport = file => /(?:^|\/)cypress\/reports(?:\/|$)/.test(file.split(path.sep).join('/'));
 const isCode = name => EXTENSIONS.has(name.slice(name.lastIndexOf('.') + 1)) && name.includes('.');
 const byteSort = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b));
 // Exclusions match only segments below the scan root: a root that itself
@@ -26,7 +27,7 @@ function relativeTo(base, file) {
 }
 export function excludedTree(file) {
   const segments = file.split(path.sep);
-  return segments.some(part => EXCLUDED.has(part)) || /(?:^|\/)cypress\/reports(?:\/|$)/.test(file);
+  return segments.some(part => EXCLUDED.has(part)) || cypressReport(file);
 }
 // build/, out/ and coverage/ stay excluded, but an authored TypeScript spec
 // there is source a runner may execute: list each one as not analysed
@@ -37,7 +38,7 @@ const EXCLUDED_SPEC_LIMIT = 20000;
 function softExcludedOnly(file) {
   const segments = file.split(path.sep);
   return segments.some(part => SOFT_EXCLUDED.has(part)) && !segments.some(part => EXCLUDED.has(part) && !SOFT_EXCLUDED.has(part)) &&
-    !/(?:^|\/)cypress\/reports(?:\/|$)/.test(file);
+    !cypressReport(file);
 }
 function excludedSpecs(start, unanalyzed, base) {
   let visited = 0;
@@ -79,7 +80,7 @@ function inspectRoot(requested) {
   const stat = fs.lstatSync(requested, { bigint: true });
   if (stat.isSymbolicLink()) throw new Error('symbolic-link scan root');
   if (!stat.isDirectory() && !stat.isFile()) throw new Error('non-regular scan root');
-  return { requested, canonical: fs.realpathSync(requested), kind: stat.isDirectory() ? 'directory' : 'file', identity: rootIdentity(stat) };
+  return { requested, canonical: canonicalPath(requested), kind: stat.isDirectory() ? 'directory' : 'file', identity: rootIdentity(stat) };
 }
 function guardRoot(root) {
   const now = inspectRoot(root.requested);

@@ -35,6 +35,9 @@ export function unpinnedAssertions(bytes, filename, { scope, undecided = [], rep
     const soft = dot(callee);
     if (soft?.name === 'soft') callee = unwrap(soft.object);
     if (!ts.isIdentifier(callee)) return null;
+    // Its owner may be known even where the page is not.
+    const owner = scope?.expression(filename, callee);
+    if (owner?.complete && owner.kind !== 'playwright-expect') return null;
     const [item, ...rest] = declared(callee);
     return item && !rest.length && ts.isImportSpecifier(item) && !item.isTypeOnly &&
       (item.propertyName ?? item.name).text === 'expect' ? node : null;
@@ -56,14 +59,26 @@ export function unpinnedAssertions(bytes, filename, { scope, undecided = [], rep
         (ts.isArrowFunction(parameter.parent) || ts.isFunctionExpression(parameter.parent)) && ts.isCallExpression(parameter.parent.parent);
     }
     if (!ts.isVariableDeclaration(item)) return false;
-    let initial = item.initializer && unwrap(item.initializer);
+    return item.initializer ? opensPage(item.initializer) : assigned(checker.getSymbolAtLocation(node)).every(opensPage);
+  }
+  // Values given to a variable declared without one (`let page; beforeEach(...)`).
+  function assigned(symbol) {
+    const values = [];
+    walk(source, node => {
+      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+          ts.isIdentifier(unwrap(node.left)) && checker.getSymbolAtLocation(unwrap(node.left)) === symbol) values.push(node.right);
+    });
+    return values;
+  }
+  function opensPage(value) {
+    let initial = unwrap(value);
     // Opening a page is always asynchronous; `const page = render(...)` is not one.
-    if (initial && ts.isCallExpression(initial)) return false;
-    if (initial && ts.isAwaitExpression(initial)) initial = unwrap(initial.expression);
+    if (ts.isCallExpression(initial)) return false;
+    if (ts.isAwaitExpression(initial)) initial = unwrap(initial.expression);
     // A page object (`new SettingsPage(page)`) may name its methods like
     // Playwright's; a function of this file may return anything.
-    return !(initial && (ts.isObjectLiteralExpression(initial) || ts.isFunctionLike(initial) || ts.isNewExpression(initial) ||
-      ts.isCallExpression(initial) && ts.isIdentifier(unwrap(initial.expression)) && declared(unwrap(initial.expression)).some(fn => !ts.isImportSpecifier(fn))));
+    return !(ts.isObjectLiteralExpression(initial) || ts.isFunctionLike(initial) || ts.isNewExpression(initial) ||
+      ts.isCallExpression(initial) && ts.isIdentifier(unwrap(initial.expression)) && declared(unwrap(initial.expression)).some(fn => !ts.isImportSpecifier(fn)));
   }
   function locatorShape(node, awaited, depth = 0) {
     node = unwrap(node);

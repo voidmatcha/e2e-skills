@@ -114,3 +114,18 @@ test('a', async ({ browser }) => {
   assert.deepEqual(ids('render()'), []);
   assert.deepEqual(ids('await render()'), ['#4f']);
 });
+
+test('an expect that is proven not to be Playwright is left alone', t => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'unpinned-owner-')));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(root, 'sync-expect.ts'), 'export function expect(value: unknown) { return { toBeVisible() {}, toBeTruthy() {} }; }\n');
+  fs.writeFileSync(path.join(root, 'a.spec.ts'), "import { test } from './missing-fixtures';\nimport { expect } from './sync-expect';\n" +
+    "test('t', async ({ page }) => {\n  expect(page.getByText('a')).toBeVisible();\n  expect(page.getByText('a')).toBeTruthy();\n});\n");
+  const run = spawnSync(process.execPath, [cli, '--scan', root, '--fail-on', 'none'], { encoding: 'utf8', timeout: 60000 });
+  assert.deepEqual(JSON.parse(run.stdout).findings.filter(item => item.file.endsWith('a.spec.ts')), []);
+});
+test('a page object assigned in a hook is not a page, an opened page is', t => {
+  const body = value => `${missing}let mainPage;\ntest.beforeEach(async ({ browser, page }) => { mainPage = ${value}; });\ntest('t', async () => {\nexpect(mainPage.getByText('a')).toBeTruthy();\n});\n`;
+  assert.deepEqual(scan(t, body('new MainPage(page)')).on(5), []);
+  assert.deepEqual(scan(t, body('await browser.newPage()')).on(5), [['#4f', 'P0', 'candidate']]);
+});
