@@ -1,0 +1,89 @@
+# Publishes the scanner package when a release tag is pushed. npm accepts it
+# through trusted publishing (OIDC), so no npm token is stored here. The npm
+# package settings name this file; renaming it stops publication.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Check the tag, the versions and the CI result
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          commit="$(git rev-parse HEAD)"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$commit/check-runs?per_page=100" \
+            --jq '.check_runs[] | {id, name, conclusion}' | jq -s . > "$RUNNER_TEMP/check-runs.json"
+          python3 scripts/dev/release.py verify-tag "$GITHUB_REF_NAME" --check-runs "$RUNNER_TEMP/check-runs.json"
+          python3 scripts/ci/check-pending-markers.py
+
+      - name: Pack the scanner
+        working-directory: packages/scanner
+        run: |
+          mkdir "$RUNNER_TEMP/release"
+          npm pack --json --pack-destination "$RUNNER_TEMP/release" > "$RUNNER_TEMP/release/npm-pack.json"
+
+      - name: Install the package in a new project and use it
+        run: node scripts/ci/test-installed-package.mjs "$RUNNER_TEMP"/release/*.tgz
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-package
+          path: ${{ runner.temp }}/release/
+
+  publish:
+    needs: pack
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Trusted publishing needs npm 11.5.1 or newer, which Node 24 includes.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-package
+          path: release-package
+
+      # A rerun after a slow registry must not publish the same version again.
+      - name: Publish to npm and wait until it is public
+        run: |
+          status=0
+          python3 scripts/dev/verify-npm-publication.py --pack-json release-package/npm-pack.json || status=$?
+          case "$status" in
+            0) echo "already published"; exit 0 ;;
+            2) npm publish ./release-package/*.tgz --ignore-scripts --access public --tag latest ;;
+            *) exit "$status" ;;
+          esac
+          python3 scripts/dev/verify-npm-publication.py --pack-json release-package/npm-pack.json --wait-seconds 600

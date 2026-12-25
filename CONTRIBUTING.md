@@ -60,7 +60,7 @@ bash scripts/dev/reinstall-skills.sh
 
 `--plan` prints the selected groups and reasons without executing the suites. Shared security, syntax, documentation and contract checks always run during a scoped execution. The selector includes deleted paths and both sides of renames. Shared infrastructure changes, unknown paths or an unavailable comparison select the full suite. Scoped success lists what was omitted and does not claim full validation.
 
-Pull-request CI uses the same selector against the PR base. Main pushes, a weekly schedule and manual workflow runs execute `--all`. Before a release, run `--all` on the final stable snapshot:
+Pull-request CI uses the same selector against the PR base. Pushes to `main`, `next` and `release/**`, a weekly schedule and manual workflow runs execute `--all`. Before a release, run `--all` on the final stable snapshot:
 
 ```bash
 /bin/bash -p scripts/ci/ci-local.sh --all
@@ -183,9 +183,19 @@ Then:
 
 ## Releases
 
-An npm publish success message can mean the registry accepted the upload while the version is still processing. Retain the release tarball and `npm pack --json` output in the same external directory, then run `python3 scripts/dev/verify-npm-publication.py --pack-json /path/to/npm-pack.json --wait-seconds 180`. Exit 0 requires the public version, its integrity and the `latest` tag to match the prepared tarball; exit 2 means pending or unavailable, and exit 1 means conflicting registry evidence. This check never authenticates, publishes or installs. After it succeeds, install the exact version in a fresh temporary project and run the release smoke before claiming installation works. Do not retry publication just because a version is still processing.
+Work collects on `next` and reaches users as one release commit on `main`, about every one to two weeks. Only an urgent user-visible bug or security fix justifies an earlier release.
 
-A push to `main` that changes `skills/` is a release. `skills update` offers an update to existing installs whenever the skill folder's content hash on `main` (or `master`) changes, whatever the version says, while Claude Code plugin installs update only when the plugin `version` changes (see the [plugin version management docs](https://code.claude.com/docs/en/plugins-reference#version-management)). Unbumped changes on `main` therefore reach one install path and not the other. Bump the version in all three manifests and all three `SKILL.md` files in the same push, and keep unfinished work on a branch rather than on `main`. Outside user-visible bug fixes and security fixes, aim for at most about one release a week.
+A push to `main` that changes `skills/` is a release. `skills update` offers an update to existing installs whenever the skill folder's content hash on `main` (or `master`) changes, whatever the version says, while Claude Code plugin installs update only when the plugin `version` changes (see the [plugin version management docs](https://code.claude.com/docs/en/plugins-reference#version-management)). Unbumped changes on `main` therefore reach one install path and not the other.
+
+1. **Collect.** Maintainers push to `next` directly or open a pull request for a large or risky change; everyone else opens a pull request against `next`. Add an entry under `## [Unreleased]` in `CHANGELOG.md`. Do not change a version number and do not publish to npm.
+2. **Prepare.** From a clean checkout run `python3 scripts/dev/release.py prepare X.Y.Z`. It creates `release/X.Y.Z` from `main`, stages everything on `next` as one change, moves every current-version pin and dates the changelog. It lists the lines that still name the old version; check that each one describes the past. Nothing is committed yet.
+3. **Commit and test.** Write one release commit from the prepared draft and keep its `Released-from:` line, run `/bin/bash -p scripts/ci/ci-local.sh --all` and `/bin/bash -p scripts/ci/pre-push-security.sh`, and push the branch, which starts the full hosted CI. No pull request is needed. If CI fails, fix the problem on `next`, delete the release branch and prepare again.
+4. **Publish.** When CI has passed, run `git tag -a vX.Y.Z -m "e2e-skills X.Y.Z" && git push origin vX.Y.Z`. The Release workflow checks that the tag is one commit on top of `main` with passing CI, packs and installs the scanner, publishes it to npm and waits until the registry serves it.
+5. **Finish.** Run `python3 scripts/dev/release.py finish X.Y.Z` to see the plan, then again with `--yes`. It moves `main` to the tagged commit, moves the major tag that the GitHub Action uses, creates the GitHub release and merges `main` back into `next`. The tag and the npm version therefore exist before a README that names them is on `main`.
+
+The workflow uses npm [trusted publishing](https://docs.npmjs.com/trusted-publishers/), so the repository stores no npm token. The npm settings of `@voidmatcha/e2e-skills-scanner` must list this repository, the workflow file `release.yml` and permission to run `npm publish`.
+
+To publish by hand when the workflow is unavailable, keep the tarball and the `npm pack --json` output in one external directory and run `python3 scripts/dev/verify-npm-publication.py --pack-json /path/to/npm-pack.json --wait-seconds 180` afterwards. An npm success message can mean that the version is still processing: exit 0 requires the public version, its integrity and the `latest` tag to match the tarball, exit 2 means pending or unavailable, and exit 1 means conflicting evidence. Do not publish again because a version is still processing.
 
 Release gate: `python3 scripts/ci/check-pending-markers.py` fails while any `<!-- PENDING-THIN-EVAL -->` marker remains in `README*.md`, `AGENTS.md`, or `CHANGELOG.md` and the manifest version is a plain release string. It is deliberately not part of `ci-local.sh`; run it and rewrite or remove the marked wording (or tag a prerelease) before tagging. Its self-test, `scripts/ci/test-pending-markers.py`, is in `ci-local.sh`.
 
@@ -195,7 +205,7 @@ Translated READMEs (`README.ko.md`, `README.ja.md`, `README.zh-cn.md`) follow th
 
 ## Pull request process
 
-1. Keep the change focused; unrelated cleanup belongs in a separate PR.
+1. Open it against `next`, not `main`. Keep the change focused; unrelated cleanup belongs in a separate PR.
 2. Run the verification gate above and confirm it is green.
 3. Write a descriptive title and a body that explains the *why*, links any related issue, and calls out any parity surface you touched.
 4. For a new anti-pattern, include the fixtures and eval assertions in the same PR.

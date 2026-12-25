@@ -220,6 +220,7 @@ run_python scripts/ci/test-current-docs.py || fail "test-current-docs.py"
 run_python scripts/ci/test-release-claims.py || fail "test-release-claims.py"
 run_python scripts/ci/test-npm-publication.py || fail "test-npm-publication.py"
 run_python scripts/ci/test-pending-markers.py || fail "test-pending-markers.py"
+run_python scripts/ci/test-release.py || fail "test-release.py"
 
 step "Trusted Node.js runtime"
 # Node comes from an absolute, non-writable path outside the repository. The

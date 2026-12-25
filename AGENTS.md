@@ -131,7 +131,7 @@ bash scripts/ci/codex-smoke.sh
 python3 scripts/ci/check-pending-markers.py # separate release gate
 ```
 
-`ci-local.sh` owns current-product CI and includes the security gate through `review.sh`; run the direct security gate again before pushing. Pull-request CI uses changed-file selection; main pushes, the weekly schedule and manual workflows use `--all`. Historical study READMEs in the restored snapshot own their frozen reproduction instructions. Evidence replay downloads the separately pinned source archive, verifies it and builds a temporary Git context; the original commit need not exist locally. Historical CI may require its pinned tokenizer environment. It does not run live models or authorize new benchmark calls.
+`ci-local.sh` owns current-product CI and includes the security gate through `review.sh`; run the direct security gate again before pushing. Pull-request CI uses changed-file selection; pushes to `main`, `next` and `release/**`, the weekly schedule and manual workflows use `--all`. Historical study READMEs in the restored snapshot own their frozen reproduction instructions. Evidence replay downloads the separately pinned source archive, verifies it and builds a temporary Git context; the original commit need not exist locally. Historical CI may require its pinned tokenizer environment. It does not run live models or authorize new benchmark calls.
 
 The hosted `main` workflow reruns the pinned 36-cell browser fault matrix on a disposable runner. The scanner CI group installs the Node package's exact locked dependencies with lifecycle scripts disabled in an external temporary source copy, then runs its tests with Node 22 or newer. It does not install dependencies into the source checkout or load a reviewed project's configuration. Live model runs and other browser probes are opt-in. For generator behavior changes, use the host smoke procedure in [CONTRIBUTING.md](CONTRIBUTING.md#changing-an-anti-pattern-or-skill-behavior). Run reviewer study arms sequentially under a new preregistered protocol; do not modify a frozen study to test new product bytes.
 
@@ -181,7 +181,7 @@ Both the Claude Code plugin and the Codex plugin expose the same three public sk
 - **Public skill surface**: `skills/<name>/SKILL.md` `name` field must match the directory name, and the three directory names must match `.claude-plugin/plugin.json` `skills` paths and the `$<skill>` invocation in each `agents/openai.yaml` `interface.default_prompt`. That file follows the schema codex-cli actually reads — `interface` plus optional `policy` and `dependencies` — so it carries no `name` field of its own.
 - **Framework scope**: the word "Puppeteer" must not appear outside `docs/framework-scope.md`, including in any plugin manifest.
 
-When you bump the bundle version, touch all three manifests in one commit. The drift smoke test (`scripts/ci/test-parity.sh`) mutates each manifest in turn to verify the parity checks actually catch drift.
+Daily work goes to `next`, by direct push or by pull request, and never changes a version. A release turns `next` into one commit on `main` with `python3 scripts/dev/release.py prepare X.Y.Z`, which moves the manifests and every pin together; follow [CONTRIBUTING.md: Releases](CONTRIBUTING.md#releases). The drift smoke test (`scripts/ci/test-parity.sh`) mutates each manifest in turn to verify the parity checks actually catch drift.
 
 ## What Not to Do
 
