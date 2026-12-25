@@ -17,7 +17,7 @@ setup = (ROOT / "SETUP.md").read_text(encoding="utf-8")
 for instruction in (
     "Do not treat every nonzero exit as an installation failure.",
     "Missing generation-only setup does not block review.",
-    "A missing or rejected scanner runtime blocks the scanner-backed review",
+    "A missing or rejected scanner runtime blocks the scan, not the review",
     "Exit 1 with confirmed findings is a successful scan result",
     "Preserve INCOMPLETE in the final report",
     "If the user already requested a review, continue without asking again.",

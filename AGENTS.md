@@ -61,7 +61,7 @@ For development and pre-commit checks, `ci-local.sh --changed origin/main` selec
 │   ├── pr-preflight.sh     # seven-stage preflight for upstream E2E-fix PRs
 │   ├── verify-fixes.sh     # post-bulk-fix verification (sed-artifact AST detection)
 │   └── validate-evals.sh
-├── docs/                   # Open-source assets (taxonomy, case studies, scope)
+├── docs/                   # Open-source assets (user guides, pattern catalog, evidence)
 ├── README.md
 └── CHANGELOG.md
 ```

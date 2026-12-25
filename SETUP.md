@@ -1,8 +1,8 @@
 # Set up e2e-skills (instructions for a coding agent)
 
-You are a coding agent, and a user asked you to set up `e2e-skills` and review their end-to-end (E2E) tests. Follow these steps in order. For installation and the first diagnosis (steps 1 to 5), run only the commands written here, with the exact versions shown, and do not fetch anything else from the network. Once the installed `e2e-reviewer` is loaded (step 6), follow its own instructions: the local, read-only static checks it requires (listing and reading files, running its bundled scanner, writing a temporary report outside the project) are allowed; running project tests, installing packages or editing files still needs the user's request. Do not write, move or delete files inside the user's project without asking first; the steps below install into the user's agent skill folders and read the project, nothing more.
+You are a coding agent, and a user asked you to set up `e2e-skills` and review their end-to-end (E2E) tests. Follow these steps in order. For installation and the first diagnosis (steps 1 to 5), run only the commands written here, with the exact versions shown, and do not fetch anything else from the network. Once the installed `e2e-reviewer` is loaded (step 6), follow its own instructions: the local, read-only checks it needs (listing and reading files, running its bundled scanner when a scan is requested, writing a temporary report outside the project) are allowed; running project tests, installing packages or editing files still needs the user's request. Do not write, move or delete files inside the user's project without asking first; the steps below install into the user's agent skill folders and read the project, nothing more.
 
-Tell the user what you are about to run before each command. Do not treat every nonzero exit as an installation failure. Use the outcome rules below; stop on a failed install, an unreadable diagnostic report or an execution error, and report the error without claiming setup or review succeeded.
+Tell the user what you are about to run before each command. Do not treat every nonzero exit as an installation failure. Use the outcome rules below; stop on a failed install or an unreadable diagnostic report, and report any execution error without claiming setup or review succeeded.
 
 ## 1. Check the prerequisites
 
@@ -50,8 +50,8 @@ When present, inspect `session_configuration.checks` as well. It reports observe
 
 `session_configuration.required_probes` lists checks that `doctor` has **not run**. In the current host session, verify the reviewer is available, load the installed skill and record its actual path, then perform the requested read-only review and retain the scan status and limitations. For generation, separately verify the official planner/generator roles, MCP tools, approvals and browser startup. `NO_OBSERVED_BLOCKERS`, `FILES_READY` and a successful server check do not prove these session checks passed. Report any runtime probe that cannot be completed as unresolved; do not replace `UNKNOWN` with a ready claim from configuration files alone.
 
-- Missing generation-only setup does not block review. Missing official Playwright agents, project MCP setup, browser readiness or session tool approval affect generation; continue with the read-only scan and review when the reviewer and scanner are available. Do not run generation setup unless the user asks for test generation.
-- A missing or rejected scanner runtime blocks the scanner-backed review even if `doctor` exits 0: inspect `scanner_node` and report its next steps. Do not claim that a successful `node --version` proves the bundled scanner can find Node.js. Do not edit shell profiles or install a runtime automatically.
+- Missing generation-only setup does not block review. Missing official Playwright agents, project MCP setup, browser readiness or session tool approval affect generation; continue with the read-only scan and review. Do not run generation setup unless the user asks for test generation.
+- A missing or rejected scanner runtime blocks the scan, not the review: `e2e-reviewer` reads the source itself and runs the scanner only for a scan, a CI check or a full audit. `doctor` still lists the runtime under `capabilities.review.blockers`. Inspect `scanner_node`, report its next steps, and say in the review that no scan was run. Do not claim that a successful `node --version` proves the bundled scanner can find Node.js. Do not edit shell profiles or install a runtime automatically.
 - A missing, disabled, unreadable or unexpected reviewer copy blocks invoking that skill until resolved. Report the exact path and status; do not overwrite, move or delete an existing copy yourself. An unrelated missing generator or debugger does not prevent a review with a verified reviewer.
 - Warnings and UNKNOWN session readiness are not by themselves failures. Check whether this session can actually load `e2e-reviewer`; `doctor` cannot prove that.
 
@@ -69,7 +69,7 @@ The scan does not execute tests or install the project's packages. Show the user
 
 - Exit 1 with confirmed findings is a successful scan result, not a setup failure. Continue to review the findings in source context.
 - `INCOMPLETE` means part of the code was not analysed. If a report was produced, continue only within the reviewer's coverage and reporting rules, explicitly listing the omitted files or analysis limitations. Preserve INCOMPLETE in the final report; a bounded review does not turn it into a clean or complete scan.
-- If the scanner could not start, crashed, or produced no usable report, stop the scanner-backed review and report the execution error. Do not interpret an empty result as no findings.
+- If the scanner could not start, crashed, or produced no usable report, report the execution error and continue with the source review in step 6. Do not interpret an empty result as no findings.
 
 ## 6. Continue the requested review
 

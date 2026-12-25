@@ -37,7 +37,7 @@ Facts about other projects were read from their own repositories, READMEs or reg
 
 ## What e2e-skills does
 
-- **`e2e-reviewer`** reviews Playwright and Cypress specs, page objects and pull requests for tests that pass while the feature is broken. A bundled scanner reports mechanically confirmed findings and candidates, and the reviewer checks intent and context before its verdict.
+- **`e2e-reviewer`** reviews Playwright and Cypress specs, page objects and pull requests for tests that pass while the feature is broken. It reads the tests and the code around them and lists the most harmful gaps first. It runs its bundled scanner only when you ask for a scan, a CI check or a full audit.
 - **`e2e-debugger`** debugs one failing or flaky test: three reruns with retries off, a cause of app, test, flaky, environment or unclear, and a report without code changes for a suspected app regression. Mixed rerun results are reported as FLAKY with no edit. It repairs only a proven test defect, in test files, and the repair must not weaken assertions.
 - **`playwright-test-generator`** routes test generation to Playwright's official planner and generator, then scans the new specs and runs only them.
 - **`e2e-skills scan`** is a read-only scanner you can run with `npx` or in the GitHub Action, without a model or a browser.
