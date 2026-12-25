@@ -100,7 +100,7 @@ A **false green** here is an E2E test that can pass while the behavior it names 
 
 ## Confirmed P0 precision on real code (2026-12-06)
 
-A pre-registered follow-up asked how often a `[P0][CONFIRMED]` finding from the 3.10.0 scanner is wrong on public code, to decide whether a blocking CI gate can be recommended. It reached 14 findings from 73 repositories, short of the 60 it targeted: none was wrong, 5 were in tests of real behavior and 9 in demo, sample or template tests. The false-alarm upper bound (21.5%) is too wide, so the CI advice stays report-only. Details, labels and INCOMPLETE rates: [confirmed P0 precision](confirmed-p0-precision-20261206.md).
+A pre-registered follow-up asked how often a `[P0][CONFIRMED]` finding from the 3.10.0 scanner is wrong on public code, to decide whether a blocking CI gate can be recommended. It reached 14 findings from 73 repositories, short of the 60 it targeted: none was wrong, 5 were in tests of real behavior and 9 in demo, sample or template tests. The false-alarm upper bound (21.5%) is too wide, so the CI advice stays report-only. Details, labels and INCOMPLETE rates: [confirmed P0 precision](https://github.com/voidmatcha/e2e-skills/blob/v3.11.0/docs/benchmarks/confirmed-p0-precision-20261206.md).
 
 ## Comparison with Playwright best-practice skills (2026-12-07)
 

@@ -22,7 +22,7 @@
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <strong>日本語</strong> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=eb0378e78198244eec1cf80d551d76aa6702e2b8e60f578b2121505ae064934a; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=816f89de444bda598bfa89390bf188a24eb608da891c4341bf89cf0019e5a567; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **false-green テスト**とは、名前で示した動作が壊れていても成功する E2E（エンドツーエンド）テストのことです（always-passing test、vacuous assertion とも呼ばれます）。`e2e-skills` は、Playwright と Cypress の E2E テスト向けオープンソース skill 3 つと、無料のコマンドライン scanner です。Claude Code と Codex でテストしており、skills CLI でその他 50 以上のコーディング agent にもインストールできます。スイートの中の false-green テストを見つけ、そうならないテストの作成と修正を手伝います。指摘はエージェントがそのまま対応できるよう、行、根拠、修正案をまとめて示します。
 
@@ -234,7 +234,7 @@ assertion mutation とアプリの fault probe は、repository を信頼し、e
 
 レビュアーは既定では読み取り専用です。デバッガーは実行するテストコマンドをそのまま示して一度だけ確認し、変更するのはテストファイルだけです。ジェネレーターは自分が書いた spec だけを実行し、ランタイム検証は依頼したときだけ実行します（[詳細](docs/faq.md#does-it-run-my-tests-or-change-my-code)、[セキュリティ](SECURITY.md)）。
 
-**その他の質問**（AI が書いたテスト、大きなスイート、対応エージェントとプラットフォーム）は [FAQ](docs/faq.md)（英語）を参照してください。
+**その他の質問**（英語）：[テストがバグを検出できるか確かめる](docs/do-my-e2e-tests-catch-bugs.md)、[AI エージェントで flaky テストをデバッグする](docs/debug-flaky-e2e-tests-with-ai-agent.md)、[Claude Code と Codex の skill 比較](docs/claude-code-codex-skills-for-playwright-cypress.md)、[FAQ](docs/faq.md)
 
 ## GitHub Actions でスキャナーを実行する
 
@@ -259,13 +259,13 @@ jobs:
           fail-on: none
 ```
 
-`path` にはリポジトリのルートではなく実際の E2E フォルダーを指定し、サンプル、デモ、テンプレートのフォルダーは除いてください。当面はジョブを失敗させないレポートのみの運用をおすすめします（[理由](docs/benchmarks/confirmed-p0-precision-20261206.md)）。この Action は対象プロジェクトを実行しません。GitHub Marketplace にも [E2E Skills static scan](https://github.com/marketplace/actions/e2e-skills-static-scan) として公開しています（[入力と動作](docs/github-action.md)）。
+`path` にはリポジトリのルートではなく実際の E2E フォルダーを指定し、サンプル、デモ、テンプレートのフォルダーは除いてください。当面はジョブを失敗させないレポートのみの運用をおすすめします（[理由](docs/benchmarks/false-green-evidence-20261127.md#confirmed-p0-precision-on-real-code-2026-12-06)）。この Action は対象プロジェクトを実行しません。GitHub Marketplace にも [E2E Skills static scan](https://github.com/marketplace/actions/e2e-skills-static-scan) として公開しています（[入力と動作](docs/github-action.md)）。
 
 ## 詳しく知る
 
 - [インストールと設定](docs/installation.md)
 - [scanner と CI](docs/scanner-cli.md)
-- [24 のパターン](docs/e2e-test-smells.md)
+- [24 の E2E test smell](docs/e2e-test-smells.md)
 - [根拠と限界](docs/benchmarks/false-green-evidence-20261127.md)
 - [よくある質問](docs/faq.md)
 - [すべてのドキュメント、ガイド、発表](docs/README.md)

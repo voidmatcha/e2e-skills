@@ -1,17 +1,6 @@
 # ESLint as the Front Door for False-Green Detection
 
-Published ESLint plugins catch part of the mechanical false greens at the lowest cost: they run on every commit, in the editor, with no model in the loop. `e2e-skills` treats them as the first detection layer, not a competitor. The bundled scanner covers the shapes ESLint misses, and `e2e-reviewer` then judges every candidate. Making a confirmed test fail on purpose is a separate, optional and experimental step; a routine review does not run it.
-
-```
-detect:  ESLint (every commit)  +  e2e-skills scan (bundled as scan.sh in the reviewer skill; what ESLint misses)
-judge:   e2e-reviewer reads intent and context, confirms or rejects each candidate
-prove:   optional, experimental, outside a routine review: flip the assertion
-         or break the feature in a disposable copy, and watch the test fail
-```
-
-The prove step is not part of a routine review. `e2e-reviewer` stays static and runs no probe unless you explicitly ask for one; the [experimental runtime proof](../skills/e2e-reviewer/references/runtime-probes.md) procedure then needs a trusted checkout and approval of the exact commands, and its benefit over static review is unproven.
-
-Detection is the cheap part. A hand-written ESLint config that copies the scanner's syntactic triggers reached 33 of 34 confirmed false greens in our baseline (unpublished local measurement, 2026-11-26), but it also fired on 82 of 124 look-alike candidates that were correct. Deciding which hits are real is the work the review does, and no lint configuration replaces it.
+ESLint plugins catch part of the tests that can never fail, at the lowest cost: on every commit, in the editor, without a model. Use them first. The `e2e-skills` scanner covers shapes they miss, and [`e2e-reviewer`](../skills/e2e-reviewer/SKILL.md) judges whether a test checks what its title promises, which no linter can decide.
 
 ## Is there a linter for Playwright or Cypress tests that always pass?
 
@@ -129,41 +118,18 @@ On Cypress, run the scanner and the review regardless of lint status.
 - **Code outside a test body**: conditional assertions and `try`/`catch` around `expect` in page objects, helpers, and support files. The conditional rules only look inside `test()`/`it()` callbacks.
 - **A `catch` block that holds only a comment**: `no-empty` accepts a comment as content.
 
-Some shapes get past every published rule we tried and scanner 3.8.0: a dropped state check such as an unused `isVisible()` or `isDisabled()` result, and `should('contain', '')` on Cypress, which matches any text. The scanner 3.9.0 candidate reports both, but it was built after seeing these rows (see below). Semantic review is the remaining layer that can catch them, but it is not guaranteed to.
-
 ## Measured numbers
 
-All counts come from two internal runs on 2026-11-26 (unpublished local measurements; the rows and lint outputs are not published) with `eslint-plugin-playwright` 2.12.2, `eslint-plugin-cypress` 7.2.0, `eslint-plugin-jest` 29.17.1, ESLint 10.15.0, and `typescript-eslint` 8.74.0. The measured ESLint config ("config C") is close to the snippets above but leaves out the rest of the recommended presets. On Playwright it ran 15 plugin rules: `no-conditional-expect`, `no-conditional-in-test`, `missing-playwright-await`, `valid-expect`, `valid-expect-in-promise`, `expect-expect`, `no-useless-not`, `no-useless-await`, `no-wait-for-timeout`, `prefer-web-first-assertions`, `no-standalone-expect`, `no-unnecessary-assertions`, `no-unused-locators`, `prefer-ending-with-an-expect`, and `no-test-return-statement`. On Cypress it ran `no-unnecessary-waiting`, `unsafe-to-chain-command`, `no-assigning-return-values`, `no-async-tests`, `no-async-before`, and `no-unnecessary-assertions`, plus the three borrowed jest rules. Both added the five core and `@typescript-eslint` rules from the Playwright snippet; the first run also added the type-aware `no-floating-promises`, `no-misused-promises`, `await-thenable`, and `no-unnecessary-condition`. It did not include `no-focused-test`.
+Measured on 2026-11-26 on 45 false greens and 89 correct lines taken from fix commits in public repositories, with a config close to the ones above. The rows themselves are not published.
 
-**Baseline: 34 re-verified false greens from public repositories.**
-
-| Config | Caught |
-| --- | --- |
-| Recommended presets (Playwright and Cypress combined) | 7/34 (21%) |
-| Config C | 15/34 (44%) |
-
-By pattern, config C caught `#5a` 10/11, `#8b` 1/1, `#3` 4/18, and `#3b` 0/4. Type information changed nothing: config C with and without types caught the same 15 cases, because every flagged promise in the set was awaited or `.catch`-handled. On 124 look-alike scanner candidates that a reviewer had judged correct, config C fired on 41 (33%), so a lint hit is not a verdict either.
-
-**Out-of-sample: 134 rows mined from fix commits (45 false greens; 89 correct rows: 47 post-fix versions, 40 similar correct code, and 2 relabeled rows), untyped config C.** A row counts as caught when a diagnostic lands within two lines of it.
-
-| | Config C | Scanner 3.8.0 | Either |
+| | ESLint config | Scanner 3.8.0 | Either |
 | --- | --- | --- | --- |
-| All 45 false greens | 27/45 | 29/45 | 38/45 |
-| 34 false greens excluding `.only` | 25/34 | 18/34 | 27/34 |
-| 11 `.only` leftovers (all Cypress) | 2/11 | 11/11 | 11/11 |
-| 5 Cypress assertion-level false greens (including one fail handler) | 0/5 | 1/5 | 1/5 |
-| Fired on 89 correct rows (within two lines) | 11/89 | 15/89 | 24/89 |
-| Fired on 89 correct rows (exact line) | 10/89 | 8/89 | not computed |
+| All 45 false greens | 27 | 29 | 38 |
+| 34 without `.only` | 25 | 18 | 27 |
+| 89 correct lines also flagged (within two lines) | 11 | 15 | 24 |
 
-ESLint was stronger on Playwright assertion mechanics (25 of 29 Playwright false greens, against 17 for scanner 3.8.0). The scanner reached all 11 Cypress `.only` leftovers, against 2 for config C, and only the scanner reached the Cypress fail handler. Seven false greens were missed by both.
+- ESLint was stronger on Playwright assertion mistakes, the scanner on Cypress. Seven false greens were missed by both.
+- On an earlier set of 34 cases, the recommended presets alone caught 7 and the fuller config 15.
+- Both sets are small and come from bugs someone already noticed, so read them as direction, not as a benchmark of a plugin. A lint hit is not a verdict: it still needs a review.
 
-Two later results on the same rows are in-sample, so they are not added to the table. The scanner 3.9.0 candidate (commit `7200731e`) caught 40/45 false greens (29/34 excluding `.only`) and still fired on 8/89 correct rows on the exact line and 15/89 within two lines, but its new checks were written for five shapes found in this set. The added Cypress rules were also chosen after seeing these rows: `mocha/no-exclusive-tests` caught all 11 `.only` leftovers and fired on the one relabeled row, and the two `chai-expect` rules caught both bare Cypress `expect(...)` rows. Neither result is out-of-sample evidence, and no combined total is claimed for them.
-
-**Caveats.**
-
-- The out-of-sample rows were mined from fix commits, so they favor defects someone already noticed. They may favor lint-visible shapes over the false greens still sitting in a suite; this was not measured.
-- All 11 `.only` rows came from Cypress suites. `eslint-plugin-cypress` has no focused-test rule, and config C reached 2 of them only indirectly, through `jest/expect-expect` on a nearby line. The Playwright snippet's `no-focused-test` would not have changed that, and it was not measured.
-- Two out-of-sample labels were amended after measurement, both from false green to correct. A1: a `.only` in a spec with a single test, because focusing the only test skips nothing. A2: a discarded `isVisible()` followed unconditionally by `fill()` on the same locator, because `fill()` waits for the element and fails if it is missing, so the dropped check hides nothing. The table uses the amended labels (v2); before the amendments the counts were 47 false greens and 87 correct rows.
-- Both sets are small. Read the rates as direction, not as a benchmark of either plugin.
-- Applying jest rules to Cypress files is not how Cypress projects normally lint. Without them, config C caught 9/34 in the baseline.
-- Detection counts are not precision. Every lint hit and every scanner candidate still goes through review before it is reported as a finding.
+The full setup, amended labels and per-pattern counts are in the [3.11.0 version of this page](https://github.com/voidmatcha/e2e-skills/blob/v3.11.0/docs/eslint-front-door.md#measured-numbers).

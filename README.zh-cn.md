@@ -21,7 +21,7 @@
 <p align="center">
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <a href="README.ja.md">日本語</a> | <strong>简体中文</strong>
 </p>
-<!-- README-CANONICAL-REVISION: sha256=eb0378e78198244eec1cf80d551d76aa6702e2b8e60f578b2121505ae064934a; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=816f89de444bda598bfa89390bf188a24eb608da891c4341bf89cf0019e5a567; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **false green 测试**指的是，即使它所命名的行为已经损坏，测试仍然通过的端到端测试（也称为 always-passing test 或 vacuous assertion）。`e2e-skills` 提供三个面向 Playwright 和 Cypress 端到端（E2E）测试的开源 skill，已在 Claude Code 和 Codex 上测试，也可以通过 skills CLI 安装到 50 多种其他 AI 编程 agent，另附一个免费的命令行 scanner。它们帮你找出测试集中的 false green 测试，并协助编写和修复不会这样通过的测试。每条发现都写给 agent 直接处理：包含行号、证据和修复方法。
 
@@ -233,7 +233,7 @@ star 最多的 5 个项目：
 
 reviewer 默认只读；debugger 会先给出确切的测试命令并询问一次，且只修改测试文件。generator 只运行它自己写的 spec，运行时验证只在你要求时才运行（[详情](docs/faq.md#does-it-run-my-tests-or-change-my-code)，[安全](SECURITY.md)）。
 
-**更多问题**（AI 编写的测试、大型测试集、支持的 agent 和平台）请参阅 [FAQ](docs/faq.md)（英文）。
+**更多问题**（英文）：[我的测试能发现 bug 吗](docs/do-my-e2e-tests-catch-bugs.md)、[用 AI agent 调试 flaky 测试](docs/debug-flaky-e2e-tests-with-ai-agent.md)、[Claude Code 与 Codex skill 对比](docs/claude-code-codex-skills-for-playwright-cypress.md)、[FAQ](docs/faq.md)
 
 ## 在 GitHub Actions 中运行 scanner
 
@@ -258,13 +258,13 @@ jobs:
           fail-on: none
 ```
 
-请把 `path` 指向你真正的 E2E 目录，而不是仓库根目录，并排除示例、演示和模板目录。目前建议保持只报告、不让任务失败（[原因](docs/benchmarks/confirmed-p0-precision-20261206.md)）。此 Action 从不执行你的项目。它也已在 GitHub Marketplace 上架：[E2E Skills static scan](https://github.com/marketplace/actions/e2e-skills-static-scan)（[输入和行为](docs/github-action.md)）。
+请把 `path` 指向你真正的 E2E 目录，而不是仓库根目录，并排除示例、演示和模板目录。目前建议保持只报告、不让任务失败（[原因](docs/benchmarks/false-green-evidence-20261127.md#confirmed-p0-precision-on-real-code-2026-12-06)）。此 Action 从不执行你的项目。它也已在 GitHub Marketplace 上架：[E2E Skills static scan](https://github.com/marketplace/actions/e2e-skills-static-scan)（[输入和行为](docs/github-action.md)）。
 
 ## 了解更多
 
 - [安装与设置](docs/installation.md)
 - [scanner 与 CI](docs/scanner-cli.md)
-- [24 种模式](docs/e2e-test-smells.md)
+- [24 种 E2E test smell](docs/e2e-test-smells.md)
 - [证据与局限](docs/benchmarks/false-green-evidence-20261127.md)
 - [常见问题](docs/faq.md)
 - [全部文档、指南和演讲](docs/README.md)

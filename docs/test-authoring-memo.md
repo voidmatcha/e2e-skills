@@ -60,7 +60,7 @@ Replication 2, by the same separate session with failure-path faults: "An indepe
 
 Scope: the memo targets failure paths of flows that write to a server; it adds nothing where there are none. In the author's pairs and in replication 2 the failure-path faults fall in the memo's own classes, and the author's out-of-class result is one pair; no measurement yet uses faults chosen without reference to the memo.
 
-These are development-stage results on authored apps with visible source, one model per host and a few repetitions. Claude cells also loaded the operator's user-level `CLAUDE.md` in both arms. They are not a sealed benchmark and do not show that the memo works on your project. See the [evidence record](benchmarks/test-authoring-memo-v1.md) for the method, per-pair results and limits.
+These are development-stage results on authored apps with visible source, one model per host and a few repetitions. Claude cells also loaded the operator's user-level `CLAUDE.md` in both arms. They are not a sealed benchmark and do not show that the memo works on your project. See the [evidence record](https://github.com/voidmatcha/e2e-skills/blob/v3.11.0/docs/benchmarks/test-authoring-memo-v1.md) for the method, per-pair results and limits.
 
 ## Check your own tests
 

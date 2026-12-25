@@ -603,7 +603,7 @@ unset ORPHAN_BAD_FILE
 file="README.md"
 backup "$file"
 mutate "$file" "](docs/README.md)" "](docs/faq.md)"
-assert_fails "Check 7b: docs index must be linked from the README" "docs/replay-past-bug.md: orphan"
+assert_fails "Check 7b: docs index must be linked from the README" "docs/eslint-front-door.md: orphan"
 restore "$file"
 
 # Case 8: manifest version drift — bump .codex-plugin/plugin.json out of sync with the others

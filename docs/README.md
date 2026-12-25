@@ -17,25 +17,21 @@ The [project README](../README.md) links only what most readers need. Everything
 
 ## Guides
 
-- [Check whether your tests catch bugs](do-my-e2e-tests-catch-bugs.md)
-- [Review AI-generated tests](review-ai-generated-e2e-tests.md)
-- [Mutation testing for Playwright E2E tests](mutation-testing-playwright-e2e.md)
+- [Check whether your tests catch bugs, including AI-written ones](do-my-e2e-tests-catch-bugs.md)
 - [Debug a flaky test with an AI agent](debug-flaky-e2e-tests-with-ai-agent.md)
 - [Which Claude Code and Codex skills to use](claude-code-codex-skills-for-playwright-cypress.md)
-- [Replay one real past bug](replay-past-bug.md)
 
 ## Evidence
 
 - [Prevalence, holdouts, false alarms and cost](benchmarks/false-green-evidence-20261127.md)
 - [The short review skill against a plain agent](benchmarks/reviewer-short-skill-20261224.md)
-- [Precision of confirmed P0 findings](benchmarks/confirmed-p0-precision-20261206.md)
-- [Memo measurements](benchmarks/test-authoring-memo-v1.md) and [failure-policy measurements](benchmarks/test-failure-policy-v1.md)
+- [Older pages and measurement records, as of 3.11.0](https://github.com/voidmatcha/e2e-skills/tree/v3.11.0/docs)
 - [Benchmark status and negative results](../benchmarks/STATUS.md)
 - [Historical benchmark snapshot on Hugging Face](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks)
 
 ## Project
 
-- [Roadmap and upstream contributions](roadmap.md)
+- [Upstream contributions](roadmap.md)
 - [Frameworks in scope](framework-scope.md)
 - Talks: [Can You Trust E2E Tests That Pass?](https://voidmatcha.art/talks/awskrug-e2e-2026-en) (AWSKRUG Frontend Meetup) and [Green Isn't Proof](https://voidmatcha.art/talks/react-day-berlin-2026-en) (React Day Berlin 2026)
 - [Demo video](assets/demo.mp4)

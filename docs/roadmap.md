@@ -1,22 +1,6 @@
-# Roadmap and Upstream Contributions
+# Upstream contributions
 
-## Evidence status
-
-[Benchmark status](../benchmarks/STATUS.md) records measured outcomes and their limits, including the reviewer, generator and debugger comparisons. This roadmap tracks remaining work and upstream contributions. All evaluated corpora are public development evidence; the project has no passing release-grade benchmark for generalized reviewer accuracy.
-
-**Open:** independent clean-case labels with a complete, auditable setup/caller/reverse-user boundary, so that false positives and the full reviewer's added value over no-skill and catalog-only baselines can be measured on a corpus the skill was not tuned on. Frozen specificity v4 remains blocked; the separate development work has not produced a release corpus or a specificity result. The [September planning snapshot](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks/blob/a8279e972f2ae5b7628ac9ec8ccfc4cdac380a1d/releases/v3.3.1/docs-archive-20261028/README.md) preserves replay counts, hashes, and verification limits.
-
-**Failure debugging:** `e2e-debugger` handles Playwright and Cypress test failures with a three-run flake check and the [failure-handling rules](test-authoring-memo.md#failure-handling). Historical debugger comparisons and the skill's development results are recorded in [CHANGELOG.md](../CHANGELOG.md); they do not establish accuracy on unseen projects.
-
-**Scanner compiler:** the scanner stays on the pinned TypeScript 6 compiler API because [TypeScript 7.0](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/) ships no in-process API. Source that TypeScript 6 cannot parse leaves the scan INCOMPLETE with a `parse-invalid` diagnostic. The migration cost will be re-measured when the programmatic API in [TypeScript 7.1](https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-rc/) reaches a stable release.
-
-## Upstream contribution track
-
-The merged and in-review lists were checked against GitHub on 2026-12-25. Star counts date from when each row was added.
-
-This page tracks self-selected upstream contributions and future candidates. Merged PRs are adoption and case evidence: they show that maintainers accepted specific fixes, but they are not a representative validation set or a product-accuracy estimate. Open false-green fixes show the next contribution queue; reviewer-informed maintenance that does not repair a false-green test is tracked separately.
-
-**Goal:** at least 25 merged upstream PRs. Each merge should be a small, reviewable Playwright/Cypress test-trust fix. Most should target demonstrated false-green behavior; P1 sequencing or diagnostics fixes must be labeled as such rather than counted as silent-pass evidence.
+Pull requests that fix tests in open-source projects, and what happened to them. They show that maintainers accepted specific fixes. They are cases we chose, not a measure of how accurate the skills are. Merged and in-review lists were checked against GitHub on 2026-12-25; star counts date from when each row was added.
 
 ## Cadence and status
 
@@ -24,10 +8,8 @@ This page tracks self-selected upstream contributions and future candidates. Mer
 - **In review:** 12 active/open upstream PRs.
 - **Closed without merge:** 7. Recorded below rather than dropped; the merge count above is meaningless without them.
 - **Candidates:** about 370 suspected false-green tests recorded by 2026-12-24, including those already submitted. Most come from reading code and have not been confirmed by running the application, so this is a work queue, not a result. The plan is to reproduce a candidate before proposing it and to submit a few at a time; many will be dropped on the way.
-- **Generated ledger:** the counts above cover this hand-curated page. [Field review v1](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks/blob/2992d57564bb5b0d7eae0650a64f392481211d41/snapshots/git-93afd3b105b869b15589634c88676230c7d92254/benchmarks/field-review-v1/README.md) is generated from GitHub for every pull request whose body names the skill and currently records more submissions, merges, and rejections than this page lists. Neither is complete: this page omits some marked pull requests, and the ledger cannot see an unmarked one such as [calcom/cal.diy#28486](https://github.com/calcom/cal.diy/pull/28486).
-- **Upstream tooling:** the always-passing-Locator-assertion smell (`#4f`) was contributed to the official [`eslint-plugin-playwright`](https://github.com/mskelton/eslint-plugin-playwright) as the `no-unnecessary-assertions` rule ([mskelton/eslint-plugin-playwright#470](https://github.com/mskelton/eslint-plugin-playwright/pull/470), merged), and a Cypress rule with the same name followed in `eslint-plugin-cypress` 7.2.0 ([cypress-io/eslint-plugin-cypress#400](https://github.com/cypress-io/eslint-plugin-cypress/pull/400), merged) as an assertion-clarity check, not a `#4f` equivalent. Both are tracked separately from the test-fix count below.
-- **Queue policy:** prefer high-signal P0 silent-pass fixes; accept concrete P1 sequencing or diagnostics fixes without relabeling them as P0 evidence, and avoid padding with subjective P1/P2 style findings.
-- **Submission policy:** one narrow anti-pattern per PR where possible, local verification first, and an `e2e-reviewer` footer only when it is useful context.
+
+This list is kept by hand and leaves out some pull requests. Two lint rules are counted separately: `no-unnecessary-assertions` in [eslint-plugin-playwright](https://github.com/mskelton/eslint-plugin-playwright/pull/470) and in [eslint-plugin-cypress](https://github.com/cypress-io/eslint-plugin-cypress/pull/400).
 
 ## Merged
 
@@ -96,28 +78,3 @@ These contributions came from E2E review but do not fix a false-green test, so t
 | Apache Zeppelin | ★6.7k | [apache/zeppelin#5262](https://github.com/apache/zeppelin/pull/5262) | Merged | Fixes three real races behind a flaky Playwright job (shared session cookie, unbound form control, missing transition waits). A flaky test is not a false-green test, so it is not counted in the campaign above. |
 | Apache Zeppelin | ★6.7k | [apache/zeppelin#5348](https://github.com/apache/zeppelin/pull/5348) | Merged | Puts the e2e suite under lint and documents its conventions. The PR states it changes no test behaviour. |
 | ToolJet | ★38.5k | [ToolJet/ToolJet#17492](https://github.com/ToolJet/ToolJet/pull/17492) | Open | Removes unused Cypress multipage helper exports (`#11`); maintenance cleanup, not a false-green test fix. |
-
-## Queued
-
-Queue entries must be re-verified against upstream `main` before submission.
-
-| Repository | ★ | Framework | Priority | Finding family |
-|------------|----|-----------|----------|----------------|
-| Kibana | ★21.2k | Cypress | P0 | Committed focused test skips sibling alert-workflow coverage. |
-| Astro | ★60.5k | Playwright | P0/P1 | One-shot state reads and assertion shape review. |
-| React Router | ★56.5k | Playwright | P0/P1 | One-shot state reads and weak locator assertions. |
-| Material UI | ★98.5k | Playwright | P0/P1 | Locator truthiness / one-shot state assertions. |
-| Superset | ★73.5k | Cypress | P0/P1 | Blanket exception suppression and one-shot URL reads. |
-| freeCodeCamp | ★450k+ | Playwright | P0/P1 | Weak assertions and guarded checks. |
-
-## Deferred
-
-Rust and C# server markers for the V3 probe are deferred until users ask for them.
-
-## Operating rules
-
-- Prefer high-signal merged case evidence over volume: one clear P0 fix is better than several subjective cleanups.
-- Keep PRs small enough for maintainers to review in one pass.
-- Run the target repo's local test or the narrowest available verification before submission.
-- Mention `e2e-skills/e2e-reviewer` only as transparent provenance, not as a sales pitch.
-- Update this roadmap when a PR merges, closes, or moves from queue to review.

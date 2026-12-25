@@ -232,7 +232,7 @@ An older, different setup, the 3.10.0 scanner and ESLint with Claude Opus judgin
 
 The reviewer is read-only by default; the debugger asks once before it runs the exact test command and changes only test files. The generator runs only the specs it wrote, and runtime proofs run only when you ask ([details](docs/faq.md#does-it-run-my-tests-or-change-my-code), [security](SECURITY.md)).
 
-**More questions** (AI-written tests, large suites, supported agents and platforms): see the [FAQ](docs/faq.md).
+**More questions:** [do my tests catch bugs?](docs/do-my-e2e-tests-catch-bugs.md), [how do I debug a flaky test with an AI agent?](docs/debug-flaky-e2e-tests-with-ai-agent.md), [which Claude Code and Codex skills help?](docs/claude-code-codex-skills-for-playwright-cypress.md), and the [FAQ](docs/faq.md).
 
 ## Run the scanner in GitHub Actions
 
@@ -257,13 +257,13 @@ jobs:
           fail-on: none
 ```
 
-Point `path` at your real E2E folder, not the repository root, and leave out example, demo and template folders. Keep the job report-only for now ([why](docs/benchmarks/confirmed-p0-precision-20261206.md)). The action never executes your project. It is also listed on the GitHub Marketplace as [E2E Skills static scan](https://github.com/marketplace/actions/e2e-skills-static-scan) ([inputs and behavior](docs/github-action.md)).
+Point `path` at your real E2E folder, not the repository root, and leave out example, demo and template folders. Keep the job report-only for now ([why](docs/benchmarks/false-green-evidence-20261127.md#confirmed-p0-precision-on-real-code-2026-12-06)). The action never executes your project. It is also listed on the GitHub Marketplace as [E2E Skills static scan](https://github.com/marketplace/actions/e2e-skills-static-scan) ([inputs and behavior](docs/github-action.md)).
 
 ## Learn more
 
 - [Installation and setup](docs/installation.md)
 - [Scanner and CI](docs/scanner-cli.md)
-- [The 24 patterns](docs/e2e-test-smells.md)
+- [24 E2E test smells](docs/e2e-test-smells.md)
 - [Evidence and limits](docs/benchmarks/false-green-evidence-20261127.md)
 - [Frequently asked questions](docs/faq.md)
 - [All documents, guides and talks](docs/README.md)
