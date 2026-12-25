@@ -80,6 +80,6 @@ A finding in a changed file, or a new one, is a static comparison. It does not p
 
 ## What runs
 
-The Action runs `npx --yes --ignore-scripts --package=@voidmatcha/e2e-skills-scanner@3.12.0` from an empty folder outside the checkout, with a clean environment and npm cache. It does not use the checkout's `.npmrc`, local binaries, ESLint configuration or test configuration, except to read configuration as text. A self-hosted runner needs direct HTTPS access to the npm registry, because proxy variables are not passed on. This is not a network sandbox.
+The Action runs `npx --yes --ignore-scripts --package=@voidmatcha/e2e-skills-scanner@3.12.1` from an empty folder outside the checkout, with a clean environment and npm cache. It does not use the checkout's `.npmrc`, local binaries, ESLint configuration or test configuration, except to read configuration as text. A self-hosted runner needs direct HTTPS access to the npm registry, because proxy variables are not passed on. This is not a network sandbox.
 
 A green job means the policy did not fail on the code the scanner could analyse. It does not mean that every test was checked or that your tests catch real bugs. Use [`e2e-reviewer`](../skills/e2e-reviewer/SKILL.md) for that.

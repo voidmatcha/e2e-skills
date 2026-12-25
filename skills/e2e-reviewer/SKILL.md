@@ -8,7 +8,7 @@ metadata:
   testing-types: e2e
   languages: typescript,javascript
   mode: read-only-by-default,edits-on-request
-  version: "3.12.0"
+  version: "3.12.1"
 ---
 
 # E2E Test Review
@@ -21,7 +21,7 @@ Finds Playwright and Cypress tests that can pass while the feature they guard is
 
 Read every spec in scope whole, and the helpers and product code an answer depends on. Two rules:
 
-- For every test ask: **if the server answered success and did nothing, would every check still pass?** If yes, that is a finding.
+- For every test ask: **if the server answered success and did nothing, would every check still pass?** If yes, that is a finding. A redirect to `/login`, a success message, a closed dialog or a row gone from the page can be the browser's own work, so on its own it does not prove a sign-out, a delete, or a role or password change. Ask this of every such action, also in a short test and in the last step of a long one.
 - P0 means the test passes whatever the feature does. Order the top priorities by the harm of the failure the test would miss: sign-out, passwords, access, deletion, payment and secrets come first, whatever the severity.
 
 P1 means the test can pass while a behaviour it promises is broken, or gives poor diagnostics. P2 is maintenance.

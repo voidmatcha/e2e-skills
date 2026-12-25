@@ -2,18 +2,18 @@
 
 A read-only check of Playwright and Cypress tests. It needs Node.js 22+, runs no tests and uses no model. It reports confirmed findings and candidates that a person or [`e2e-reviewer`](../skills/e2e-reviewer/SKILL.md) should judge.
 
-The commands below pin `3.12.0` and work after that version is published.
+The commands below pin `3.12.1` and work after that version is published.
 
 ## Run with npx
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.0 e2e-skills scan tests/e2e --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.1 e2e-skills scan tests/e2e --format text
 ```
 
 Or install it in the project:
 
 ```bash
-npm install --save-dev @voidmatcha/e2e-skills-scanner@3.12.0
+npm install --save-dev @voidmatcha/e2e-skills-scanner@3.12.1
 npx e2e-skills scan tests/e2e --format text
 ```
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## [3.12.1] - 2026-12-25
+
+### Fixed
+
+- The scanner missed Playwright assertions on a literal that always pass, such as `expect(true).toBe(true)`. It now lists them as `#4a` candidates (P0), as it already did for Cypress. The default gate is unchanged; only `--fail-on p0-candidate` can newly fail.
+
+### Changed
+
+- `e2e-reviewer` no longer takes a redirect, a success message, a closed dialog or a vanished row as proof of a sign-out, a delete, or a role or password change.
+
 ## [3.12.0] - 2026-12-25
 
 In short:

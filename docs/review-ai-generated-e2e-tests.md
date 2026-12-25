@@ -63,7 +63,7 @@ For a pull request, name it in the prompt; the review then marks each finding as
 For shapes that can be found without AI, scan the folder. This is read-only and needs no install (Node.js 22+):
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.0 e2e-skills scan tests/e2e --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.1 e2e-skills scan tests/e2e --format text
 ```
 
 On the logout test above, the scan reports no critical (P0) problem, because no single line in it is wrong. Finding that gap takes a reader who compares the title with the checks.

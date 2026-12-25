@@ -200,3 +200,43 @@ test('Playwright nested OR proof does not expand Cypress Chai candidate semantic
   ].join('\n'), {}, 'example.cy.ts');
   assert.deepEqual(rows(result), [['#4a', 'P0', 'candidate', 2]]);
 });
+
+test('#4a retains a literal subject whose Playwright assertion always passes as a candidate', () => {
+  const lines = [
+    'expect(true).toBe(true);',
+    'expect(true).toBeTruthy();',
+    'expect(1).toBeTruthy();',
+    'expect(1).toBe(1);',
+    "expect('saved').toEqual('saved');",
+    'expect(false).toBeFalsy();',
+    'expect(null).toBeNull();',
+    'expect(false).toBeDefined();',
+    'expect(true).toStrictEqual(true);',
+    'expect(true).not.toBe(false);',
+    'expect(true).not.toBeNull();',
+    'expect.soft(true).toBe(true);',
+    "expect(true, 'placeholder').toBe(true);",
+  ];
+  const result = run(body(lines.join('\n')));
+  assert.deepEqual(rows(result), lines.map((_, index) => ['#4a', 'P0', 'candidate', index + 3]));
+  assert.deepEqual(result.diagnostics, []);
+});
+
+test('#4a leaves literal assertions that fail, variable subjects and foreign expects alone', () => {
+  const result = run(body([
+    'expect(true).toBe(false);',
+    'expect(false).toBe(true);',
+    'expect(false).toBeTruthy();',
+    'expect(0).toBeTruthy();',
+    'expect(1).toBe(2);',
+    'expect(1).not.toBe(1);',
+    'expect(null).not.toBeNull();',
+    "expect('saved').toHaveLength(5);",
+    'const saved = await page.getByText("Saved").isVisible();',
+    'expect(saved).toBe(true);',
+    'await expect(page).toHaveURL("/done");',
+  ].join('\n')));
+  assert.deepEqual(rows(result), []);
+  const foreign = run("import {test, expect} from 'vitest';\ntest('x',()=>{\nexpect(true).toBe(true);\n});\n");
+  assert.deepEqual(rows(foreign), []);
+});

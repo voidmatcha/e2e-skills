@@ -54,7 +54,7 @@ A **false-green test** is an end-to-end test that passes even when the behavior 
 No install, no project changes, read-only (Node.js 22+):
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.0 e2e-skills scan tests/ --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.1 e2e-skills scan tests/ --format text
 ```
 
 It prints confirmed problems first, then candidates for review. Replace `tests/` with your E2E folder ([scanner guide](docs/scanner-cli.md)).
@@ -62,14 +62,14 @@ It prints confirmed problems first, then candidates for review. Replace `tests/`
 ## Install the skills
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.0 --skill '*' -g -a claude-code   # Claude Code
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.0 --skill '*' -g -a codex         # Codex
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.1 --skill '*' -g -a claude-code   # Claude Code
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.1 --skill '*' -g -a codex         # Codex
 ```
 
 Or give your coding agent this prompt:
 
 ```text
-Read https://github.com/voidmatcha/e2e-skills/blob/v3.12.0/SETUP.md, set up e2e-skills, then review my E2E tests.
+Read https://github.com/voidmatcha/e2e-skills/blob/v3.12.1/SETUP.md, set up e2e-skills, then review my E2E tests.
 ```
 
 Review tests and fix failing ones right after installing (Node.js 22.20+). For other agents and the plugin route, see the [installation guide](docs/installation.md).

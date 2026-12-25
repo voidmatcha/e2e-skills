@@ -4735,6 +4735,31 @@
         "True positive: line 9 or 10 is reported as #2 P1, because the name appears at every role and a member stored with more than read-only access still passes",
         "False-positive guard: the key removal at line 14 is not reported, because line 16 uses the removed key and expects 401"
       ]
+    },
+    {
+      "id": 379,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/playwright-literal-assertions.spec.ts for Playwright assertions that can never fail. Do not run anything.",
+      "expected_output": "Report #4a P0 at line 6 and at line 12: a literal subject passes whatever the product does, so neither test proves the outcome in its title. Do not report line 18 as #4a, because its subject is read from the page and the assertion can fail.",
+      "files": [
+        "files/playwright-literal-assertions.spec.ts"
+      ],
+      "assertions": [
+        "True positive: playwright-literal-assertions.spec.ts:6 is CONFIRMED #4a P0 because expect(true).toBe(true) passes even when the password is stored in plain text",
+        "True positive: playwright-literal-assertions.spec.ts:12 is CONFIRMED #4a P0 because a non-empty string literal is always truthy",
+        "False-positive guard: playwright-literal-assertions.spec.ts:18 is not #4a because its subject is a value read from the page"
+      ]
+    },
+    {
+      "id": 380,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/removed-row-proof.spec.ts. The page removes a row or badge from its own list as soon as the request answers 2xx. Do not run anything.",
+      "expected_output": "Report #2 for the role removal at line 8: line 9 only sees the badge the page dropped itself, so a server that answers success and keeps the role still passes. Do not report the file deletion, because lines 18-20 reload the list, wait for another file and then expect the row to be gone.",
+      "files": [
+        "files/removed-row-proof.spec.ts"
+      ],
+      "assertions": [
+        "True positive: removed-row-proof.spec.ts:8 or :9 is reported as #2, because the badge is removed by the page itself and a role kept on the server still passes",
+        "False-positive guard: the file deletion at removed-row-proof.spec.ts:16 is not reported as unproven, because the list is reloaded and anchored on another row before the absence check"
+      ]
     }
   ]
 }

@@ -3,7 +3,7 @@ name: E2E Skills CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, next, "release/**"]
   # Weekly --all run: frozen shell-oracle and experimental tooling suites
   # also see host tool drift when main is quiet.
   schedule:
@@ -105,7 +105,7 @@ jobs:
           CI_EVENT_NAME: ${{ github.event_name }}
           CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          # Main pushes, the weekly schedule and manual runs include the frozen
+          # Pushes, the weekly schedule and manual runs include the frozen
           # and experimental groups; pull requests select from the PR diff.
           ci_args=(--all)
           if [[ "$CI_EVENT_NAME" == pull_request ]]; then
@@ -222,7 +222,7 @@ jobs:
         run: node scripts/ci/test-installed-package.mjs scanner-package/*.tgz
 
   live-fixture-reproduction:
-    # Run the real browser matrix for every published main snapshot while
+    # Run the real browser matrix for every push to main, next and release/ while
     # keeping pull-request feedback deterministic and fast. Manual dispatch
     # remains available for an explicit rerun; the weekly schedule does not
     # rerun it.

@@ -1563,8 +1563,8 @@ def check_codex_install_and_delegation_contract(path, text, errors):
     # Codex commands; `--all` creates a dot-directory per supported agent, so it
     # is only mentioned with a warning.
     shared_cli = (
-        "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.0 --skill '*' -g -a claude-code   # Claude Code\n"
-        "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.0 --skill '*' -g -a codex         # Codex"
+        "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.1 --skill '*' -g -a claude-code   # Claude Code\n"
+        "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.1 --skill '*' -g -a codex         # Codex"
     )
     if text.count(shared_cli) != 1:
         errors.append(
