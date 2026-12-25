@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- New P0 candidate: a Playwright assertion on a literal that always passes, such as `expect(true).toBe(true)` or `expect(1).toBeTruthy()` (`#4a`). The scanner already listed the same shape in Cypress files.
+
 ## [3.12.0] - 2026-12-25
 
 In short:

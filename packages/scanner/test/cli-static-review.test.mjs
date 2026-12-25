@@ -22,14 +22,14 @@ const pom = "import {test,expect} from '@playwright/test';\ntest('x',()=>{\ncons
 test('source identities include clean files and preserve exact UTF-8 bytes across edits', t => {
   const root = fixture(t);
   const file = path.join(root, 'case.spec.ts');
-  const first = Buffer.from("import {test,expect} from '@playwright/test';\r\ntest('café ☕',()=>{expect(1).toBe(1);});\r\n");
+  const first = Buffer.from("import {test,expect} from '@playwright/test';\r\ntest('café ☕',async({page})=>{await expect(page).toHaveURL('/1');});\r\n");
   fs.writeFileSync(file, first);
   const initial = run(root, '--fail-on', 'none');
   assert.equal(initial.status, 0, initial.stderr + initial.stdout);
   const report = JSON.parse(initial.stdout);
   assert.deepEqual(report.findings, []);
   assert.deepEqual(report.sourceHashes, [{ file, sha256: createHash('sha256').update(first).digest('hex') }]);
-  const next = Buffer.from(first.toString().replace('toBe(1)', 'toBe(2)'));
+  const next = Buffer.from(first.toString().replace("'/1'", "'/2'"));
   fs.writeFileSync(file, next);
   const refreshed = run(root, '--fail-on', 'none');
   assert.equal(refreshed.status, 0, refreshed.stderr + refreshed.stdout);

@@ -18,8 +18,8 @@
       "sha256": "dffff3f195caffdea44de5d9d77dbf14efa274c274153eac18b51175276f3b92"
     },
     "src/assertions.mjs": {
-      "bytes": 109617,
-      "sha256": "90bc1a7fd234fa915d0cc7f5a5b0908f2be2026ed2c5f4857044b580c95f5b38"
+      "bytes": 111058,
+      "sha256": "6077e211041a6b1530490c7dd52de86f29be33553584df9a12682e863e697d84"
     },
     "src/catch-handlers.mjs": {
       "bytes": 134532,
@@ -1048,10 +1048,10 @@
     },
     {
       "output": "src/assertions.mjs",
-      "output_sha256": "90bc1a7fd234fa915d0cc7f5a5b0908f2be2026ed2c5f4857044b580c95f5b38",
+      "output_sha256": "6077e211041a6b1530490c7dd52de86f29be33553584df9a12682e863e697d84",
       "rewrite": null,
       "source": "src/assertions.mjs",
-      "source_sha256": "90bc1a7fd234fa915d0cc7f5a5b0908f2be2026ed2c5f4857044b580c95f5b38"
+      "source_sha256": "6077e211041a6b1530490c7dd52de86f29be33553584df9a12682e863e697d84"
     },
     {
       "output": "src/catch-handlers.mjs",

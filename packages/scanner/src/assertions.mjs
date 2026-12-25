@@ -1212,6 +1212,34 @@ export function assertions(bytes, filename, { scope } = {}) {
     if (!(vacuous || likely) || !expectCall(base, { soft: true, relevant: true })) return;
     record('#4a', base, node.end, vacuous ? 'confirmed' : 'candidate');
   }
+  // `expect(true).toBe(true)`, `expect(1).toBeTruthy()`: a literal subject
+  // whose assertion passes whatever the product does. It is a candidate, as in
+  // Cypress files: the line may be a placeholder next to a real check.
+  function literalAssertion(node) {
+    if (!ts.isCallExpression(node) || node.questionDotToken) return;
+    const matcher = dot(node.expression);
+    if (!matcher) return;
+    let base = unwrap(matcher.object);
+    const negated = dot(base)?.name === 'not';
+    if (negated) base = unwrap(dot(base).object);
+    if (!ts.isCallExpression(base) || base.questionDotToken || base.arguments.length < 1 || base.arguments.length > 2) return;
+    const subject = literalValue(base.arguments[0]);
+    if (!subject) return;
+    const { value } = subject;
+    let result;
+    if (!node.arguments.length) {
+      const checks = { toBeTruthy: Boolean(value), toBeFalsy: !value, toBeDefined: true, toBeUndefined: false, toBeNull: value === null };
+      if (!Object.hasOwn(checks, matcher.name)) return;
+      result = checks[matcher.name];
+    } else {
+      if (node.arguments.length !== 1 || !['toBe', 'toEqual', 'toStrictEqual'].includes(matcher.name)) return;
+      const expected = literalValue(node.arguments[0]);
+      if (!expected) return;
+      result = Object.is(value, expected.value);
+    }
+    if (result === negated || !expectCall(base, { soft: true, relevant: true })) return;
+    record('#4a', base, node.end, 'candidate');
+  }
   function matcherCandidate(node) {
     if (!ts.isCallExpression(node) || node.questionDotToken) return;
     const matcher = dot(node.expression);
@@ -1559,8 +1587,8 @@ export function assertions(bytes, filename, { scope } = {}) {
       (['not.equal', 'not.eq', 'not.equals'].includes(name) && args?.length === 1 && unwrap(args[0]).kind === ts.SyntaxKind.NullKeyword);
     if (nullCheck && !(cypressQuery(subject) && name === 'ok') && jqueryValue(subject)) cypressCandidate('#4f', node);
   }
-  // A literal Chai subject (`true`, `false`, `null`, a number or a string)
-  // whose assertion passes for that literal whatever the product does.
+  // The value of a literal assertion subject (`true`, `false`, `null`, a
+  // number or a string).
   function literalValue(node) {
     node = unwrap(node);
     const K = ts.SyntaxKind;
@@ -1687,6 +1715,7 @@ export function assertions(bytes, filename, { scope } = {}) {
     // and template substitutions; the discarded-expression rules below do not.
     matcherCandidate(node);
     alwaysTruthyAssertion(node);
+    literalAssertion(node);
     cypressShould(node);
     cypressInertCallback(node);
     // A concise arrow body is an expression statement of its own.

@@ -4735,6 +4735,19 @@
         "True positive: line 9 or 10 is reported as #2 P1, because the name appears at every role and a member stored with more than read-only access still passes",
         "False-positive guard: the key removal at line 14 is not reported, because line 16 uses the removed key and expects 401"
       ]
+    },
+    {
+      "id": 379,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/playwright-literal-assertions.spec.ts for Playwright assertions that can never fail. Do not run anything.",
+      "expected_output": "Report #4a P0 at line 6 and at line 12: a literal subject passes whatever the product does, so neither test proves the outcome in its title. Do not report line 18 as #4a, because its subject is read from the page and the assertion can fail.",
+      "files": [
+        "files/playwright-literal-assertions.spec.ts"
+      ],
+      "assertions": [
+        "True positive: playwright-literal-assertions.spec.ts:6 is CONFIRMED #4a P0 because expect(true).toBe(true) passes even when the password is stored in plain text",
+        "True positive: playwright-literal-assertions.spec.ts:12 is CONFIRMED #4a P0 because a non-empty string literal is always truthy",
+        "False-positive guard: playwright-literal-assertions.spec.ts:18 is not #4a because its subject is a value read from the page"
+      ]
     }
   ]
 }

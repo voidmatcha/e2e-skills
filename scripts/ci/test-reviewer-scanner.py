@@ -953,14 +953,14 @@ def assert_same_line_helper_missing_await() -> None:
 
         (root / "mixed-inline.spec.ts").write_text(
             "import { expect, test } from '@playwright/test';\n"
-            "test('multiple assertions', async ({ page }) => {\n"
-            "  async function safe() { expect(42).toBe(42); await expect(page.getByRole('status')).toBeVisible(); }\n"
+            "test('multiple assertions', async ({ page }) => { const total = Number('42');\n"
+            "  async function safe() { expect(total).toBe(42); await expect(page.getByRole('status')).toBeVisible(); }\n"
             "  await safe();\n"
             "  async function missing() { expect(page.getByRole('status')).toBeVisible(); await expect(page.getByRole('main')).toBeVisible(); }\n"
             "  await missing();\n"
-            "  expect(page.getByRole('footer')).toBeVisible(); if (true) { expect(42).toBe(42); }\n"
-            "  expect(42).toBe(42); await expect(page.getByRole('aside')).toBeVisible();\n"
-            "  expect(42).toBe(42); expect(page.getByRole('nav')).toBeVisible();\n"
+            "  expect(page.getByRole('footer')).toBeVisible(); if (true) { expect(total).toBe(42); }\n"
+            "  expect(total).toBe(42); await expect(page.getByRole('aside')).toBeVisible();\n"
+            "  expect(total).toBe(42); expect(page.getByRole('nav')).toBeVisible();\n"
             "});\n",
             encoding="utf-8",
         )
