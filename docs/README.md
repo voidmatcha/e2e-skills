@@ -14,7 +14,6 @@ The [project README](../README.md) links only what most readers need. Everything
 
 - [24 E2E test smells](e2e-test-smells.md): the catalog
 - [False-green casebook](false-green-casebook.md): ten shapes from merged upstream fixes
-- [Open-source case studies](case-studies.md)
 
 ## Guides
 
@@ -30,11 +29,8 @@ The [project README](../README.md) links only what most readers need. Everything
 - [Prevalence, holdouts, false alarms and cost](benchmarks/false-green-evidence-20261127.md)
 - [The short review skill against a plain agent](benchmarks/reviewer-short-skill-20261224.md)
 - [Precision of confirmed P0 findings](benchmarks/confirmed-p0-precision-20261206.md)
-- [Open-source audit of 2026-11-26](benchmarks/oss-false-green-audit-20261126.md)
 - [Memo measurements](benchmarks/test-authoring-memo-v1.md) and [failure-policy measurements](benchmarks/test-failure-policy-v1.md)
 - [Benchmark status and negative results](../benchmarks/STATUS.md)
-- [Self-audit of the rules](rule-self-audit.md)
-- [External evidence ledger](llm-generated-e2e-test-evidence.md)
 - [Historical benchmark snapshot on Hugging Face](https://huggingface.co/datasets/voidmatcha/e2e-skills-benchmarks)
 
 ## Project

@@ -1031,7 +1031,6 @@ negative_scope_re = re.compile(
     re.I,
 )
 evidence_document_sections = {
-    pathlib.Path("docs/llm-generated-e2e-test-evidence.md"): None,
     pathlib.Path("README.md"): "Further evidence and practice",
 }
 evidence_attribution_re = re.compile(

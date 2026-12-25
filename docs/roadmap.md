@@ -12,7 +12,7 @@
 
 ## Upstream contribution track
 
-The contribution ledger below is preserved separately from the current benchmark plan. Its PR statuses and counts were not refreshed as part of the 2026-09-22 roadmap consolidation; check upstream before treating them as current.
+The merged and in-review lists were checked against GitHub on 2026-12-25. Star counts date from when each row was added.
 
 This page tracks self-selected upstream contributions and future candidates. Merged PRs are adoption and case evidence: they show that maintainers accepted specific fixes, but they are not a representative validation set or a product-accuracy estimate. Open false-green fixes show the next contribution queue; reviewer-informed maintenance that does not repair a false-green test is tracked separately.
 

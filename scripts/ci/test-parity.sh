@@ -1153,19 +1153,6 @@ assert_fails \
   "unsupported framework reference: Puppeteer"
 restore "$file"
 
-# The attributed evidence document may discuss out-of-scope frameworks, but it
-# must not become a blanket escape hatch for an e2e-skills capability claim.
-file="docs/llm-generated-e2e-test-evidence.md"
-backup "$file"
-mutate \
-  "$file" \
-  "The implementation is Selenium-based; feature coverage is not semantic fault detection." \
-  "The implementation is Selenium-based; feature coverage is not semantic fault detection. e2e-skills fully supports Selenium test generation."
-assert_fails \
-  "Framework scope — evidence document cannot claim e2e-skills Selenium support" \
-  "unsupported framework reference: Selenium"
-restore "$file"
-
 # Translation parity protects the exact canonical installation commands and
 # repository URLs in every language, not just section/fence counts.
 for file in README.ko.md README.ja.md README.zh-cn.md; do
