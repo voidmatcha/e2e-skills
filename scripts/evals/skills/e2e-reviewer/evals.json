@@ -4748,6 +4748,18 @@
         "True positive: playwright-literal-assertions.spec.ts:12 is CONFIRMED #4a P0 because a non-empty string literal is always truthy",
         "False-positive guard: playwright-literal-assertions.spec.ts:18 is not #4a because its subject is a value read from the page"
       ]
+    },
+    {
+      "id": 380,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/removed-row-proof.spec.ts. The page removes a row or badge from its own list as soon as the request answers 2xx. Do not run anything.",
+      "expected_output": "Report #2 for the role removal at line 8: line 9 only sees the badge the page dropped itself, so a server that answers success and keeps the role still passes. Do not report the file deletion, because lines 18-20 reload the list, wait for another file and then expect the row to be gone.",
+      "files": [
+        "files/removed-row-proof.spec.ts"
+      ],
+      "assertions": [
+        "True positive: removed-row-proof.spec.ts:8 or :9 is reported as #2, because the badge is removed by the page itself and a role kept on the server still passes",
+        "False-positive guard: the file deletion at removed-row-proof.spec.ts:16 is not reported as unproven, because the list is reloaded and anchored on another row before the absence check"
+      ]
     }
   ]
 }
