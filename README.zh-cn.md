@@ -22,9 +22,18 @@
 <p align="center">
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <a href="README.ja.md">日本語</a> | <strong>简体中文</strong>
 </p>
-<!-- README-CANONICAL-REVISION: sha256=9671d41936c518cf1f48f077459e25f90ad3f8f08b4fc2179151258a158f0eb4; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=544f55053873c13ce884d43ad68fae0eb47d135e0e3127e4cb0c4530b202653a; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **错误的 2FA 验证码也能登录。退出登录后，复制的会话令牌依然有效。而两个测试都通过了。** 这是我们在两个开源项目的本地副本中故意弄坏功能后得到的结果；加强后的测试都已被合并（[看看我们弄坏了什么](#false-green-是什么样子)）。
+
+<!-- Talk slide cover; source: https://voidmatcha.art/decks/green-isnt-proof-v311/slide01.jpg -->
+<p align="center">
+  <a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">
+    <img src="docs/assets/react-day-berlin-2026.jpg" alt="React Day Berlin 2026: Green Isn’t Proof: Verifying AI-Generated React E2E Tests, by Yongjae Lee" width="640" />
+  </a>
+  <br />
+  <sub><a href="https://gitnation.com/contents/green-isnt-proof-verifying-ai-generated-react-e2e-tests">React Day Berlin 2026 演讲</a><br /><a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">Green Isn’t Proof: Verifying AI-Generated React E2E Tests</a></sub>
+</p>
 
 **false green 测试**指的是，即使它所命名的行为已经损坏，测试仍然通过的端到端测试（也称为 always-passing test 或 vacuous assertion）。`e2e-skills` 提供三个面向 Playwright 和 Cypress 端到端（E2E）测试的开源 skill，已在 Claude Code 和 Codex 上测试，也可以通过 skills CLI 安装到 50 多种其他 AI 编程 agent，另附一个免费的命令行 scanner。它们帮你找出测试集中的 false green 测试，并协助编写和修复能发现这类故障的测试。每条发现都写给 agent 直接处理：包含行号、证据和修复方法。
 
@@ -39,6 +48,7 @@
 - **重要问题排得更靠前。** 在对 20 个仓库的 40 次审查中，审查 skill 有 28 次把已知漏洞列入前三，不使用 skill 的同一 agent 只有 12 次，成本相近（[测量方法](docs/benchmarks/reviewer-short-skill-20261224.md)）。
 - **scanner 不需要 AI。** 它在本地或 CI 中找出不可能失败的检查，相同的代码得到相同的结果。在我们的测量中，3.12.0 的速度是 3.11.0 的 2 到 3 倍（[变更记录](CHANGELOG.md)）。
 - **维护者合并了这些修复。** 这些发现促成了 21 个已合并的 pull request，涉及 Storybook、code-server、Strapi、Vaultwarden 和 Ghost 等项目（[详情](#merged-upstream-fixes)）。
+- **我们的 lint 规则已收录于 `eslint-plugin-playwright` 和 `eslint-plugin-cypress`。** Playwright 规则 `no-unnecessary-assertions` 能找出永远不会失败的检查，在推荐配置中默认启用（[#470](https://github.com/mskelton/eslint-plugin-playwright/pull/470)）。同名的 Cypress 规则可按需启用（[#400](https://github.com/cypress-io/eslint-plugin-cypress/pull/400)）。
 
 ## 30 秒扫描 Playwright 和 Cypress 测试
 
@@ -250,15 +260,6 @@ jobs:
 支持 macOS 和 Linux。在 Windows 上请使用兼容的 WSL 发行版，并将项目放在 WSL 文件系统内（[平台说明](docs/installation.md)）。
 
 ## 了解更多
-
-<!-- Talk slide cover; source: https://voidmatcha.art/decks/green-isnt-proof-v311/slide01.jpg -->
-<p align="center">
-  <a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">
-    <img src="docs/assets/react-day-berlin-2026.jpg" alt="React Day Berlin 2026: Green Isn’t Proof: Verifying AI-Generated React E2E Tests, by Yongjae Lee" width="640" />
-  </a>
-  <br />
-  <sub><a href="https://gitnation.com/contents/green-isnt-proof-verifying-ai-generated-react-e2e-tests">React Day Berlin 2026 演讲</a><br /><a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">Green Isn’t Proof: Verifying AI-Generated React E2E Tests</a></sub>
-</p>
 
 - [安装与设置](docs/installation.md)
 - [scanner 与 CI](docs/scanner-cli.md)

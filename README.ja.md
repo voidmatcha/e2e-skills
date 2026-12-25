@@ -23,9 +23,18 @@
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <strong>日本語</strong> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=9671d41936c518cf1f48f077459e25f90ad3f8f08b4fc2179151258a158f0eb4; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=544f55053873c13ce884d43ad68fae0eb47d135e0e3127e4cb0c4530b202653a; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **誤った 2FA コードでもログインできました。ログアウト後も、コピーしたセッショントークンは有効なままでした。それでもテストはどちらも成功しました。** 2 つのオープンソースプロジェクトのローカルコピーで、わざと機能を壊して確かめた結果です。強化したテストはどちらもマージされました（[何を壊したかを見る](#false-green-の例)）。
+
+<!-- Talk slide cover; source: https://voidmatcha.art/decks/green-isnt-proof-v311/slide01.jpg -->
+<p align="center">
+  <a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">
+    <img src="docs/assets/react-day-berlin-2026.jpg" alt="React Day Berlin 2026: Green Isn’t Proof: Verifying AI-Generated React E2E Tests, by Yongjae Lee" width="640" />
+  </a>
+  <br />
+  <sub><a href="https://gitnation.com/contents/green-isnt-proof-verifying-ai-generated-react-e2e-tests">React Day Berlin 2026 で発表</a><br /><a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">Green Isn’t Proof: Verifying AI-Generated React E2E Tests</a></sub>
+</p>
 
 **false-green テスト**とは、名前で示した動作が壊れていても成功する E2E（エンドツーエンド）テストのことです（always-passing test、vacuous assertion とも呼ばれます）。`e2e-skills` は、Playwright と Cypress の E2E テスト向けオープンソース skill 3 つと、無料のコマンドライン scanner です。Claude Code と Codex でテストしており、skills CLI でその他 50 以上のコーディング agent にもインストールできます。スイートの中の false-green テストを見つけ、そうした不具合を検出できるテストの作成と修正を手伝います。指摘はエージェントがそのまま対応できるよう、行、根拠、修正案をまとめて示します。
 
@@ -40,6 +49,7 @@
 - **重要な問題を上位に挙げます。** 20 のリポジトリを計 40 回レビューしたところ、レビュー skill は既知の見落としを上位 3 件に 28 回挙げました。skill なしの同じエージェントは 12 回で、コストは同程度でした（[測定方法](docs/benchmarks/reviewer-short-skill-20261224.md)）。
 - **scanner に AI は不要です。** 失敗しえないチェックをローカルや CI で検出し、同じコードには同じ結果を返します。測定では、3.12.0 は 3.11.0 の 2～3 倍の速さでした（[変更履歴](CHANGELOG.md)）。
 - **maintainer が修正をマージしました。** 検出結果は、Storybook、code-server、Strapi、Vaultwarden、Ghost などのプロジェクトで 21 件の pull request のマージにつながりました（[詳細](#merged-upstream-fixes)）。
+- **私たちの lint ルールが `eslint-plugin-playwright` と `eslint-plugin-cypress` に入っています。** Playwright 用の `no-unnecessary-assertions` は決して失敗しないチェックを検出し、推奨設定で有効になります（[#470](https://github.com/mskelton/eslint-plugin-playwright/pull/470)）。同名の Cypress 用ルールは、必要に応じて有効にできます（[#400](https://github.com/cypress-io/eslint-plugin-cypress/pull/400)）。
 
 ## Playwright と Cypress のテストを 30 秒でスキャンする
 
@@ -251,15 +261,6 @@ jobs:
 macOS と Linux に対応しています。Windows では互換性のある WSL ディストリビューションを使い、プロジェクトを WSL ファイルシステム内に置いてください（[プラットフォーム別の注意](docs/installation.md)）。
 
 ## 詳しく知る
-
-<!-- Talk slide cover; source: https://voidmatcha.art/decks/green-isnt-proof-v311/slide01.jpg -->
-<p align="center">
-  <a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">
-    <img src="docs/assets/react-day-berlin-2026.jpg" alt="React Day Berlin 2026: Green Isn’t Proof: Verifying AI-Generated React E2E Tests, by Yongjae Lee" width="640" />
-  </a>
-  <br />
-  <sub><a href="https://gitnation.com/contents/green-isnt-proof-verifying-ai-generated-react-e2e-tests">React Day Berlin 2026 で発表</a><br /><a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">Green Isn’t Proof: Verifying AI-Generated React E2E Tests</a></sub>
-</p>
 
 - [インストールと設定](docs/installation.md)
 - [scanner と CI](docs/scanner-cli.md)
