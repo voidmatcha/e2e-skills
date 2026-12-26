@@ -11,7 +11,7 @@
   <a href="https://claude.com/product/claude-code"><img alt="Claude Code" src="https://img.shields.io/badge/Claude_Code-compatible-D97757?style=flat-square&labelColor=black&logo=anthropic&logoColor=white"></a>
   <a href="https://github.com/openai/codex"><img alt="Codex" src="https://img.shields.io/badge/Codex-compatible-412991?style=flat-square&labelColor=black&logo=openai&logoColor=white"></a>
   <a href="https://playwright.dev"><img alt="Playwright | Cypress" src="https://img.shields.io/badge/Playwright_%7C_Cypress-supported-2EAD33?style=flat-square&labelColor=black&logo=playwright&logoColor=white"></a>
-  <a href="#merged-upstream-fixes"><img alt="Merged PRs" src="https://img.shields.io/badge/merged_PRs-21-1FC07C?style=flat-square&labelColor=black&logo=github"></a>
+  <a href="#merged-upstream-fixes"><img alt="Merged PRs" src="https://img.shields.io/badge/merged_PRs-23-1FC07C?style=flat-square&labelColor=black&logo=github"></a>
   <a href="https://github.com/vercel-labs/skills#supported-agents"><img alt="Installs into 50+ agents" src="https://img.shields.io/badge/installs_into-50%2B_agents-37B0E6?style=flat-square&labelColor=black"></a>
   <a href="https://www.npmjs.com/package/@voidmatcha/e2e-skills-scanner"><img alt="npm downloads" src="https://img.shields.io/npm/dm/%40voidmatcha%2Fe2e-skills-scanner?style=flat-square&label=npm&labelColor=black&color=CB3837&logo=npm"></a>
   <a href="https://www.skills.sh/voidmatcha/e2e-skills"><img alt="Installs on skills.sh" src="https://img.shields.io/badge/skills.sh_installs-1k%2B-1FC07C?style=flat-square&labelColor=black"></a>
@@ -23,7 +23,7 @@
 <a href="README.md">English</a> | <strong>한국어</strong> | <a href="README.ja.md">日本語</a> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=01ca27a721d35b31be64286619c9957f08150c67fe9e4ffa8e37ca5778f2f6cf; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=14d310870b6a22cd25ad348b0f1857804d6094e2eb906ca25c098d33654326f3; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **틀린 2FA 코드로도 로그인됐습니다. 로그아웃한 뒤에도 복사해 둔 세션 토큰이 살아 있었습니다. 그런데도 테스트는 모두 통과했습니다.** 오픈소스 프로젝트 두 곳의 로컬 사본에서 일부러 기능을 고장 내 확인한 결과이며, 강화한 테스트는 두 곳 모두 merge됐습니다([무엇을 고장 냈는지 보기](#false-green의-모습)).
 
@@ -48,7 +48,7 @@
 - **흔합니다.** 공개 저장소 998곳을 조사했더니 8.3%에 로그인, 결제, 데이터 삭제 같은 핵심 흐름의 false-green 테스트가 있었습니다([측정 방법](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)).
 - **중요한 문제를 위로 올립니다.** 저장소 20곳을 40번 리뷰했을 때, 리뷰 skill은 이미 알고 있던 허점을 상위 3개 안에 28번 올렸습니다. skill이 없는 같은 agent는 12번이었고, 비용은 비슷했습니다([측정 방법](docs/benchmarks/reviewer-short-skill-20261224.md)).
 - **scanner에는 AI가 필요 없습니다.** 실패할 수 없는 검사를 로컬이나 CI에서 찾아 주고, 같은 코드에는 같은 결과를 냅니다. 측정에서 3.12.0은 3.11.0보다 2~3배 빨랐습니다([변경 기록](CHANGELOG.md)).
-- **maintainer가 수정을 받아들였습니다.** 리뷰 결과로 Storybook, code-server, Strapi, Vaultwarden, Ghost 등에서 PR 21개가 merge됐습니다([자세히](#merged-upstream-fixes)).
+- **maintainer가 수정을 받아들였습니다.** 리뷰 결과로 Storybook, code-server, Strapi, Vaultwarden, Ghost 등에서 PR 23개가 merge됐습니다([자세히](#merged-upstream-fixes)).
 - **직접 만든 lint 규칙이 `eslint-plugin-playwright`와 `eslint-plugin-cypress`에 들어갔습니다.** Playwright용 `no-unnecessary-assertions`는 절대 실패할 수 없는 검사를 잡아내며, 권장 설정에서 기본으로 켜집니다([#470](https://github.com/mskelton/eslint-plugin-playwright/pull/470)). 같은 이름의 Cypress 규칙은 직접 켜서 쓸 수 있습니다([#400](https://github.com/cypress-io/eslint-plugin-cypress/pull/400)).
 
 ## Playwright, Cypress 테스트를 30초 만에 scan하기
@@ -176,7 +176,7 @@ P0은 기능이 제대로 동작하지 않아도 테스트가 통과할 수 있�
 
 ## merge된 upstream 수정
 
-`e2e-skills`와 관리자가 테스트를 리뷰해 찾은 문제를 고친 PR **21건이 upstream에 merge되었습니다**. 이 프로젝트들의 GitHub star 합계는 **578,069개**입니다(2026-10-20~2026-12-25 GitHub API 확인 기준).
+`e2e-skills`와 관리자가 테스트를 리뷰해 찾은 문제를 고친 PR **23건이 upstream에 merge되었습니다**. 이 프로젝트들의 GitHub star 합계는 **578,879개**입니다(2026-10-20~2026-12-26 GitHub API 확인 기준).
 
 > "You are hitting pre-existing failures now that the test is actually being executed."
 > (Rancher Desktop maintainer, [rancher-sandbox/rancher-desktop#10557](https://github.com/rancher-sandbox/rancher-desktop/issues/10557#issuecomment-4879976727))

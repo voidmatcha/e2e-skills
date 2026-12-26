@@ -11,7 +11,7 @@
   <a href="https://claude.com/product/claude-code"><img alt="Claude Code" src="https://img.shields.io/badge/Claude_Code-compatible-D97757?style=flat-square&labelColor=black&logo=anthropic&logoColor=white"></a>
   <a href="https://github.com/openai/codex"><img alt="Codex" src="https://img.shields.io/badge/Codex-compatible-412991?style=flat-square&labelColor=black&logo=openai&logoColor=white"></a>
   <a href="https://playwright.dev"><img alt="Playwright | Cypress" src="https://img.shields.io/badge/Playwright_%7C_Cypress-supported-2EAD33?style=flat-square&labelColor=black&logo=playwright&logoColor=white"></a>
-  <a href="#merged-upstream-fixes"><img alt="Merged PRs" src="https://img.shields.io/badge/merged_PRs-21-1FC07C?style=flat-square&labelColor=black&logo=github"></a>
+  <a href="#merged-upstream-fixes"><img alt="Merged PRs" src="https://img.shields.io/badge/merged_PRs-23-1FC07C?style=flat-square&labelColor=black&logo=github"></a>
   <a href="https://github.com/vercel-labs/skills#supported-agents"><img alt="Installs into 50+ agents" src="https://img.shields.io/badge/installs_into-50%2B_agents-37B0E6?style=flat-square&labelColor=black"></a>
   <a href="https://www.npmjs.com/package/@voidmatcha/e2e-skills-scanner"><img alt="npm downloads" src="https://img.shields.io/npm/dm/%40voidmatcha%2Fe2e-skills-scanner?style=flat-square&label=npm&labelColor=black&color=CB3837&logo=npm"></a>
   <a href="https://www.skills.sh/voidmatcha/e2e-skills"><img alt="Installs on skills.sh" src="https://img.shields.io/badge/skills.sh_installs-1k%2B-1FC07C?style=flat-square&labelColor=black"></a>
@@ -22,7 +22,7 @@
 <p align="center">
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <a href="README.ja.md">日本語</a> | <strong>简体中文</strong>
 </p>
-<!-- README-CANONICAL-REVISION: sha256=01ca27a721d35b31be64286619c9957f08150c67fe9e4ffa8e37ca5778f2f6cf; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=14d310870b6a22cd25ad348b0f1857804d6094e2eb906ca25c098d33654326f3; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **错误的 2FA 验证码也能登录。退出登录后，复制的会话令牌依然有效。而两个测试都通过了。** 这是我们在两个开源项目的本地副本中故意弄坏功能后得到的结果；加强后的测试都已被合并（[看看我们弄坏了什么](#false-green-是什么样子)）。
 
@@ -47,7 +47,7 @@
 - **它们很常见。** 在我们调查的 998 个公开仓库中，8.3% 存在检验登录、支付或数据删除等关键流程的 false green 测试（[测量方法](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)）。
 - **重要问题排得更靠前。** 在对 20 个仓库的 40 次审查中，审查 skill 有 28 次把已知漏洞列入前三，不使用 skill 的同一 agent 只有 12 次，成本相近（[测量方法](docs/benchmarks/reviewer-short-skill-20261224.md)）。
 - **scanner 不需要 AI。** 它在本地或 CI 中找出不可能失败的检查，相同的代码得到相同的结果。在我们的测量中，3.12.0 的速度是 3.11.0 的 2 到 3 倍（[变更记录](CHANGELOG.md)）。
-- **维护者合并了这些修复。** 这些发现促成了 21 个已合并的 pull request，涉及 Storybook、code-server、Strapi、Vaultwarden 和 Ghost 等项目（[详情](#merged-upstream-fixes)）。
+- **维护者合并了这些修复。** 这些发现促成了 23 个已合并的 pull request，涉及 Storybook、code-server、Strapi、Vaultwarden 和 Ghost 等项目（[详情](#merged-upstream-fixes)）。
 - **我们的 lint 规则已收录于 `eslint-plugin-playwright` 和 `eslint-plugin-cypress`。** Playwright 规则 `no-unnecessary-assertions` 能找出永远不会失败的检查，在推荐配置中默认启用（[#470](https://github.com/mskelton/eslint-plugin-playwright/pull/470)）。同名的 Cypress 规则可按需启用（[#400](https://github.com/cypress-io/eslint-plugin-cypress/pull/400)）。
 
 ## 30 秒扫描 Playwright 和 Cypress 测试
@@ -175,7 +175,7 @@ P0 表示测试在功能损坏时仍能通过；P1 涉及可靠性或诊断；P2
 
 ## 已合入上游的修复
 
-使用 `e2e-skills` 以及由维护者进行的审查促成了 **21 个合入上游的 PR**，涉及项目的 GitHub star 合计 **578,069**（GitHub API 快照：2026-10-20 至 2026-12-25）。
+使用 `e2e-skills` 以及由维护者进行的审查促成了 **23 个合入上游的 PR**，涉及项目的 GitHub star 合计 **578,879**（GitHub API 快照：2026-10-20 至 2026-12-26）。
 
 > "You are hitting pre-existing failures now that the test is actually being executed."
 > （Rancher Desktop 维护者，[rancher-sandbox/rancher-desktop#10557](https://github.com/rancher-sandbox/rancher-desktop/issues/10557#issuecomment-4879976727)）

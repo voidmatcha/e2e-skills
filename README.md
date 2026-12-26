@@ -11,7 +11,7 @@
   <a href="https://claude.com/product/claude-code"><img alt="Claude Code" src="https://img.shields.io/badge/Claude_Code-compatible-D97757?style=flat-square&labelColor=black&logo=anthropic&logoColor=white"></a>
   <a href="https://github.com/openai/codex"><img alt="Codex" src="https://img.shields.io/badge/Codex-compatible-412991?style=flat-square&labelColor=black&logo=openai&logoColor=white"></a>
   <a href="https://playwright.dev"><img alt="Playwright | Cypress" src="https://img.shields.io/badge/Playwright_%7C_Cypress-supported-2EAD33?style=flat-square&labelColor=black&logo=playwright&logoColor=white"></a>
-  <a href="#merged-upstream-fixes"><img alt="Merged PRs" src="https://img.shields.io/badge/merged_PRs-21-1FC07C?style=flat-square&labelColor=black&logo=github"></a>
+  <a href="#merged-upstream-fixes"><img alt="Merged PRs" src="https://img.shields.io/badge/merged_PRs-23-1FC07C?style=flat-square&labelColor=black&logo=github"></a>
   <a href="https://github.com/vercel-labs/skills#supported-agents"><img alt="Installs into 50+ agents" src="https://img.shields.io/badge/installs_into-50%2B_agents-37B0E6?style=flat-square&labelColor=black"></a>
   <a href="https://www.npmjs.com/package/@voidmatcha/e2e-skills-scanner"><img alt="npm downloads" src="https://img.shields.io/npm/dm/%40voidmatcha%2Fe2e-skills-scanner?style=flat-square&label=npm&labelColor=black&color=CB3837&logo=npm"></a>
   <a href="https://www.skills.sh/voidmatcha/e2e-skills"><img alt="Installs on skills.sh" src="https://img.shields.io/badge/skills.sh_installs-1k%2B-1FC07C?style=flat-square&labelColor=black"></a>
@@ -46,7 +46,7 @@ A **false-green test** is an end-to-end test that passes even when the behavior 
 - **They are common.** 8.3% of the 998 public repositories we checked had a false-green test of a critical flow such as sign-in, payments or data deletion ([how we measured](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)).
 - **What matters rises to the top.** In 40 reviews of 20 repositories, the review skill put the known gap in its top three 28 times, against 12 for the same agent without the skill, at similar cost ([how we measured](docs/benchmarks/reviewer-short-skill-20261224.md)).
 - **The scanner needs no AI.** It flags checks that cannot fail, locally or in CI, and gives the same result for the same code. 3.12.0 is two to three times faster than 3.11.0 in our measurements ([changelog](CHANGELOG.md)).
-- **Maintainers merged the fixes.** Our reviews led to 21 merged pull requests in projects such as Storybook, code-server, Strapi, Vaultwarden and Ghost ([details](#merged-upstream-fixes)).
+- **Maintainers merged the fixes.** Our reviews led to 23 merged pull requests in projects such as Storybook, code-server, Strapi, Vaultwarden and Ghost ([details](#merged-upstream-fixes)).
 - **Our lint rule ships in `eslint-plugin-playwright` and `eslint-plugin-cypress`.** The Playwright rule, `no-unnecessary-assertions`, catches checks that can never fail and is on in the recommended config ([#470](https://github.com/mskelton/eslint-plugin-playwright/pull/470)). The Cypress rule of the same name is opt-in ([#400](https://github.com/cypress-io/eslint-plugin-cypress/pull/400)).
 
 ## Scan Playwright and Cypress tests in 30 seconds
@@ -174,7 +174,7 @@ P0 means a test can pass while the feature is broken; P1 is reliability or diagn
 
 ## Merged upstream fixes
 
-Reviews with `e2e-skills` and by its maintainer led to **21 merged upstream PRs** in projects with **578,069 combined GitHub stars** (GitHub API snapshots: 2026-10-20 to 2026-12-25).
+Reviews with `e2e-skills` and by its maintainer led to **23 merged upstream PRs** in projects with **578,879 combined GitHub stars** (GitHub API snapshots: 2026-10-20 to 2026-12-26).
 
 > "You are hitting pre-existing failures now that the test is actually being executed."
 > (a Rancher Desktop maintainer, [rancher-sandbox/rancher-desktop#10557](https://github.com/rancher-sandbox/rancher-desktop/issues/10557#issuecomment-4879976727))

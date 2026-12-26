@@ -355,20 +355,20 @@ restore "$file"
 # table. Reviewer-informed maintenance is deliberately tracked separately.
 file="docs/roadmap.md"
 backup "$file"
-mutate "$file" "**Merged:** 21 upstream PRs" "**Merged:** 22 upstream PRs"
+mutate "$file" "**Merged:** 23 upstream PRs" "**Merged:** 24 upstream PRs"
 assert_fails \
   "Check 1e — roadmap merged summary matches table rows" \
-  "Merged summary count 22 does not match 21 table rows"
+  "Merged summary count 24 does not match 23 table rows"
 restore "$file"
 
 # Case 2g: an open maintenance cleanup must not inflate the false-green
 # campaign's In-review count.
 file="docs/roadmap.md"
 backup "$file"
-mutate "$file" "**In review:** 12 active/open upstream PRs" "**In review:** 13 active/open upstream PRs"
+mutate "$file" "**In review:** 10 active/open upstream PRs" "**In review:** 11 active/open upstream PRs"
 assert_fails \
   "Check 1e — roadmap maintenance stays outside in-review count" \
-  "In review summary count 13 does not match 12 table rows"
+  "In review summary count 11 does not match 10 table rows"
 restore "$file"
 
 # Case 2h: every PR in the README merged-fixes table must be a merged entry in
@@ -396,10 +396,10 @@ restore "$file"
 # Case 2i: the badge is a public count claim and must follow the roadmap table.
 file="README.md"
 backup "$file"
-mutate "$file" "merged_PRs-21-" "merged_PRs-22-"
+mutate "$file" "merged_PRs-23-" "merged_PRs-24-"
 assert_fails \
   "Check 1e — README merged badge matches roadmap" \
-  "README.md merged badge 22 does not match roadmap 21"
+  "README.md merged badge 24 does not match roadmap 23"
 restore "$file"
 
 # Case 2j: the benchmark status repeats the merged-fix count and must not drift.
@@ -407,11 +407,11 @@ file="benchmarks/STATUS.md"
 backup "$file"
 mutate \
   "$file" \
-  "Findings have contributed to **21 merged upstream PRs**" \
-  "Findings have contributed to **22 merged upstream PRs**"
+  "Findings have contributed to **23 merged upstream PRs**" \
+  "Findings have contributed to **24 merged upstream PRs**"
 assert_fails \
   "Check 1e — benchmark status merged count matches roadmap" \
-  "benchmarks/STATUS.md merged count 22 does not match roadmap 21"
+  "benchmarks/STATUS.md merged count 24 does not match roadmap 23"
 restore "$file"
 
 # Case 2k: even a coordinated 6 -> 7 count change cannot classify the ToolJet
@@ -435,8 +435,8 @@ end = next(
 lines.insert(end - 1, row)
 text = "\n".join(lines) + "\n"
 text = text.replace(
-    "**In review:** 12 active/open upstream PRs",
-    "**In review:** 13 active/open upstream PRs",
+    "**In review:** 10 active/open upstream PRs",
+    "**In review:** 11 active/open upstream PRs",
     1,
 )
 path.write_text(text, encoding="utf-8")
@@ -453,7 +453,7 @@ file="docs/roadmap.md"
 backup "$file"
 mutate \
   "$file" \
-  "https://github.com/Kong/insomnia/pull/10405" \
+  "https://github.com/pwndoc/pwndoc/pull/777" \
   "https://github.com/TanStack/router/pull/7616"
 assert_fails \
   "Check 1e — in-review rows require distinct PR URLs" \
@@ -477,17 +477,17 @@ restore "$file"
 # bound to the roadmap just like the canonical README badge.
 file="README.ko.md"
 backup "$file"
-mutate "$file" "merged_PRs-21-" "merged_PRs-22-"
+mutate "$file" "merged_PRs-23-" "merged_PRs-24-"
 assert_fails \
   "Check 1e — localized merged badge matches roadmap" \
-  "README.ko.md merged badge 22 does not match roadmap 21"
+  "README.ko.md merged badge 24 does not match roadmap 23"
 restore "$file"
 
 # Case 2n: translated visible prose must not drift while its badge stays
 # correct. The localized merged-fix claim is part of the public count surface.
 file="README.ko.md"
 backup "$file"
-mutate "$file" "PR **21건이" "PR **22건이"
+mutate "$file" "PR **23건이" "PR **24건이"
 assert_fails \
   "Check 1e — localized merged prose matches roadmap" \
   "README.ko.md merged prose counts"
@@ -499,8 +499,8 @@ file="docs/roadmap.md"
 backup "$file"
 mutate \
   "$file" \
-  "- **Merged:** 21 upstream PRs accepted in real projects." \
-  $'- **Merged:** 21 upstream PRs accepted in real projects.\n- **Merged:** 22 upstream PRs accepted in real projects.'
+  "- **Merged:** 23 upstream PRs accepted in real projects." \
+  $'- **Merged:** 23 upstream PRs accepted in real projects.\n- **Merged:** 24 upstream PRs accepted in real projects.'
 assert_fails \
   "Check 1e — roadmap summary must be unique" \
   "expected exactly one Merged summary count, found 2"

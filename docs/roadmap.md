@@ -1,11 +1,11 @@
 # Upstream contributions
 
-Pull requests that fix tests in open-source projects, and what happened to them. They show that maintainers accepted specific fixes. They are cases we chose, not a measure of how accurate the skills are. Merged and in-review lists were checked against GitHub on 2026-12-25; star counts date from when each row was added.
+Pull requests that fix tests in open-source projects, and what happened to them. They show that maintainers accepted specific fixes. They are cases we chose, not a measure of how accurate the skills are. Merged and in-review lists were checked against GitHub on 2026-12-26; star counts date from when each row was added.
 
 ## Cadence and status
 
-- **Merged:** 21 upstream PRs accepted in real projects.
-- **In review:** 12 active/open upstream PRs.
+- **Merged:** 23 upstream PRs accepted in real projects.
+- **In review:** 10 active/open upstream PRs.
 - **Suspected cases:** over 350, about 40 of them confirmed by running the application ([what they are](#suspected-cases)).
 
 This list is kept by hand and leaves out some pull requests, such as those that closed without a merge. Two lint rules are counted separately: `no-unnecessary-assertions` in [eslint-plugin-playwright](https://github.com/mskelton/eslint-plugin-playwright/pull/470) and in [eslint-plugin-cypress](https://github.com/cypress-io/eslint-plugin-cypress/pull/400).
@@ -36,7 +36,9 @@ Selected merged PRs below are sorted roughly by repository recognition, not chro
 | slink | ★1.6k | [andrii-kryvoviaz/slink#261](https://github.com/andrii-kryvoviaz/slink/pull/261) | The logout test passed even when the refresh token was never revoked | Logout clears the browser's cookies, so ask the server whether the old token still works. |
 | Apache StreamPipes | ★0.8k | [apache/streampipes#5402](https://github.com/apache/streampipes/pull/5402) | The disable test never checked that the notification had appeared first | An absence check needs proof that the thing was present before. |
 | Platform Collective | ★0.2k | [Platform-Collective/platform#153](https://github.com/Platform-Collective/platform/pull/153) | `expect(locator).toBeDefined()` checks in the recruiting tests replaced with `toBeVisible()` | A Locator object is always defined. Ported from our hcengineering/platform PR 10922, with the original commit and author kept. |
+| Tidarr | ★0.8k | [cstaelen/tidarr#983](https://github.com/cstaelen/tidarr/pull/983) | The wrong-password test answered the sign-in request itself with a 401, so it passed even if the server accepted any password | Let the server refuse the wrong password; a mocked refusal only tests the error message. |
 | Apache SkyWalking Horizon UI | ★27 | [apache/skywalking-horizon-ui#231](https://github.com/apache/skywalking-horizon-ui/pull/231) | A comparison test counted requests without requiring a successful one for the pinned service; a failed save confirmation was swallowed | Count successful results for the thing under test, and never swallow a failing assertion. |
+| Enoiko | ★18 | [Enoiko/enoiko#158](https://github.com/Enoiko/enoiko/pull/158) | Password reset checked that the dialog closed, not that the new password works | Sign in with the new password. Ported by its maintainer from our OxiCloud PR 1023, with the original author kept. |
 
 ## In review
 
@@ -44,7 +46,6 @@ Selected merged PRs below are sorted roughly by repository recognition, not chro
 |------------|----|----|--------|---------------------|
 | TanStack Router | ★14.7k | [TanStack/router#7616](https://github.com/TanStack/router/pull/7616) | Open | Always-passing E2E assertions and missing awaits. |
 | Rocket.Chat | ★46.1k | [RocketChat/Rocket.Chat#41792](https://github.com/RocketChat/Rocket.Chat/pull/41792) | Open | Imported users and rooms were never asserted in the import e2e tests. |
-| Kong Insomnia | ★40.0k | [Kong/insomnia#10405](https://github.com/Kong/insomnia/pull/10405) | Open | Prompt template tag visibility was not asserted in the smoke test. |
 | Cal.com | ★51.1k | [calcom/cal.diy#30807](https://github.com/calcom/cal.diy/pull/30807) | Open | The change-password test ended at the 200 response; it now signs in with the new password. |
 | Payload | ★46.4k | [payloadcms/payload#20479](https://github.com/payloadcms/payload/pull/20479) | Open | Bulk delete checked how many rows were left, not which ones. |
 | Headlamp | ★7.8k | [kubernetes-sigs/headlamp#9819](https://github.com/kubernetes-sigs/headlamp/pull/9819) | Open | Pagination checked the caption, not that the rows changed. |
@@ -53,7 +54,6 @@ Selected merged PRs below are sorted roughly by repository recognition, not chro
 | Apache HBase | ★5.6k | [apache/hbase#9005](https://github.com/apache/hbase/pull/9005) | Open | Website navigation and sidebar tests lacked assertions. |
 | OxiCloud | ★3.8k | [AtalayaLabs/OxiCloud#1023](https://github.com/AtalayaLabs/OxiCloud/pull/1023) | Open | Password reset checked that the dialog closed, not that the new password works. |
 | PwnDoc | ★3.0k | [pwndoc/pwndoc#777](https://github.com/pwndoc/pwndoc/pull/777) | Open | Disabling an account checked the success message, not the stored state. |
-| Tidarr | ★0.8k | [cstaelen/tidarr#983](https://github.com/cstaelen/tidarr/pull/983) | Open | The wrong-password test answered itself with a 401 and never asked the server. |
 
 ## Suspected cases
 
@@ -78,4 +78,4 @@ These contributions came from E2E review but do not fix a false-green test, so t
 |------------|----|----|--------|-----------------|
 | Apache Zeppelin | ★6.7k | [apache/zeppelin#5262](https://github.com/apache/zeppelin/pull/5262) | Merged | Fixes three real races behind a flaky Playwright job (shared session cookie, unbound form control, missing transition waits). A flaky test is not a false-green test, so it is not counted in the campaign above. |
 | Apache Zeppelin | ★6.7k | [apache/zeppelin#5348](https://github.com/apache/zeppelin/pull/5348) | Merged | Puts the e2e suite under lint and documents its conventions. The PR states it changes no test behaviour. |
-| ToolJet | ★38.5k | [ToolJet/ToolJet#17492](https://github.com/ToolJet/ToolJet/pull/17492) | Open | Removes unused Cypress multipage helper exports (`#11`); maintenance cleanup, not a false-green test fix. |
+| ToolJet | ★38.5k | [ToolJet/ToolJet#17492](https://github.com/ToolJet/ToolJet/pull/17492) | Closed | Removes unused Cypress multipage helper exports (`#11`); maintenance cleanup, not a false-green test fix. |
