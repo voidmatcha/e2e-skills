@@ -181,7 +181,7 @@ Both the Claude Code plugin and the Codex plugin expose the same three public sk
 - **Public skill surface**: `skills/<name>/SKILL.md` `name` field must match the directory name, and the three directory names must match `.claude-plugin/plugin.json` `skills` paths and the `$<skill>` invocation in each `agents/openai.yaml` `interface.default_prompt`. That file follows the schema codex-cli actually reads — `interface` plus optional `policy` and `dependencies` — so it carries no `name` field of its own.
 - **Framework scope**: the word "Puppeteer" must not appear outside `docs/framework-scope.md`, including in any plugin manifest.
 
-Daily work goes to `next`, by direct push or by pull request, and never changes a version. A release turns `next` into one commit on `main` with `python3 scripts/dev/release.py prepare X.Y.Z`, which moves the manifests and every pin together; follow [CONTRIBUTING.md: Releases](CONTRIBUTING.md#releases). The drift smoke test (`scripts/ci/test-parity.sh`) mutates each manifest in turn to verify the parity checks actually catch drift.
+Daily work goes to `next`, by direct push or by pull request, and never changes a version. A release turns `next` into one commit on `main` with `python3 scripts/dev/release.py prepare X.Y.Z`, which moves the manifests and every pin together; follow [CONTRIBUTING.md: Releases](CONTRIBUTING.md#releases). Never push a release tag or publish without the owner's approval for that release. The drift smoke test (`scripts/ci/test-parity.sh`) mutates each manifest in turn to verify the parity checks actually catch drift.
 
 ## What Not to Do
 

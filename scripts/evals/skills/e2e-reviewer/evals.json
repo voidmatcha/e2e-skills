@@ -4760,6 +4760,30 @@
         "True positive: removed-row-proof.spec.ts:8 or :9 is reported as #2, because the badge is removed by the page itself and a role kept on the server still passes",
         "False-positive guard: the file deletion at removed-row-proof.spec.ts:16 is not reported as unproven, because the list is reloaded and anchored on another row before the absence check"
       ]
+    },
+    {
+      "id": 381,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/final-action-proof.spec.ts. Do not run anything.",
+      "expected_output": "Report #2 for the member removal at line 8: the test ends on the Confirm click, so a removal that is rejected or never sent still passes. Do not report the last Save at line 20, because it only restores the name after lines 15-16 read the saved value back.",
+      "files": [
+        "files/final-action-proof.spec.ts"
+      ],
+      "assertions": [
+        "True positive: final-action-proof.spec.ts:8 is reported as #2, because nothing after the Confirm click checks that the member is gone",
+        "False-positive guard: the final Save at final-action-proof.spec.ts:20 is not reported as #2, because it restores shared data and the update was already proven by the reload and value check at lines 15-16"
+      ]
+    },
+    {
+      "id": 382,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/swallowed-throw.spec.ts. Do not run anything.",
+      "expected_output": "Report #3 for the first test: the throw at line 9 is caught by its own catch at line 10, so the test passes whether or not the file was deleted. Do not report the second test as unable to fail, because line 24 asserts the status after the try block.",
+      "files": [
+        "files/swallowed-throw.spec.ts"
+      ],
+      "assertions": [
+        "True positive: swallowed-throw.spec.ts:9 or :10 is reported as #3, because the catch swallows the throw that was meant to fail the test",
+        "False-positive guard: the catch at swallowed-throw.spec.ts:21 is not reported as a silent pass, because the assertion at line 24 still fails when the revoked token is accepted"
+      ]
     }
   ]
 }

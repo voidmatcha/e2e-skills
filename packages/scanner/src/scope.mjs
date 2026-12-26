@@ -823,6 +823,20 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
   }
   let commandIndex = null, commandsDynamic = false;
   const overwritten = new Set();
+  // An inline implementation, or `add('name', name)` with a same-file function
+  // that is never reassigned.
+  function commandFunction(m, node) {
+    node = unwrap(node);
+    if (ts.isIdentifier(node)) {
+      const symbol = m.checker.getSymbolAtLocation(node);
+      const declaration = symbol?.declarations?.length === 1 ? symbol.declarations[0] : null;
+      if (!declaration || isWritten(m.source, m.checker, symbol)) return null;
+      if (ts.isFunctionDeclaration(declaration)) return declaration.body && !declaration.asteriskToken ? declaration : null;
+      if (!ts.isVariableDeclaration(declaration) || !(declaration.parent.flags & ts.NodeFlags.Const) || !declaration.initializer) return null;
+      node = unwrap(declaration.initializer);
+    }
+    return ts.isArrowFunction(node) || ts.isFunctionExpression(node) ? node : null;
+  }
   function cypressCommand(name) {
     if (!commandIndex) {
       commandIndex = new Map();
@@ -855,8 +869,8 @@ export function createScope({ manifest, sources, trustedModules, aliases, packag
           // An overwritten command no longer runs the registered body.
           if (add.name === 'overwrite') { overwritten.add(key.text); return; }
           if (node.arguments.length < 2) return;
-          const fn = unwrap(node.arguments.at(-1));
-          const entry = (ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) ? { file, fn, model: m } : null;
+          const fn = commandFunction(m, node.arguments.at(-1));
+          const entry = fn ? { file, fn, model: m } : null;
           commandIndex.set(key.text, commandIndex.has(key.text) ? null : entry);
         });
       }

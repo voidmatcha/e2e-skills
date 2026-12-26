@@ -1,5 +1,20 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- The scanner lists a test whose title promises a removal and that ends on the click that should make it (`deletes a user`, then only the click on Delete) as a `#2` review hint (P2, `unverified-final-removal`). Hints never fail a run.
+- The scanner lists a test's own `throw` that its own empty or logging `catch` swallows as a `#3` candidate (P0). The default gate is unchanged; only `--fail-on p0-candidate` can newly fail.
+
+### Changed
+
+- `e2e-reviewer` names the plausible mistake each finding would miss, says for each top priority whether another test in the repository would catch it, and states that its verdicts come from reading, not from a run.
+
+### Fixed
+
+- The scanner now reads a Cypress custom command registered with a named function, such as `Cypress.Commands.add('login', login)`.
+
 ## [3.12.1] - 2026-12-25
 
 ### Fixed

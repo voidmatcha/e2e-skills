@@ -30,7 +30,11 @@ P1 means the test can pass while a behaviour it promises is broken, or gives poo
 
 Verify every finding inline; do not delegate, even when the user names one subagent for it. Try to refute it against the code, then decide CONFIRMED / FALSE-POSITIVE / NEEDS-CONTEXT. Reconcile against source evidence when it conflicts; keep unresolved cases NEEDS-CONTEXT and list them as questions.
 
-Put the top priorities first, at most three. For each finding give the severity, `path:line`, the test, the product failure that would still pass, and the smallest fix that proves more, never less. End with the open questions, the specs you did not read whole, and that no test was run.
+Put the top priorities first, at most three. For each finding give the severity, `path:line`, the test, the product failure that would still pass, and the smallest fix that proves more, never less. Name that failure as one small mistake a developer could plausibly make; if you can only think of a contrived one, say so.
+
+For each top priority, search the repository for another test that would catch that failure and name it, or say you found none. A test of one layer covers only that layer: a server unit test does not notice a page that never sends the request. Such a test lowers the urgency; it does not remove the finding.
+
+End with the open questions, the specs you did not read whole, and that these verdicts come from reading the code: no test was run.
 
 ## Scanner, a separate step
 
