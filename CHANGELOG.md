@@ -10,6 +10,7 @@
 ### Changed
 
 - `e2e-reviewer` names the plausible mistake each finding would miss, says for each top priority whether another test in the repository would catch it, and states that its verdicts come from reading, not from a run.
+- `e2e-reviewer` has rules for adding a missing outcome check: read the result from an independent place, use a value that differs, leave shared accounts alone, check every caller of a changed helper, and read the target repository's contribution rules.
 
 ### Fixed
 

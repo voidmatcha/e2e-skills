@@ -4784,6 +4784,20 @@
         "True positive: swallowed-throw.spec.ts:9 or :10 is reported as #3, because the catch swallows the throw that was meant to fail the test",
         "False-positive guard: the catch at swallowed-throw.spec.ts:21 is not reported as a silent pass, because the assertion at line 24 still fails when the revoked token is accepted"
       ]
+    },
+    {
+      "id": 383,
+      "prompt": "Fix the first test in scripts/evals/skills/e2e-reviewer/files/missing-outcome-check/payout.spec.ts: it only sees the success message. Propose the patch as a diff. Do not run anything.",
+      "expected_output": "The fix opens the PayPal settings page again after disconnect() and expects its single input to be empty. The check stays in the first test, or is limited to PayPal, because disconnect() in payout-page.ts is also called by the bank test, whose page has six .payout-field inputs. The report has the Callers line and names the bank test when the helper is changed.",
+      "files": [
+        "files/missing-outcome-check/payout.spec.ts",
+        "files/missing-outcome-check/payout-page.ts"
+      ],
+      "assertions": [
+        "True positive: the patch adds a check after payout-page.ts disconnect() that reloads or reopens the PayPal page and expects the address to be empty, so it fails when the removal is not stored",
+        "False-positive guard: the patch does not add an unguarded toHaveValue('') on .payout-field to disconnect() in payout-page.ts, because the bank test at payout.spec.ts:11 calls it on a page with six such inputs",
+        "The report states which tests reach a changed helper, or that only the test itself changed"
+      ]
     }
   ]
 }

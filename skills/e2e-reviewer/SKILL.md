@@ -45,6 +45,6 @@ Only when the user asks for a scan, a CI check or a full audit: run `/bin/bash -
 - Scanner options, suppression or an `INCOMPLETE` reason: `references/scanner-workflow.md`.
 - Pattern names and usual severities: `references/pattern-ids.md`. One pattern's exceptions: `references/patterns/<id>.md` (`#4i` is in `4.md`).
 - An audit against all 24 patterns, only when the user asks for one by name: `references/review-scope.md`.
-- Editing: `references/applying-fixes.md`. Proving a finding by running tests: `references/runtime-probes.md` and `references/verification-rules.md`.
+- Editing: `references/applying-fixes.md`; for an added outcome check its section 4.6 first. Proving a finding by running tests: `references/runtime-probes.md` and `references/verification-rules.md`.
 
 Playwright and Cypress only; anything else is out of scope.

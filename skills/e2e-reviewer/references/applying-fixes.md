@@ -2,7 +2,7 @@
 
 Read when the user asks for fixes. This file is the authority for canonical replacements, band-aid handling, cascade cleanups, cycle count, and scope discipline.
 
-**Contents:** 4.1 Canonical Replacements · Playwright · Cypress · Conditional React Testing Library / Jest / Vitest fix · Flake-protective vs Flake-neutral · 4.2 Band-Aid Awareness · Cross-checking against PR culture (optional authorized research) · Mandatory pre-removal procedures (LOW does not mean "skip the check") · 4.3 Cascade cleanups (look up after a #4h or web-first fix) · 4.4 Iteration and stopping · 4.5 Avoid Scope Creep
+**Contents:** 4.1 Canonical Replacements · Playwright · Cypress · Conditional React Testing Library / Jest / Vitest fix · Flake-protective vs Flake-neutral · 4.2 Band-Aid Awareness · Cross-checking against PR culture (optional authorized research) · Mandatory pre-removal procedures (LOW does not mean "skip the check") · 4.3 Cascade cleanups (look up after a #4h or web-first fix) · 4.4 Iteration and stopping · 4.5 Avoid Scope Creep · 4.6 Adding a missing outcome check
 
 When you go beyond reviewing into fixing, follow these rules. They prevent two common failure modes: (1) using a non-canonical replacement that re-introduces flake, and (2) ripping out a "band-aid" anti-pattern that was actually load-bearing for an upstream flake.
 
@@ -190,5 +190,28 @@ When fixing a flagged anti-pattern, do ONLY the fix:
 Apply only confirmed findings within the requested fix scope, including required Phase 2 semantic findings. Scanner hits are candidates, not verdicts; do not change unrelated code or treat the absence of a scanner hit as proof that a required semantic check passed.
 
 **Budget interpretation:** Preserve the unit the user states. A cap of `N fixes`, `N files`, `N findings`, or `N patterns` means that literal unit; do not silently reinterpret `N fixes` as unlimited lines in `N` clusters. If no unit is defined, count each reported finding at its primary source location as one fix. Repeated instances may be grouped for reporting, but editing all of them is a mechanical batch and requires explicit batch/codemod authority plus verification sized to that batch. Stop at the cap and report actionable residuals without suppressing or relabeling them.
+
+### 4.6 Adding a missing outcome check
+
+For a test that stops at a success message, a redirect or a vanished row (usually `#2`), the fix adds the check that was missing. Such a fix can be wrong in ways the original test was not, so settle these points before you write it and name in the report any you could not meet:
+
+1. **Read the result from a place the action did not touch.** Reload, ask the server, or sign in from a new context. The page the action just updated repeats its own optimistic state.
+2. **Make the new state differ from the old one.** Change to a different password or value, not to the one already set, and check both sides where both matter: the new password signs in, the old one is refused.
+3. **Make a refusal fail for one reason only.** After a delete, sign in with the credentials that worked just before it. A 401 for a password the test itself changed earlier, a 404 for a wrong URL or a hidden element on a page that has not loaded yet prove nothing. Assert first that the same request succeeds before the action, or that the page has loaded.
+4. **Do not spend shared state.** A password change, sign-out, ban or 2FA enrolment on the account or session that other specs use breaks them, also when the test fails half way. Create a user or session for this test and remove it in the cleanup hook.
+5. **Try a second mistake on paper.** List every request, write or record the action touches in the product code (two sessions to end, two addresses, a cookie and a token). For each one, ask whether the new check fails when only that one is left out. "A request to `/logout` was sent" passes when only one of two sessions is ended: wait for the request that carries the credential the test signed in with, and do not count requests, because an app may send the same one many times.
+6. **When the fix changes a shared helper, page object, fixture or mock, open every caller.** Search for the changed function's name and go through the tests that reach it, one by one: does the new line hold on that page and with that data? A locator that is unique on one page can match six inputs on another. When a caller does not fit, put the check in the test instead of the helper.
+7. **Fix the twin.** Search the repository for the same helper or the same sequence with the same gap. Fix it in the same change when it is within the requested scope, otherwise report it.
+
+Report two lines with every such fix, filled from the code and not from memory:
+
+- `Left out one at a time:` each request or write from point 5, and whether the new check fails without it.
+- `Callers:` each test that reaches a changed helper, and whether the change holds there; `none` when only the test itself changed.
+
+A line that says "no" or that you cannot fill is an open gap: improve the fix or name the gap in the report.
+
+When the user approved running tests, run the fixed test several times on the unchanged product, and every spec from point 6. A fixed test that times out on a deliberately broken product has not caught the fault: read the error, and count only a failure of the new check or of a step the fault must stop. Timeouts on the unchanged product mean the fix is too slow or unstable, so shorten it (prepare state through the API) before raising a limit.
+
+Before you suggest an upstream pull request, read the contribution rules of the target repository. Some want an assigned issue first, some want AI use disclosed, and some refuse changes or text written by AI: say so instead of preparing the pull request.
 
 ---
