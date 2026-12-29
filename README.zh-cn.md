@@ -22,7 +22,7 @@
 <p align="center">
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <a href="README.ja.md">日本語</a> | <strong>简体中文</strong>
 </p>
-<!-- README-CANONICAL-REVISION: sha256=0784d5846c7fbcdb1f1f43127cc8aa61eaa3e968f0ab9fdc38e200e138ed8526; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=2784e56b665a0a340eebcb136d125fb95bd59cdde3e4aa3806ea20ee455a7cc3; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **错误的 2FA 验证码也能登录。退出登录后，复制的会话令牌依然有效。而两个测试都通过了。** 这是我们在两个开源项目的本地副本中故意弄坏功能后得到的结果；加强后的测试都已被合并（[看看我们弄坏了什么](#false-green-是什么样子)）。
 
@@ -55,7 +55,7 @@
 使用 Node.js 22 或更高版本即可在项目根目录运行以下命令，无需单独安装。扫描器不会修改文件，也不会运行测试。扫描时间取决于测试规模。
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.1 e2e-skills scan tests/ --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills scan tests/ --format text
 ```
 
 它会先输出已确认的问题，再输出待审查的候选。请把 `tests/` 换成你的 E2E 目录（[scanner 指南](docs/scanner-cli.md)）。
@@ -63,14 +63,14 @@ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.1 e2e-skills scan tests/
 ## 安装 skill
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.1 --skill '*' -g -a claude-code   # Claude Code
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.1 --skill '*' -g -a codex         # Codex
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 --skill '*' -g -a claude-code   # Claude Code
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 --skill '*' -g -a codex         # Codex
 ```
 
 或者，把下面这段提示交给你的编码 agent：
 
 ```text
-Read https://github.com/voidmatcha/e2e-skills/blob/v3.12.1/SETUP.md, set up e2e-skills, then review my E2E tests.
+Read https://github.com/voidmatcha/e2e-skills/blob/v3.13.0/SETUP.md, set up e2e-skills, then review my E2E tests.
 ```
 
 安装后即可审查测试并修复失败的测试（Node.js 22.20+）。其他 agent 和插件方式请参阅[安装指南](docs/installation.md)。

@@ -23,7 +23,7 @@
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <strong>日本語</strong> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=0784d5846c7fbcdb1f1f43127cc8aa61eaa3e968f0ab9fdc38e200e138ed8526; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=2784e56b665a0a340eebcb136d125fb95bd59cdde3e4aa3806ea20ee455a7cc3; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **誤った 2FA コードでもログインできました。ログアウト後も、コピーしたセッショントークンは有効なままでした。それでもテストはどちらも成功しました。** 2 つのオープンソースプロジェクトのローカルコピーで、わざと機能を壊して確かめた結果です。強化したテストはどちらもマージされました（[何を壊したかを見る](#false-green-の例)）。
 
@@ -56,7 +56,7 @@
 Node.js 22 以上があれば、追加のインストールは不要です。プロジェクトのルートで次のコマンドを実行します。スキャナーはファイルを変更せず、テストも実行しません。所要時間はテストの規模によって異なります。
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.1 e2e-skills scan tests/ --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills scan tests/ --format text
 ```
 
 確認済みの問題を先に、続いてレビューすべき候補を表示します。`tests/` はプロジェクトの E2E フォルダーのパスに置き換えてください（[スキャナーガイド](docs/scanner-cli.md)）。
@@ -64,14 +64,14 @@ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.1 e2e-skills scan tests/
 ## skill をインストールする
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.1 --skill '*' -g -a claude-code   # Claude Code
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.1 --skill '*' -g -a codex         # Codex
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 --skill '*' -g -a claude-code   # Claude Code
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 --skill '*' -g -a codex         # Codex
 ```
 
 または、コーディングエージェントに次のプロンプトを渡してください。
 
 ```text
-Read https://github.com/voidmatcha/e2e-skills/blob/v3.12.1/SETUP.md, set up e2e-skills, then review my E2E tests.
+Read https://github.com/voidmatcha/e2e-skills/blob/v3.13.0/SETUP.md, set up e2e-skills, then review my E2E tests.
 ```
 
 インストールすれば、すぐにテストをレビューし、失敗するテストを修正できます（Node.js 22.20 以降）。ほかのエージェントやプラグインでのインストールは[インストールガイド](docs/installation.md)を参照してください。
