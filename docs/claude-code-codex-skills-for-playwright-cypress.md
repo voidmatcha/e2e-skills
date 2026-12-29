@@ -42,13 +42,13 @@ Facts about other projects were read from their own repositories, READMEs or reg
 - **`playwright-test-generator`** routes test generation to Playwright's official planner and generator, then scans the new specs and runs only them.
 - **`e2e-skills scan`** is a read-only scanner you can run with `npx` or in the GitHub Action, without a model or a browser.
 
-On two sets of real bugs set aside before testing, measured on 3.10.0 and not re-measured on later versions, the scanner with the front-door ESLint configuration (which you add to your project; see [ESLint as the front door](eslint-front-door.md)) and Claude Opus verifying each candidate caught 145 of 179 false greens that maintainers later fixed, and also flagged 57 of 314 correct lines ([method and limits](benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)). The project has 21 merged pull requests in projects such as Storybook, code-server, Strapi, Ghost and SvelteKit.
+On two sets of real bugs set aside before testing, measured on 3.10.0 and not re-measured on later versions, the scanner with the front-door ESLint configuration (which you add to your project; see [ESLint as the front door](eslint-front-door.md)) and Claude Opus verifying each candidate caught 145 of 179 false greens that maintainers later fixed, and also flagged 57 of 314 correct lines ([method and limits](benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)). The project has [24 merged pull requests](roadmap.md#merged) in projects such as Storybook, code-server, Strapi, Ghost and SvelteKit.
 
 ## Install
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.1 --skill '*' -g -a claude-code   # Claude Code
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.1 --skill '*' -g -a codex         # Codex
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 --skill '*' -g -a claude-code   # Claude Code
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 --skill '*' -g -a codex         # Codex
 ```
 
 See the [installation guide](installation.md) for other agents, the plugin route and the one-time generator setup.

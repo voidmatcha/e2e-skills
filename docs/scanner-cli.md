@@ -2,18 +2,18 @@
 
 A read-only check of Playwright and Cypress tests. It needs Node.js 22+, runs no tests and uses no model. It reports confirmed findings and candidates that a person or [`e2e-reviewer`](../skills/e2e-reviewer/SKILL.md) should judge.
 
-The commands below pin `3.12.1` and work after that version is published.
+The commands below pin `3.13.0` and work after that version is published.
 
 ## Run with npx
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.1 e2e-skills scan tests/e2e --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills scan tests/e2e --format text
 ```
 
 Or install it in the project:
 
 ```bash
-npm install --save-dev @voidmatcha/e2e-skills-scanner@3.12.1
+npm install --save-dev @voidmatcha/e2e-skills-scanner@3.13.0
 npx e2e-skills scan tests/e2e --format text
 ```
 
@@ -79,7 +79,8 @@ The JSON gets a `reviewView`. `changedLines.indexes` points at the findings whos
 
 - **`COMPLETE`** means the mechanical checks finished within the declared scope. It does not mean the tests are correct: `coverage.complete` stays false, and `review.required` is true while candidates or unresolved locations need a reader.
 - **`INCOMPLETE`** (exit 2) means some code could not be decided, for example because an import could not be followed. Findings are still listed. Each diagnostic names its file and line and marks a gap, not a defect.
-- **P0 candidates** never become confirmed P0 by themselves. They fail a run only under the `p0-candidate` policy.
+- **P0 candidates** fail a run only under `--fail-on p0-candidate` or the equivalent environment setting. For example, an empty or logging-only `catch` can swallow the test's own `throw` (`#3`). Check whether the test can still fail when the condition is wrong.
+- **P2 review hints** never fail a run. If “deletes a card” ends with a click on Delete (`#2`, `unverified-final-removal`), verify that the card existed, wait for any list refresh and check that the same card is gone. The scanner includes returned clicks and boxed steps, skips explicit actionability trials and ignores checks in sibling suites.
 - The policy is `E2E_SMELL_FAIL_ON` when set, otherwise `p0`; `--fail-on` overrides it. An invalid policy exits 2.
 
 When the scanner cannot tell who owns `expect` or `page`, it still lists three written shapes as candidates: a Locator checked with `toBeTruthy()`, `toBeDefined()` or `not.toBeNull()` (`#4f`), a matcher that is never called (`#8c`), and a web-first assertion without `await` (`#15`). The scan stays `INCOMPLETE`.
@@ -92,7 +93,7 @@ When the scanner cannot tell who owns `expect` or `page`, it still lists three w
 
 The scanner follows relative imports, `test.extend` fixtures, page objects built with `new C(page)`, workspace packages declared by the project root, and `tsconfig` or `jsconfig` `paths`. A value it cannot prove stays unresolved instead of being guessed.
 
-- Scan from the project root when helpers are shared: an exported helper is judged by its callers only when every importer is in scope.
+- If a single-file scan reports `import-outside-scope` or `import-out-of-scope`, try the smallest approved directory containing the test and its helper. For example, scan `e2e/` for `e2e/specs/cart.spec.ts` and `e2e/helpers/cart.ts`. Review excluded imports manually. Judging an exported helper by its callers requires every importer in scope.
 - `--trust-module <specifier>=<path>` (repeatable) maps a package name, such as an internal library that re-exports Playwright's `test` and `expect`, to one source file inside the scan root. The report lists each mapping in `trustedModules`.
 
 ### Reports

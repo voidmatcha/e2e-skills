@@ -1666,7 +1666,8 @@ export function catchHandlers(bytes, filename, { scope, waitTimeouts } = {}) {
       !declaration.dotDotDotToken && !isWritten(source, receivers.checker, symbol));
   }
   // What a try block runs that a swallowing catch would hide: 'assertion',
-  // 'callback' (a helper invoking its function parameter), or null.
+  // 'callback' (a helper invoking its function parameter), 'throw' (its own
+  // throw statement, the hand-written failure), or null.
   function guardedWork(block) {
     const fn = ts.getContainingFunction(block);
     let found = null;
@@ -1674,6 +1675,8 @@ export function catchHandlers(bytes, filename, { scope, waitTimeouts } = {}) {
     (function visit(node) {
       if (found === 'assertion') return;
       if (node !== block && ts.isFunctionLike(node)) return;
+      // A nested try owns the throws inside it.
+      if (ts.isThrowStatement(node) && !found && directThrow(node, block)) found = 'throw';
       if (ts.isCallExpression(node)) {
         if (assertionCall(node) === true) { found = 'assertion'; return; }
         if (fn && parameterCall(node, fn)) {
@@ -1686,6 +1689,15 @@ export function catchHandlers(bytes, filename, { scope, waitTimeouts } = {}) {
     })(block);
     if (found === 'callback' && !callbackAsserts(fn, indices)) return null;
     return found;
+  }
+  // `throw` that leaves this try block: not caught by a nested try, and not in
+  // a loop around the try, where the catch may only drive the next attempt.
+  function directThrow(node, block) {
+    for (let parent = node.parent; parent && parent !== block; parent = parent.parent)
+      if (ts.isTryStatement(parent) || ts.isCatchClause(parent)) return false;
+    for (let parent = block.parent; parent && !ts.isFunctionLike(parent); parent = parent.parent)
+      if (ts.isIterationStatement(parent, false)) return false;
+    return true;
   }
   // Syntactic: a function body that calls `expect(...)`, `expect.soft/poll`,
   // `assert...` or a `.should(...)`; used for callers in other files too.
@@ -1816,7 +1828,8 @@ export function catchHandlers(bytes, filename, { scope, waitTimeouts } = {}) {
       const valued = block => block.statements.some(item => ts.isReturnStatement(item) && item.expression);
       return valued(statement.tryBlock) && valued(clause.block);
     };
-    if (work === 'callback' || work === 'assertion' && (helperOnly || testContext(statement) || importedByTests() && !probe())) {
+    if (work === 'callback' || work === 'assertion' && (helperOnly || testContext(statement) || importedByTests() && !probe()) ||
+        work === 'throw' && testContext(statement)) {
       supported.add(clause); record3(clause, `try-swallows-${work}`); return;
     }
     // `try { await x.waitFor() } catch { return; }` directly in a test body

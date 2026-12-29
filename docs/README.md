@@ -1,6 +1,6 @@
 # All e2e-skills documents
 
-The [project README](../README.md) links only what most readers need. Everything else is here.
+[Quick start](../README.md) · [Latest changes](../CHANGELOG.md) · [How we verified suspected cases](roadmap.md#how-we-checked-the-tests)
 
 ## Use it
 

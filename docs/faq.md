@@ -1,7 +1,5 @@
 # Frequently asked questions
 
-More answers about `e2e-skills`, moved here from the [README](../README.md#frequently-asked-questions) to keep it short. Each answer starts with its first sentence; the rest is detail and evidence.
-
 ## How is this different from eslint-plugin-playwright and eslint-plugin-cypress?
 
 Use both. The ESLint plugins catch common test-code mistakes on every commit; this project contributed the `no-unnecessary-assertions` rule to both. On the two holdouts, ESLint with the Playwright, Cypress and Jest plugins flagged 70 of 128 false greens that pass silently; the scanner plus the tuned front-door ESLint configuration found 113 of 128, and 100 of 128 survived verification. A linter cannot tell whether a test named "shows a duplicate-name error" ever checks the error; the reviewer can ([ESLint as the front door](eslint-front-door.md)).
@@ -28,15 +26,13 @@ These results come from a limited set of projects and models. They are not a gen
 
 ## Does it work on large test suites?
 
-Yes, one directory at a time. The reviewer is told to read every spec in scope whole, so a smaller scope is quicker and cheaper. The 3.12.0 skill was measured only on folders of up to 8 spec files, where it used 0.87 to 1.16 times the output tokens of the same agent without it ([method and limits](benchmarks/reviewer-short-skill-20261224.md)); large suites were not measured. For scale, the longer 3.10.1 skill read a 100-spec suite for $2.77 in one Sonnet run. The report lists any spec the reviewer did not read whole.
+Review one directory at a time. The reviewer reads each spec in full and lists any it could not finish. The [3.12.0 study](benchmarks/reviewer-short-skill-20261224.md) covered folders of up to eight specs. See [costs and limits](#how-accurate-is-it-and-what-does-a-review-cost) for an older 100-spec run.
 
 ## Does it run my tests or change my code?
 
-The reviewer is read-only by default. The debugger shows the exact test command and asks once before running it, and changes only test files. The generator runs only the specs it wrote, with your approved command. Runtime proofs (mutating an assertion, injecting an app fault) run only when you ask ([security and trust boundaries](../SECURITY.md)).
-
-`e2e-debugger` reruns a failing test three times with retries off, reports FLAKY on mixed results, and reports a suspected app bug instead of changing product code. A repair must not weaken the test and must pass three reruns ([failure rules](test-authoring-memo.md#failure-handling)).
-
-A runtime proof runs in a disposable copy after you approve the exact commands. It shows whether one test really catches one fault. This feature is experimental, and we have not measured whether it beats reading the code ([procedure](../skills/e2e-reviewer/references/runtime-probes.md)).
+- **Review** is read-only by default. [Experimental runtime proofs](../skills/e2e-reviewer/references/runtime-probes.md) require a request, a disposable copy and approval of the exact commands. They test one fault at a time. We have no comparison with static review.
+- **Debugging** runs one local test three times with retries off. The debugger shows the command and asks once unless you already approved or requested it. Mixed results stop the run as FLAKY. It reports suspected app bugs and edits only tests. A [repair](test-authoring-memo.md#failure-handling) must preserve the checks and pass three reruns.
+- **Generation** runs only the specs it wrote with your [approved command](../SECURITY.md).
 
 ## How do I check whether my Playwright tests actually catch bugs?
 

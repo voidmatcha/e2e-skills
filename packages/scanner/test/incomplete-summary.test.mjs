@@ -139,3 +139,28 @@ test('known Cypress unresolved assignment retains its detector and file in canon
   assert.match(text, /fixture\.cy\.js.*: 1/);
   assert.doesNotMatch(text, /unrecognized-detector|File paths withheld/);
 });
+
+test('a relative import beyond scope suggests a bounded rescan without exposing more files', () => {
+  const diagnostics = [
+    { detector: 'importSnapshot', code: 'import-outside-scope', file: '/root/card.spec.ts' },
+    { detector: 'assertions', code: 'import-out-of-scope', file: '/root/card.spec.ts' },
+  ];
+  const result = incompleteSummary(diagnostics);
+  assert.equal(result.total, 2);
+  for (const group of result.groups) {
+    assert.equal(group.specificHint, true);
+    assert.match(group.hint, /smallest.*directory.*test.*helper/);
+    assert.match(group.hint, /excluded.*manually/);
+    assert.match(group.hint, /not checked/);
+    assert.doesNotMatch(group.hint, /--trust|--allow-incomplete|card\.spec/);
+  }
+  assert.equal(publicCause('assertions', 'import-out-of-scope').showFiles, false);
+  assert.equal(publicCause('importSnapshot', 'import-outside-scope').showFiles, true);
+});
+
+test('missing and forbidden imports do not recommend widening the scan', () => {
+  const { groups } = incompleteSummary(['import-missing', 'import-data-path-forbidden'].map(code =>
+    ({ detector: 'importSnapshot', code })));
+  assert.match(groups.find(group => group.code === 'import-missing').hint, /missing relative/);
+  for (const group of groups) assert.doesNotMatch(group.hint, /smallest.*directory/);
+});

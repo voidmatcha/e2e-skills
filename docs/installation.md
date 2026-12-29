@@ -1,15 +1,15 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Install e2e-skills for Claude Code, Codex and other agents
 
-This guide installs the three skills (`e2e-reviewer`, `e2e-debugger` and `playwright-test-generator`) and sets up test generation. To compare them with other skills first, see [which skills help with Playwright and Cypress E2E testing](claude-code-codex-skills-for-playwright-cypress.md).
+Install all three skills below or [compare them first](claude-code-codex-skills-for-playwright-cypress.md).
 
 ## Recommended setup
 
 Run one command for your agent (Node.js 22.20+), then start a new session:
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.1 --skill '*' -g -a claude-code
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.1 --skill '*' -g -a codex
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 --skill '*' -g -a claude-code
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 --skill '*' -g -a codex
 ```
 
 - **Only the reviewer:** replace `'*'` with `e2e-reviewer`.
@@ -17,7 +17,7 @@ npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.1 --skill '*' -g -a code
 - **Updating:** change the tag and the scanner version together, so the skills match the scanner.
 - **A copy you edited:** the skills CLI may replace a skill folder of the same name. Run [`doctor`](#cli-installer) first, or use the installer, which refuses to overwrite a different copy.
 
-Review and failing-test fixes work right away. Test generation needs Claude Code or Codex and a one-time [generator setup](#manual-generator-setup).
+Review and debugging need no additional setup. To generate tests in Claude Code or Codex, [set up the official Playwright agents and the `playwright-test` MCP server](#manual-generator-setup) once per project.
 
 ## Plugin install
 
@@ -42,9 +42,9 @@ Use one method per host. A plugin plus a copied skill loads each skill twice.
 The npm CLI installs the skills and, with `--project`, prepares the official Playwright agents and the project's MCP configuration. Preview first with `--dry-run`:
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.1 e2e-skills install --host codex --project /path/to/playwright-project --dry-run
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.1 e2e-skills install --host codex --project /path/to/playwright-project
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.1 e2e-skills doctor --host codex --project /path/to/playwright-project
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills install --host codex --project /path/to/playwright-project --dry-run
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills install --host codex --project /path/to/playwright-project
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills doctor --host codex --project /path/to/playwright-project
 ```
 
 Use `--host claude` for Claude Code, and leave out `--project` to install only the skills. The installer needs npm and npx at a standard system or Homebrew location. With `--project` it also needs Playwright installed and an existing `playwright.config.*`. It stops on conflicting configuration and on skill copies that differ from the package, and it never installs project dependencies or browsers. From a reviewed checkout of the release tag, `bash install.sh` takes the same options.
@@ -106,7 +106,7 @@ The [test-authoring memo](test-authoring-memo.md) and the [test-failure policy](
 To add the memo, copy the [memo block](test-authoring-memo.md#the-memo) or run this in the project directory:
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.1 e2e-skills guidance --host codex --project . --memo
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills guidance --host codex --project . --memo
 ```
 
 `--host codex` writes `AGENTS.md` and `--host claude` writes `CLAUDE.md`. Add `--policy` for the failure policy and `--dry-run` to preview. The text goes between two HTML comments; everything outside them is kept, and a rerun updates only that block.
@@ -121,7 +121,7 @@ Keep the checkout outside `~/.claude/skills/` and link each skill:
 
 ```bash
 (
-git clone --branch v3.12.1 --depth 1 https://github.com/voidmatcha/e2e-skills.git "$HOME/.claude/e2e-skills" || exit 1
+git clone --branch v3.13.0 --depth 1 https://github.com/voidmatcha/e2e-skills.git "$HOME/.claude/e2e-skills" || exit 1
 mkdir -p "$HOME/.claude/skills" || exit 1
 
 skip_link=

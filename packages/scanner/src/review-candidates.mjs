@@ -4,6 +4,7 @@
 import { ASYNC_MATCHERS, FOREIGN_RUNNERS } from './names.mjs';
 import { createReceivers } from './receivers.mjs';
 import { negativeFilterOracles } from './negative-filter-oracles.mjs';
+import { unverifiedFinalRemovals } from './unverified-final-removals.mjs';
 import { unusedExpectedParameters } from './unused-expected-parameters.mjs';
 import { dot, unwrap, walk, isWritten, literalString, ts, PLAYWRIGHT_TEST_MODULES } from './source.mjs';
 
@@ -842,5 +843,6 @@ export function reviewCandidates(bytes, filename, { scope } = {}) {
   });
   findings.push(...unusedExpectedParameters(source, checker, filename));
   findings.push(...negativeFilterOracles(source, filename));
+  findings.push(...unverifiedFinalRemovals({ source, checker, filename, scope, receivers }));
   return { findings, diagnostics };
 }

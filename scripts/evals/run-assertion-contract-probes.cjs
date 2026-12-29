@@ -31,16 +31,20 @@ async function accepts(run) {
     const page = await browser.newPage();
     const check = expect.configure({ timeout: 150 });
     let cases = 0;
-    for (const [source, html, value, wanted] of [
+    for (const [source, html, value, wanted, selector = 'div'] of [
       ['expect(await x.allTextContents()).toContain(v)', '<div>target</div><div>other</div>', 'target', true],
       ['expect(await x.allTextContents()).toContain(v)', '<div>target extra</div>', 'target', false],
       ['expect(await x.textContent()).toBe(v)', '<div>  target  </div>', 'target', false],
       ['expect(await x.textContent()).toBe(v)', '<div>  target  </div>', '  target  ', true],
+      ['expect(await x.innerText()).toBe(v)', 'Code<span> target</span>', 'target', false, 'span'],
+      ['expect(await x.innerText()).toBe(v)', 'Code<span> target</span>', ' target', true, 'span'],
+      ['expect(await x.innerText()).toBe(v)', 'Code<span>target&nbsp;</span>', 'target', false, 'span'],
+      ['expect(await x.innerText()).toBe(v)', 'Code<span>tar&#8203;get</span>', 'target', false, 'span'],
       ['expect(await x.innerText()).toContain(v)', '<div>shown<span hidden>secret</span></div>', 'secret', false],
       ['expect(await x.innerText()).toContain(v)', '<div>shown<span hidden>secret</span></div>', 'shown', true],
     ]) {
       await page.setContent(html);
-      const x = page.locator('div');
+      const x = page.locator(selector);
       const original = new AsyncFunction('expect', 'x', 'v', source);
       assert.equal(await accepts(() => original(check, x, value)), wanted, `Original: ${source}`);
       assert.equal(await accepts(() => replacement(source)(check, x, value)), wanted, `Replacement: ${source}`);

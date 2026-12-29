@@ -22,8 +22,8 @@
       "sha256": "6077e211041a6b1530490c7dd52de86f29be33553584df9a12682e863e697d84"
     },
     "src/catch-handlers.mjs": {
-      "bytes": 134532,
-      "sha256": "587a9241fa581d1c3adde0cc4d0ba343292aa9c9ab2e924bc6674356f54b0c85"
+      "bytes": 135337,
+      "sha256": "6027fdc0ebaad3839bb4fbef648d37f23fb76c916c2fdce494b06828669830bc"
     },
     "src/check-report.mjs": {
       "bytes": 20903,
@@ -98,8 +98,8 @@
       "sha256": "ae160970e18eeb2fd5d5ab21f3cbe580901897419bf03d9a5e153e701e6c36a1"
     },
     "src/incomplete-summary.mjs": {
-      "bytes": 7900,
-      "sha256": "696cfdac55ee13a3e975c31810de6f7330b626e1953096466d4b86e2ab1e52c9"
+      "bytes": 8290,
+      "sha256": "951c9e0ae42fa50ce5bd56983e1f4603647c75f8194ccb5d09d331feb9ad9a02"
     },
     "src/inventory.mjs": {
       "bytes": 16394,
@@ -166,12 +166,12 @@
       "sha256": "b44e544946e061454d50c2bb693e8e34b28b21e6056df0a0f9c87fe65cdb23aa"
     },
     "src/review-candidates.mjs": {
-      "bytes": 54772,
-      "sha256": "0223f172b56c69e9c4f813f0ea821c8611be404891f4f0b923617df56c207b60"
+      "bytes": 54941,
+      "sha256": "db3a32392e672ee08806b55da28ccc3cb643d64e642d637f45f194e4b7a1e3b4"
     },
     "src/review-hints.mjs": {
-      "bytes": 6277,
-      "sha256": "c2e5e8b0fc3e38d3798d9b6e4ab61aa7dd3a591f1e0f4321ea4d4682b828dac9"
+      "bytes": 6690,
+      "sha256": "2d3d10108527a14f4f257c03b7ba153ffeaf2791cf688e6fd45bf09c7db37423"
     },
     "src/review-obligations.mjs": {
       "bytes": 6470,
@@ -194,8 +194,8 @@
       "sha256": "d42030c21754e85936f326375dd5135dcec0980dd2d900849b465e36ce19c7d3"
     },
     "src/scope.mjs": {
-      "bytes": 91785,
-      "sha256": "707fe09fe2ec02c3a32b41d3174e3790291b6a482606d071be3c178a423b9136"
+      "bytes": 92590,
+      "sha256": "d21cba64e5a0b6f8982598e50b650ddc0438142cd0e191d37278b620e1acf804"
     },
     "src/soft-assertions.mjs": {
       "bytes": 1959,
@@ -228,6 +228,10 @@
     "src/unused-expected-parameters.mjs": {
       "bytes": 6371,
       "sha256": "f21e2d69b29f761ad2db1d59513262a68a113198d149b0cc7a990a420a6bf728"
+    },
+    "src/unverified-final-removals.mjs": {
+      "bytes": 17335,
+      "sha256": "46ced083a87fa618ae0ffc32b013829f5545859ff50d6da81113643c9c2e6ac0"
     },
     "src/wait-timeouts.mjs": {
       "bytes": 4919,
@@ -830,6 +834,10 @@
     },
     {
       "from": "review-candidates.mjs",
+      "specifier": "./unverified-final-removals.mjs"
+    },
+    {
+      "from": "review-candidates.mjs",
       "specifier": "./unused-expected-parameters.mjs"
     },
     {
@@ -1021,6 +1029,18 @@
       "specifier": "./source.mjs"
     },
     {
+      "from": "unverified-final-removals.mjs",
+      "specifier": "node:path"
+    },
+    {
+      "from": "unverified-final-removals.mjs",
+      "specifier": "./review-hints.mjs"
+    },
+    {
+      "from": "unverified-final-removals.mjs",
+      "specifier": "./source.mjs"
+    },
+    {
       "from": "unused-expected-parameters.mjs",
       "specifier": "./review-hints.mjs"
     },
@@ -1055,10 +1075,10 @@
     },
     {
       "output": "src/catch-handlers.mjs",
-      "output_sha256": "587a9241fa581d1c3adde0cc4d0ba343292aa9c9ab2e924bc6674356f54b0c85",
+      "output_sha256": "6027fdc0ebaad3839bb4fbef648d37f23fb76c916c2fdce494b06828669830bc",
       "rewrite": null,
       "source": "src/catch-handlers.mjs",
-      "source_sha256": "587a9241fa581d1c3adde0cc4d0ba343292aa9c9ab2e924bc6674356f54b0c85"
+      "source_sha256": "6027fdc0ebaad3839bb4fbef648d37f23fb76c916c2fdce494b06828669830bc"
     },
     {
       "output": "src/check-report.mjs",
@@ -1188,10 +1208,10 @@
     },
     {
       "output": "src/incomplete-summary.mjs",
-      "output_sha256": "696cfdac55ee13a3e975c31810de6f7330b626e1953096466d4b86e2ab1e52c9",
+      "output_sha256": "951c9e0ae42fa50ce5bd56983e1f4603647c75f8194ccb5d09d331feb9ad9a02",
       "rewrite": null,
       "source": "src/incomplete-summary.mjs",
-      "source_sha256": "696cfdac55ee13a3e975c31810de6f7330b626e1953096466d4b86e2ab1e52c9"
+      "source_sha256": "951c9e0ae42fa50ce5bd56983e1f4603647c75f8194ccb5d09d331feb9ad9a02"
     },
     {
       "output": "src/inventory.mjs",
@@ -1307,17 +1327,17 @@
     },
     {
       "output": "src/review-candidates.mjs",
-      "output_sha256": "0223f172b56c69e9c4f813f0ea821c8611be404891f4f0b923617df56c207b60",
+      "output_sha256": "db3a32392e672ee08806b55da28ccc3cb643d64e642d637f45f194e4b7a1e3b4",
       "rewrite": null,
       "source": "src/review-candidates.mjs",
-      "source_sha256": "0223f172b56c69e9c4f813f0ea821c8611be404891f4f0b923617df56c207b60"
+      "source_sha256": "db3a32392e672ee08806b55da28ccc3cb643d64e642d637f45f194e4b7a1e3b4"
     },
     {
       "output": "src/review-hints.mjs",
-      "output_sha256": "c2e5e8b0fc3e38d3798d9b6e4ab61aa7dd3a591f1e0f4321ea4d4682b828dac9",
+      "output_sha256": "2d3d10108527a14f4f257c03b7ba153ffeaf2791cf688e6fd45bf09c7db37423",
       "rewrite": null,
       "source": "src/review-hints.mjs",
-      "source_sha256": "c2e5e8b0fc3e38d3798d9b6e4ab61aa7dd3a591f1e0f4321ea4d4682b828dac9"
+      "source_sha256": "2d3d10108527a14f4f257c03b7ba153ffeaf2791cf688e6fd45bf09c7db37423"
     },
     {
       "output": "src/review-obligations.mjs",
@@ -1356,10 +1376,10 @@
     },
     {
       "output": "src/scope.mjs",
-      "output_sha256": "707fe09fe2ec02c3a32b41d3174e3790291b6a482606d071be3c178a423b9136",
+      "output_sha256": "d21cba64e5a0b6f8982598e50b650ddc0438142cd0e191d37278b620e1acf804",
       "rewrite": null,
       "source": "src/scope.mjs",
-      "source_sha256": "707fe09fe2ec02c3a32b41d3174e3790291b6a482606d071be3c178a423b9136"
+      "source_sha256": "d21cba64e5a0b6f8982598e50b650ddc0438142cd0e191d37278b620e1acf804"
     },
     {
       "output": "src/soft-assertions.mjs",
@@ -1416,6 +1436,13 @@
       "rewrite": null,
       "source": "src/unused-expected-parameters.mjs",
       "source_sha256": "f21e2d69b29f761ad2db1d59513262a68a113198d149b0cc7a990a420a6bf728"
+    },
+    {
+      "output": "src/unverified-final-removals.mjs",
+      "output_sha256": "46ced083a87fa618ae0ffc32b013829f5545859ff50d6da81113643c9c2e6ac0",
+      "rewrite": null,
+      "source": "src/unverified-final-removals.mjs",
+      "source_sha256": "46ced083a87fa618ae0ffc32b013829f5545859ff50d6da81113643c9c2e6ac0"
     },
     {
       "output": "src/wait-timeouts.mjs",

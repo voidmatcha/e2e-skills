@@ -355,20 +355,20 @@ restore "$file"
 # table. Reviewer-informed maintenance is deliberately tracked separately.
 file="docs/roadmap.md"
 backup "$file"
-mutate "$file" "**Merged:** 21 upstream PRs" "**Merged:** 22 upstream PRs"
+mutate "$file" "**Merged:** 24 upstream PRs" "**Merged:** 25 upstream PRs"
 assert_fails \
   "Check 1e — roadmap merged summary matches table rows" \
-  "Merged summary count 22 does not match 21 table rows"
+  "Merged summary count 25 does not match 24 table rows"
 restore "$file"
 
 # Case 2g: an open maintenance cleanup must not inflate the false-green
 # campaign's In-review count.
 file="docs/roadmap.md"
 backup "$file"
-mutate "$file" "**In review:** 12 active/open upstream PRs" "**In review:** 13 active/open upstream PRs"
+mutate "$file" "**In review:** 11 active/open upstream PRs" "**In review:** 12 active/open upstream PRs"
 assert_fails \
   "Check 1e — roadmap maintenance stays outside in-review count" \
-  "In review summary count 13 does not match 12 table rows"
+  "In review summary count 12 does not match 11 table rows"
 restore "$file"
 
 # Case 2h: every PR in the README merged-fixes table must be a merged entry in
@@ -396,10 +396,10 @@ restore "$file"
 # Case 2i: the badge is a public count claim and must follow the roadmap table.
 file="README.md"
 backup "$file"
-mutate "$file" "merged_PRs-21-" "merged_PRs-22-"
+mutate "$file" "merged_PRs-24-" "merged_PRs-25-"
 assert_fails \
   "Check 1e — README merged badge matches roadmap" \
-  "README.md merged badge 22 does not match roadmap 21"
+  "README.md merged badge 25 does not match roadmap 24"
 restore "$file"
 
 # Case 2j: the benchmark status repeats the merged-fix count and must not drift.
@@ -407,11 +407,11 @@ file="benchmarks/STATUS.md"
 backup "$file"
 mutate \
   "$file" \
-  "Findings have contributed to **21 merged upstream PRs**" \
-  "Findings have contributed to **22 merged upstream PRs**"
+  "Findings have contributed to **24 merged upstream PRs**" \
+  "Findings have contributed to **25 merged upstream PRs**"
 assert_fails \
   "Check 1e — benchmark status merged count matches roadmap" \
-  "benchmarks/STATUS.md merged count 22 does not match roadmap 21"
+  "benchmarks/STATUS.md merged count 25 does not match roadmap 24"
 restore "$file"
 
 # Case 2k: even a coordinated 6 -> 7 count change cannot classify the ToolJet
@@ -435,8 +435,8 @@ end = next(
 lines.insert(end - 1, row)
 text = "\n".join(lines) + "\n"
 text = text.replace(
+    "**In review:** 11 active/open upstream PRs",
     "**In review:** 12 active/open upstream PRs",
-    "**In review:** 13 active/open upstream PRs",
     1,
 )
 path.write_text(text, encoding="utf-8")
@@ -453,7 +453,7 @@ file="docs/roadmap.md"
 backup "$file"
 mutate \
   "$file" \
-  "https://github.com/Kong/insomnia/pull/10405" \
+  "https://github.com/pwndoc/pwndoc/pull/777" \
   "https://github.com/TanStack/router/pull/7616"
 assert_fails \
   "Check 1e — in-review rows require distinct PR URLs" \
@@ -477,17 +477,17 @@ restore "$file"
 # bound to the roadmap just like the canonical README badge.
 file="README.ko.md"
 backup "$file"
-mutate "$file" "merged_PRs-21-" "merged_PRs-22-"
+mutate "$file" "merged_PRs-24-" "merged_PRs-25-"
 assert_fails \
   "Check 1e — localized merged badge matches roadmap" \
-  "README.ko.md merged badge 22 does not match roadmap 21"
+  "README.ko.md merged badge 25 does not match roadmap 24"
 restore "$file"
 
 # Case 2n: translated visible prose must not drift while its badge stays
 # correct. The localized merged-fix claim is part of the public count surface.
 file="README.ko.md"
 backup "$file"
-mutate "$file" "PR **21건이" "PR **22건이"
+mutate "$file" "PR **24건이" "PR **25건이"
 assert_fails \
   "Check 1e — localized merged prose matches roadmap" \
   "README.ko.md merged prose counts"
@@ -499,8 +499,8 @@ file="docs/roadmap.md"
 backup "$file"
 mutate \
   "$file" \
-  "- **Merged:** 21 upstream PRs accepted in real projects." \
-  $'- **Merged:** 21 upstream PRs accepted in real projects.\n- **Merged:** 22 upstream PRs accepted in real projects.'
+  "- **Merged:** 24 upstream PRs accepted in real projects." \
+  $'- **Merged:** 24 upstream PRs accepted in real projects.\n- **Merged:** 25 upstream PRs accepted in real projects.'
 assert_fails \
   "Check 1e — roadmap summary must be unique" \
   "expected exactly one Merged summary count, found 2"
@@ -922,7 +922,7 @@ unset LANGUAGE_BAD_FILE
 # Case 15: README i18n structural parity — a translation losing a section must fail.
 file="README.ko.md"
 backup "$file"
-mutate "$file" "## skill 설치" "###skill-설치-변조"
+mutate "$file" "## Claude Code와 Codex에 skill 설치하기" "###skill-설치-변조"
 assert_fails "README i18n parity — section drift in README.ko.md" "README i18n parity: README.ko.md has"
 restore "$file"
 
@@ -1001,7 +1001,7 @@ backup "$file"
 mutate "$file" "([자세히](#merged-upstream-fixes))" ""
 assert_fails \
   "README i18n parity — localized merged-fixes proof link stays above first example" \
-  "README i18n parity: README.ko.md merge된 upstream 수정 link must appear before false green의 모습"
+  "README i18n parity: README.ko.md upstream에 merge된 테스트 수정 사례 link must appear before 기능이 고장 나도 통과하는 테스트 사례"
 restore "$file"
 
 # The anchor must stay on the merged-fixes heading itself.
@@ -1136,8 +1136,8 @@ for file in README.ko.md README.ja.md README.zh-cn.md; do
   backup "$file"
   mutate \
     "$file" \
-    "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.1 --skill '*' -g -a codex " \
-    "npx --yes skills@1.5.21 add voidmatcha/e2e-skillz#v3.12.1 --skill '*' -g -a codex "
+    "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 --skill '*' -g -a codex " \
+    "npx --yes skills@1.5.21 add voidmatcha/e2e-skillz#v3.13.0 --skill '*' -g -a codex "
   assert_fails \
     "README i18n parity — $file install command drift" \
     "$file canonical install commands differ from README.md"
@@ -1218,8 +1218,8 @@ restore "$file"
 file="README.md"
 backup "$file"
 mutate "$file" \
-  $'```bash\nnpx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.1 e2e-skills scan tests/ --format text\n```' \
-  $'```bash\nnpx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.1 e2e-skills scan tests/ --format text --fail-on p0\n```'
+  $'```bash\nnpx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills scan tests/ --format text\n```' \
+  $'```bash\nnpx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills scan tests/ --format text --fail-on p0\n```'
 assert_fails "README quick start — read-only scan is required first" \
   "README.md quick start must follow scan, install order"
 restore "$file"
@@ -1236,8 +1236,8 @@ file="README.md"
 backup "$file"
 mutate \
   "$file" \
-  "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.1 --skill '*' -g -a claude-code " \
-  "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.1 -g --all "
+  "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 --skill '*' -g -a claude-code " \
+  "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 -g --all "
 assert_fails \
   "README install — the Claude Code and Codex commands are required" \
   "README.md install must lead with exactly one Claude Code and Codex skills CLI block"
@@ -1247,7 +1247,7 @@ restore "$file"
 # fresh install is the same release `doctor` bundles.
 file="README.md"
 backup "$file"
-mutate_all "$file" "add voidmatcha/e2e-skills#v3.12.1 " "add voidmatcha/e2e-skills "
+mutate_all "$file" "add voidmatcha/e2e-skills#v3.13.0 " "add voidmatcha/e2e-skills "
 assert_fails \
   "README install — skills must be pinned to the release tag" \
   "README.md skills install ref and scanner pins must all name release"
@@ -1255,7 +1255,7 @@ restore "$file"
 
 file="README.md"
 backup "$file"
-mutate_all "$file" "e2e-skills-scanner@3.12.1 e2e-skills scan tests/" "e2e-skills-scanner@3.9.0 e2e-skills scan tests/"
+mutate_all "$file" "e2e-skills-scanner@3.13.0 e2e-skills scan tests/" "e2e-skills-scanner@3.9.0 e2e-skills scan tests/"
 assert_fails \
   "README install — scanner pin must match the skills release" \
   "README.md skills install ref and scanner pins must all name release"

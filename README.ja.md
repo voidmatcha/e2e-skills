@@ -1,17 +1,17 @@
-<div align="center">
-  <a href="docs/assets/false-green-demo.mp4"><img src="docs/assets/false-green-demo.gif" alt="左右に分かれた画面。左はテストに見えるもの：ログアウト、2 要素認証、パスワード付き共有、緊急連絡先の削除がすべて成功します。右は機能を壊したときに実際に起きること：古いセッションで給与明細が開き、間違ったコードでログインでき、間違ったパスワードで共有が開き、削除した連絡先がまだ保管庫へのアクセスを要求できます。続いて e2e-reviewer がログアウトのテストの見落としを見つけ、提案したテストはアプリを直すまで失敗します。 最後に、オープンソースで見つけた疑わしい事例350件以上と、マージされたPR 21件を示します。" width="100%" /></a>
-</div>
-
 <h1 align="center">E2E Skills</h1>
 
-<p align="center"><strong>Claude Code と Codex のスキルで、アプリが壊れていても成功してしまう Playwright と Cypress のテストを見つけます。</strong></p>
+<p align="center"><strong>E2E Skills は、機能が壊れていても通ってしまう Playwright や Cypress のテストを見つけるのに役立ちます。</strong><br />スキャナーはテストを実行せずにコードを解析します。Claude Code と Codex 向けの 3 つのスキルで、E2E テストのレビュー、修正、作成ができます。</p>
+
+<div align="center">
+  <a href="docs/assets/false-green-demo.mp4"><img src="docs/assets/false-green-demo.gif" alt="左右に分かれた画面。左はテストに見えるもの：ログアウト、2 要素認証、パスワード付き共有、緊急連絡先の削除がすべて成功します。右は機能を壊したときに実際に起きること：古いセッションで給与明細が開き、間違ったコードでログインでき、間違ったパスワードで共有が開き、削除した連絡先がまだ保管庫へのアクセスを要求できます。続いて e2e-reviewer がログアウトのテストの見落としを見つけ、提案したテストはアプリを直すまで失敗します。 最後に、オープンソースで見つけた疑わしい事例350件以上と、マージされたPR 24件を示します。" width="100%" /></a>
+</div>
 
 <p align="center">
   <a href="https://github.com/voidmatcha/e2e-skills"><img alt="Agent Skills" src="https://img.shields.io/badge/Agent_Skills-3-1FC07C?style=flat-square&labelColor=black"></a>
   <a href="https://claude.com/product/claude-code"><img alt="Claude Code" src="https://img.shields.io/badge/Claude_Code-compatible-D97757?style=flat-square&labelColor=black&logo=anthropic&logoColor=white"></a>
   <a href="https://github.com/openai/codex"><img alt="Codex" src="https://img.shields.io/badge/Codex-compatible-412991?style=flat-square&labelColor=black&logo=openai&logoColor=white"></a>
   <a href="https://playwright.dev"><img alt="Playwright | Cypress" src="https://img.shields.io/badge/Playwright_%7C_Cypress-supported-2EAD33?style=flat-square&labelColor=black&logo=playwright&logoColor=white"></a>
-  <a href="#merged-upstream-fixes"><img alt="Merged PRs" src="https://img.shields.io/badge/merged_PRs-21-1FC07C?style=flat-square&labelColor=black&logo=github"></a>
+  <a href="#merged-upstream-fixes"><img alt="Merged PRs" src="https://img.shields.io/badge/merged_PRs-24-1FC07C?style=flat-square&labelColor=black&logo=github"></a>
   <a href="https://github.com/vercel-labs/skills#supported-agents"><img alt="Installs into 50+ agents" src="https://img.shields.io/badge/installs_into-50%2B_agents-37B0E6?style=flat-square&labelColor=black"></a>
   <a href="https://www.npmjs.com/package/@voidmatcha/e2e-skills-scanner"><img alt="npm downloads" src="https://img.shields.io/npm/dm/%40voidmatcha%2Fe2e-skills-scanner?style=flat-square&label=npm&labelColor=black&color=CB3837&logo=npm"></a>
   <a href="https://www.skills.sh/voidmatcha/e2e-skills"><img alt="Installs on skills.sh" src="https://img.shields.io/badge/skills.sh_installs-1k%2B-1FC07C?style=flat-square&labelColor=black"></a>
@@ -23,7 +23,7 @@
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <strong>日本語</strong> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=01ca27a721d35b31be64286619c9957f08150c67fe9e4ffa8e37ca5778f2f6cf; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=2784e56b665a0a340eebcb136d125fb95bd59cdde3e4aa3806ea20ee455a7cc3; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **誤った 2FA コードでもログインできました。ログアウト後も、コピーしたセッショントークンは有効なままでした。それでもテストはどちらも成功しました。** 2 つのオープンソースプロジェクトのローカルコピーで、わざと機能を壊して確かめた結果です。強化したテストはどちらもマージされました（[何を壊したかを見る](#false-green-の例)）。
 
@@ -36,7 +36,7 @@
   <sub><a href="https://gitnation.com/contents/green-isnt-proof-verifying-ai-generated-react-e2e-tests">React Day Berlin 2026 で発表</a><br /><a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">Green Isn’t Proof: Verifying AI-Generated React E2E Tests</a></sub>
 </p>
 
-**false-green テスト**とは、名前で示した動作が壊れていても成功する E2E（エンドツーエンド）テストのことです（always-passing test、vacuous assertion とも呼ばれます）。`e2e-skills` は、Playwright と Cypress の E2E テスト向けオープンソース skill 3 つと、無料のコマンドライン scanner です。Claude Code と Codex でテストしており、skills CLI でその他 50 以上のコーディング agent にもインストールできます。スイートの中の false-green テストを見つけ、そうした不具合を検出できるテストの作成と修正を手伝います。指摘はエージェントがそのまま対応できるよう、行、根拠、修正案をまとめて示します。
+**false-green テスト**とは、確認したい機能が正しく動作しなくても通ってしまうテストです。`e2e-skills` には、Playwright と Cypress の E2E テスト向けのオープンソースのスキルが 3 つと、AI を使わずにローカルで実行できるスキャナーがあります。スキルは Claude Code と Codex で動作を確認済みです。skills CLI を使えば、ほかの 50 以上のコーディングエージェントにもインストールできます。レビューでは指摘ごとに該当行、根拠、修正案を示します。
 
 <p align="center"><a href="https://www.kimi.ai/resources/software-testing-skills"><img src="docs/assets/kimi-software-testing-skills.png" alt="Kimi 公式サイトの「AI Software Testing Skills for Smarter QA Automation」に掲載された e2e-skills" width="100%" /></a></p>
 
@@ -44,19 +44,19 @@
   <sub>Kimi 公式サイトの「AI Software Testing Skills for Smarter QA Automation」ページで紹介されています。</sub>
 </p>
 
-- **オープンソースの E2E テストで、false green の疑いがある事例を 350 件以上見つけました**（[どのような事例か](docs/roadmap.md#suspected-cases)）。
+- **オープンソースの E2E テストから false green が疑われる事例を 248 件選び、うち 241 件を確認しました。** うち 5 件は、実行できるようにテストを修正してから検証しました。（[検証方法](docs/roadmap.md#suspected-cases)）
 - **よくあります。** 公開リポジトリ 998 件を調査したところ、8.3% にログイン、決済、データ削除といった重要なフローの false-green テストがありました（[測定方法](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)）。
 - **重要な問題を上位に挙げます。** 20 のリポジトリを計 40 回レビューしたところ、レビュー skill は既知の見落としを上位 3 件に 28 回挙げました。skill なしの同じエージェントは 12 回で、コストは同程度でした（[測定方法](docs/benchmarks/reviewer-short-skill-20261224.md)）。
 - **scanner に AI は不要です。** 失敗しえないチェックをローカルや CI で検出し、同じコードには同じ結果を返します。測定では、3.12.0 は 3.11.0 の 2～3 倍の速さでした（[変更履歴](CHANGELOG.md)）。
-- **maintainer が修正をマージしました。** 検出結果は、Storybook、code-server、Strapi、Vaultwarden、Ghost などのプロジェクトで 21 件の pull request のマージにつながりました（[詳細](#merged-upstream-fixes)）。
+- **maintainer が修正をマージしました。** 検出結果は、Storybook、code-server、Strapi、Vaultwarden、Ghost などのプロジェクトで 24 件の pull request のマージにつながりました（[詳細](#merged-upstream-fixes)）。
 - **私たちの lint ルールが `eslint-plugin-playwright` と `eslint-plugin-cypress` に入っています。** Playwright 用の `no-unnecessary-assertions` は決して失敗しないチェックを検出し、推奨設定で有効になります（[#470](https://github.com/mskelton/eslint-plugin-playwright/pull/470)）。同名の Cypress 用ルールは、必要に応じて有効にできます（[#400](https://github.com/cypress-io/eslint-plugin-cypress/pull/400)）。
 
-## Playwright と Cypress のテストを 30 秒でスキャンする
+## コマンドひとつで Playwright と Cypress のテストをチェックする
 
-インストール不要、プロジェクトの変更なし、読み取り専用です（Node.js 22+）。
+Node.js 22 以上があれば、追加のインストールは不要です。プロジェクトのルートで次のコマンドを実行します。スキャナーはファイルを変更せず、テストも実行しません。所要時間はテストの規模によって異なります。
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.1 e2e-skills scan tests/ --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills scan tests/ --format text
 ```
 
 確認済みの問題を先に、続いてレビューすべき候補を表示します。`tests/` はプロジェクトの E2E フォルダーのパスに置き換えてください（[スキャナーガイド](docs/scanner-cli.md)）。
@@ -64,14 +64,14 @@ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.1 e2e-skills scan tests/
 ## skill をインストールする
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.1 --skill '*' -g -a claude-code   # Claude Code
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.1 --skill '*' -g -a codex         # Codex
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 --skill '*' -g -a claude-code   # Claude Code
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 --skill '*' -g -a codex         # Codex
 ```
 
 または、コーディングエージェントに次のプロンプトを渡してください。
 
 ```text
-Read https://github.com/voidmatcha/e2e-skills/blob/v3.12.1/SETUP.md, set up e2e-skills, then review my E2E tests.
+Read https://github.com/voidmatcha/e2e-skills/blob/v3.13.0/SETUP.md, set up e2e-skills, then review my E2E tests.
 ```
 
 インストールすれば、すぐにテストをレビューし、失敗するテストを修正できます（Node.js 22.20 以降）。ほかのエージェントやプラグインでのインストールは[インストールガイド](docs/installation.md)を参照してください。
@@ -80,7 +80,7 @@ Read https://github.com/voidmatcha/e2e-skills/blob/v3.12.1/SETUP.md, set up e2e-
 
 新しい agent セッションを開始し、普段の言葉で依頼します。
 
-**テストのレビュー**は `e2e-reviewer`：pull request を出す前や、agent がテストを書いたときに使います。
+プルリクエストを出す前や、エージェントがテストを書いた後は、`e2e-reviewer` で**テストをレビュー**します。
 
 ```text
 Review my Playwright tests in tests/e2e with e2e-reviewer.
@@ -88,7 +88,7 @@ Review my Playwright tests in tests/e2e with e2e-reviewer.
 
 まずは pull request やフォルダー 1 つから始めてください。プロンプトで対象を指定すれば、短時間かつ低コストでレビューできます。
 
-**失敗するテストの修正**は `e2e-debugger`：CI やローカルでテストが失敗したときに使います。
+ローカルや CI で**失敗したテストを修正する**には、`e2e-debugger` を使います。
 
 ```text
 This test is failing, fix it.
@@ -96,7 +96,7 @@ This test is failing, fix it.
 
 **エージェントにテストの修正を任せますか?** `AGENTS.md` または `CLAUDE.md` に[テスト作成メモ](docs/test-authoring-memo.md#the-memo)を追加すると、製品コードまで変更されることを減らせます。Playwright の healer が製品コードを変更した回数は、16 回中 16 回から Claude で 0 回、Codex で 1 回に減りました（[測定](docs/test-authoring-memo.md#failure-handling)）。
 
-**テストの生成**は `playwright-test-generator`：新しい機能にテストが必要なときに使います（一度だけの[プロジェクト設定](docs/installation.md#manual-generator-setup)の後）。
+**Playwright のテストを生成する**には、プロジェクトごとに一度、[Playwright 公式エージェントのセットアップ](docs/installation.md#manual-generator-setup)を行います。対象は公式エージェント 2 つ（planner、generator）と `playwright-test` MCP サーバーです。設定後は `playwright-test-generator` で新機能のテストを作成できます。
 
 ```text
 Generate Playwright E2E coverage for apps/web/e2e.
@@ -166,7 +166,7 @@ scanner は 2 つ目のグループのようなコードの形を探します。
 | 必要なこと | skill | 結果 | 仕組み |
 | --- | --- | --- | --- |
 | Playwright/Cypress テストまたは PR をレビュー | [`e2e-reviewer`](skills/e2e-reviewer/SKILL.md) | 重要度 P0/P1/P2 別の問題と、それぞれの根拠と修正案。PR では新規・悪化・既存の区別 | 既定は読み取り専用。依頼された場合のみ修正を適用 |
-| 失敗中またはフレーキーなテストを修正 | [`e2e-debugger`](skills/e2e-debugger/SKILL.md) | 原因（FLAKY、APP-REGRESSION、TEST-DEFECT-FIXED、ENV、UNCLEAR）。テストの欠陥が確認された場合はテストファイルだけの安全な修正、フレーキーな場合は確認用の修正案 | 一度確認してからテストを 3 回再実行。製品コードの変更やアサーションの弱体化はしない |
+| 失敗中またはフレーキーなテストを修正 | [`e2e-debugger`](skills/e2e-debugger/SKILL.md) | 原因（FLAKY、APP-REGRESSION、TEST-DEFECT-FIXED、ENV、UNCLEAR）。テストの欠陥が確認された場合はテストファイルだけの安全な修正、フレーキーな場合は確認用の修正案 | 自動リトライを無効にしてテストを 3 回再実行。製品コードの変更やアサーションの弱体化はしない |
 | Playwright テストを生成 | [`playwright-test-generator`](skills/playwright-test-generator/SKILL.md) | 観察したページに基づく新しい spec と、そのスキャンおよび実行結果 | 承認済みのローカル origin でブラウザを開き、テストファイルを書く |
 | agent なしでスキャン | `e2e-skills scan` | 対象プロジェクトの package をインストールせずに見つけた確認済みの問題とレビュー候補 | 読み取り専用 |
 
@@ -176,7 +176,9 @@ P0 は機能が壊れても成功し得るテスト、P1 は信頼性や診断�
 
 ## マージされた upstream 修正
 
-`e2e-skills` とメンテナーによるレビューで見つけた問題の修正は **21 件のマージ済み upstream PR** につながりました。対象プロジェクトの GitHub stars は合計 **578,069** です（GitHub API スナップショット：2026-10-20～2026-12-25）。
+`e2e-skills` とメンテナーによるレビューで見つけた問題の修正は **24 件のマージ済み upstream PR** につながりました。対象プロジェクトの GitHub stars は合計 **633,551** です（GitHub API スナップショット：2026-12-29）。
+
+[Apache Airflow #79841](https://github.com/apache/airflow/pull/79841) では、変数の値が誤って保存され、説明が失われてもインポートのテストは成功していました。今は API で値と説明を読み戻し、両方を確認します。
 
 > "You are hitting pre-existing failures now that the test is actually being executed."
 > （Rancher Desktop のメンテナー、[rancher-sandbox/rancher-desktop#10557](https://github.com/rancher-sandbox/rancher-desktop/issues/10557#issuecomment-4879976727)）
@@ -185,11 +187,11 @@ stars が最も多い 5 つ:
 
 | リポジトリ | GitHub Stars | PR | 修正したパターン |
 | --- | ---: | --- | --- |
-| Storybook | ★91.3k | [storybookjs/storybook#34141](https://github.com/storybookjs/storybook/pull/34141) | Playwright 操作の `await` 漏れと可視性チェックの戻り値の未検証 |
-| code-server | ★79.7k | [coder/code-server#7845](https://github.com/coder/code-server/pull/7845) | focused test の混入、matcher のない `expect`、捨てられた可視性の読み取り |
-| Strapi | ★73.3k | [strapi/strapi#26630](https://github.com/strapi/strapi/pull/26630) | 結果を使わないナビゲーション/状態チェック |
-| Vaultwarden | ★73.3k | [dani-garcia/vaultwarden#8140](https://github.com/dani-garcia/vaultwarden/pull/8140) | 誤ったパスワードとコード、復旧後のログイン、削除した連絡先をサーバー側で確認していなかった |
-| Ghost | ★55.6k | [TryGhost/Ghost#28712](https://github.com/TryGhost/Ghost/pull/28712) | Promise を待たない無効状態の assertion |
+| Storybook | ★92.1k | [storybookjs/storybook#34141](https://github.com/storybookjs/storybook/pull/34141) | Playwright 操作の `await` 漏れと可視性チェックの戻り値の未検証 |
+| code-server | ★80.1k | [coder/code-server#7845](https://github.com/coder/code-server/pull/7845) | focused test の混入、matcher のない `expect`、捨てられた可視性の読み取り |
+| Strapi | ★73.7k | [strapi/strapi#26630](https://github.com/strapi/strapi/pull/26630) | 結果を使わないナビゲーション/状態チェック |
+| Vaultwarden | ★73.5k | [dani-garcia/vaultwarden#8140](https://github.com/dani-garcia/vaultwarden/pull/8140) | 誤ったパスワードとコード、復旧後のログイン、削除した連絡先をサーバー側で確認していなかった |
+| Ghost | ★56.1k | [TryGhost/Ghost#28712](https://github.com/TryGhost/Ghost/pull/28712) | Promise を待たない無効状態の assertion |
 
 [コントリビューションの全記録](docs/roadmap.md#merged)をご覧ください。
 
@@ -227,7 +229,7 @@ scanner はモデルを使わないため、モデルのコストはかかりま
 
 ### テストを実行したり、コードを変更したりしますか?
 
-レビュアーは既定では読み取り専用です。デバッガーは実行するテストコマンドをそのまま示して一度だけ確認し、変更するのはテストファイルだけです。ジェネレーターは自分が書いた spec だけを実行し、ランタイム検証は依頼したときだけ実行します（[詳細](docs/faq.md#does-it-run-my-tests-or-change-my-code)、[セキュリティ](SECURITY.md)）。
+レビュアーは既定では読み取り専用です。デバッガーが変更するのはテストファイルだけです。すでに実行を依頼または承認している場合を除き、実行前にテストコマンドを示して一度だけ確認します。ジェネレーターは自分が書いた spec だけを実行し、ランタイム検証は依頼したときだけ実行します（[詳細](docs/faq.md#does-it-run-my-tests-or-change-my-code)、[セキュリティ](SECURITY.md)）。
 
 **その他の質問**（英語）：[AI が書いたテストをレビューする](docs/review-ai-generated-e2e-tests.md)、[テストがバグを検出できるか確かめる](docs/do-my-e2e-tests-catch-bugs.md)、[Playwright E2E テストの mutation testing](docs/do-my-e2e-tests-catch-bugs.md#is-this-mutation-testing)、[常に成功するテストを見つける linter](docs/faq.md#is-there-a-linter-for-tests-that-always-pass)、[AI エージェントで flaky テストをデバッグする](docs/debug-flaky-e2e-tests-with-ai-agent.md)、[Claude Code と Codex の skill 比較](docs/claude-code-codex-skills-for-playwright-cypress.md)、[FAQ](docs/faq.md)
 

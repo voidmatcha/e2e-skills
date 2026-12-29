@@ -1,17 +1,17 @@
-<div align="center">
-  <a href="docs/assets/false-green-demo.mp4"><img src="docs/assets/false-green-demo.gif" alt="Split screen. Left, what the test sees: logout, two-factor login, a password-protected share and a removed emergency contact all pass. Right, what really happens once each feature is broken: the old session still opens the payslip, a wrong code gets in, a wrong password opens the share, and the removed contact can still ask for the vault. Then e2e-reviewer finds the logout gap, and its suggested test fails until the app is fixed. It ends with two numbers: over 350 suspected false greens found in open source, and 21 merged pull requests." width="100%" /></a>
-</div>
-
 <h1 align="center">E2E Skills</h1>
 
-<p align="center"><strong>Claude Code and Codex skills that find the Playwright and Cypress tests that pass while your app is broken.</strong></p>
+<p align="center"><strong>E2E Skills helps you find Playwright and Cypress tests that pass even when a feature breaks.</strong><br />The scanner checks test code without running it. Three skills for Claude Code and Codex help you review, fix and write E2E tests.</p>
+
+<div align="center">
+  <a href="docs/assets/false-green-demo.mp4"><img src="docs/assets/false-green-demo.gif" alt="Split screen. Left, what the test sees: logout, two-factor login, a password-protected share and a removed emergency contact all pass. Right, what really happens once each feature is broken: the old session still opens the payslip, a wrong code gets in, a wrong password opens the share, and the removed contact can still ask for the vault. Then e2e-reviewer finds the logout gap, and its suggested test fails until the app is fixed. It ends with two numbers: over 350 suspected false greens found in open source, and 24 merged pull requests." width="100%" /></a>
+</div>
 
 <p align="center">
   <a href="https://github.com/voidmatcha/e2e-skills"><img alt="Agent Skills" src="https://img.shields.io/badge/Agent_Skills-3-1FC07C?style=flat-square&labelColor=black"></a>
   <a href="https://claude.com/product/claude-code"><img alt="Claude Code" src="https://img.shields.io/badge/Claude_Code-compatible-D97757?style=flat-square&labelColor=black&logo=anthropic&logoColor=white"></a>
   <a href="https://github.com/openai/codex"><img alt="Codex" src="https://img.shields.io/badge/Codex-compatible-412991?style=flat-square&labelColor=black&logo=openai&logoColor=white"></a>
   <a href="https://playwright.dev"><img alt="Playwright | Cypress" src="https://img.shields.io/badge/Playwright_%7C_Cypress-supported-2EAD33?style=flat-square&labelColor=black&logo=playwright&logoColor=white"></a>
-  <a href="#merged-upstream-fixes"><img alt="Merged PRs" src="https://img.shields.io/badge/merged_PRs-21-1FC07C?style=flat-square&labelColor=black&logo=github"></a>
+  <a href="#merged-upstream-fixes"><img alt="Merged PRs" src="https://img.shields.io/badge/merged_PRs-24-1FC07C?style=flat-square&labelColor=black&logo=github"></a>
   <a href="https://github.com/vercel-labs/skills#supported-agents"><img alt="Installs into 50+ agents" src="https://img.shields.io/badge/installs_into-50%2B_agents-37B0E6?style=flat-square&labelColor=black"></a>
   <a href="https://www.npmjs.com/package/@voidmatcha/e2e-skills-scanner"><img alt="npm downloads" src="https://img.shields.io/npm/dm/%40voidmatcha%2Fe2e-skills-scanner?style=flat-square&label=npm&labelColor=black&color=CB3837&logo=npm"></a>
   <a href="https://www.skills.sh/voidmatcha/e2e-skills"><img alt="Installs on skills.sh" src="https://img.shields.io/badge/skills.sh_installs-1k%2B-1FC07C?style=flat-square&labelColor=black"></a>
@@ -34,7 +34,7 @@
   <sub><a href="https://gitnation.com/contents/green-isnt-proof-verifying-ai-generated-react-e2e-tests">Presented at React Day Berlin 2026</a><br /><a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">Green Isn’t Proof: Verifying AI-Generated React E2E Tests</a></sub>
 </p>
 
-A **false-green test** is an end-to-end test that passes even when the behavior it names is broken (also called an always-passing test or a vacuous assertion). `e2e-skills` provides three open-source skills for Playwright and Cypress end-to-end (E2E) testing, tested on Claude Code and Codex and installable into 50+ other coding agents through the skills CLI, plus a free command-line scanner. They find false-green tests in your suite and help you write and fix tests that catch those failures. Each finding is written for your agent to act on: the line, the evidence and a fix.
+A **false-green test** passes even when the behavior it claims to check is broken. `e2e-skills` provides three open-source skills for Playwright and Cypress end-to-end (E2E) testing and a scanner that runs locally without AI. We tested the skills on Claude Code and Codex. You can install them in 50+ other coding agents through the skills CLI. Each review finding includes the line, the evidence and a suggested fix.
 
 <p align="center"><a href="https://www.kimi.ai/resources/software-testing-skills"><img src="docs/assets/kimi-software-testing-skills.png" alt="Kimi's official website listing e2e-skills in AI Software Testing Skills for Smarter QA Automation" width="100%" /></a></p>
 
@@ -42,19 +42,19 @@ A **false-green test** is an end-to-end test that passes even when the behavior 
   <sub>Listed on Kimi's official “AI Software Testing Skills for Smarter QA Automation” page.</sub>
 </p>
 
-- **We have found over 350 suspected false greens in open source E2E tests** ([what they are](docs/roadmap.md#suspected-cases)).
+- **We confirmed 241 of 248 suspected false greens in a selected sample of open source E2E tests.** In five cases we had to repair the test before it could run. ([How we checked them](docs/roadmap.md#suspected-cases))
 - **They are common.** 8.3% of the 998 public repositories we checked had a false-green test of a critical flow such as sign-in, payments or data deletion ([how we measured](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)).
 - **What matters rises to the top.** In 40 reviews of 20 repositories, the review skill put the known gap in its top three 28 times, against 12 for the same agent without the skill, at similar cost ([how we measured](docs/benchmarks/reviewer-short-skill-20261224.md)).
 - **The scanner needs no AI.** It flags checks that cannot fail, locally or in CI, and gives the same result for the same code. 3.12.0 is two to three times faster than 3.11.0 in our measurements ([changelog](CHANGELOG.md)).
-- **Maintainers merged the fixes.** Our reviews led to 21 merged pull requests in projects such as Storybook, code-server, Strapi, Vaultwarden and Ghost ([details](#merged-upstream-fixes)).
+- **Maintainers merged the fixes.** Our reviews led to 24 merged pull requests in projects such as Storybook, code-server, Strapi, Vaultwarden and Ghost ([details](#merged-upstream-fixes)).
 - **Our lint rule ships in `eslint-plugin-playwright` and `eslint-plugin-cypress`.** The Playwright rule, `no-unnecessary-assertions`, catches checks that can never fail and is on in the recommended config ([#470](https://github.com/mskelton/eslint-plugin-playwright/pull/470)). The Cypress rule of the same name is opt-in ([#400](https://github.com/cypress-io/eslint-plugin-cypress/pull/400)).
 
-## Scan Playwright and Cypress tests in 30 seconds
+## Scan Playwright and Cypress tests with one command
 
-No install, no project changes, read-only (Node.js 22+):
+Run this command from your project root with Node.js 22 or later. No separate installation is needed. The scanner reads your tests without changing files or running the tests. Scan time depends on the size of your suite.
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.1 e2e-skills scan tests/ --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills scan tests/ --format text
 ```
 
 It prints confirmed problems first, then candidates for review. Replace `tests/` with your E2E folder ([scanner guide](docs/scanner-cli.md)).
@@ -62,14 +62,14 @@ It prints confirmed problems first, then candidates for review. Replace `tests/`
 ## Install the skills
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.1 --skill '*' -g -a claude-code   # Claude Code
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.1 --skill '*' -g -a codex         # Codex
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 --skill '*' -g -a claude-code   # Claude Code
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 --skill '*' -g -a codex         # Codex
 ```
 
 Or give your coding agent this prompt:
 
 ```text
-Read https://github.com/voidmatcha/e2e-skills/blob/v3.12.1/SETUP.md, set up e2e-skills, then review my E2E tests.
+Read https://github.com/voidmatcha/e2e-skills/blob/v3.13.0/SETUP.md, set up e2e-skills, then review my E2E tests.
 ```
 
 Review tests and fix failing ones right after installing (Node.js 22.20+). For other agents and the plugin route, see the [installation guide](docs/installation.md).
@@ -78,7 +78,7 @@ Review tests and fix failing ones right after installing (Node.js 22.20+). For o
 
 Start a new agent session and ask in plain language.
 
-**Review tests** with `e2e-reviewer`: before you open a pull request, or when an agent wrote the tests.
+**Review tests** with `e2e-reviewer` before opening a pull request or after an agent writes tests.
 
 ```text
 Review my Playwright tests in tests/e2e with e2e-reviewer.
@@ -86,7 +86,7 @@ Review my Playwright tests in tests/e2e with e2e-reviewer.
 
 Start with a pull request or a single folder: name it in the prompt and the review stays quick and cheap.
 
-**Fix a failing test** with `e2e-debugger`: a test is red in CI or on your machine.
+**Fix a failing test** with `e2e-debugger` when a test fails locally or in CI.
 
 ```text
 This test is failing, fix it.
@@ -94,7 +94,7 @@ This test is failing, fix it.
 
 **Letting an agent fix tests?** Add the [test-authoring memo](docs/test-authoring-memo.md#the-memo) to `AGENTS.md` or `CLAUDE.md` to keep repairs out of your app. Playwright's healer changed product code in 16 of 16 repairs without its failure rules, and in 0 (Claude) and 1 (Codex) of 16 with them ([measurement](docs/test-authoring-memo.md#failure-handling)).
 
-**Generate tests** with `playwright-test-generator`: a new feature needs coverage (after a [one-time project setup](docs/installation.md#manual-generator-setup)).
+To **generate Playwright tests**, [set up Playwright’s official agents](docs/installation.md#manual-generator-setup) once per project. You need the planner and generator agents plus the `playwright-test` MCP server. Then use `playwright-test-generator` to write tests for a new feature.
 
 ```text
 Generate Playwright E2E coverage for apps/web/e2e.
@@ -164,7 +164,7 @@ See also the [React optimistic-write example](examples/react-optimistic-write/RE
 | You want to | Skill | You get | How it works |
 | --- | --- | --- | --- |
 | Review Playwright or Cypress tests, or a PR | [`e2e-reviewer`](skills/e2e-reviewer/SKILL.md) | Problems ranked P0/P1/P2, each with evidence and a fix; for a PR, whether the change introduced each one | Read only by default; applies fixes only when asked |
-| Fix a failing or flaky test | [`e2e-debugger`](skills/e2e-debugger/SKILL.md) | The cause (FLAKY, APP-REGRESSION, TEST-DEFECT-FIXED, ENV or UNCLEAR); a safe test-only fix for a proven test defect, or a suggested fix for you to review when it is flaky | Ask once, then rerun the test 3 times; never edits product code or weakens assertions |
+| Fix a failing or flaky test | [`e2e-debugger`](skills/e2e-debugger/SKILL.md) | The cause (FLAKY, APP-REGRESSION, TEST-DEFECT-FIXED, ENV or UNCLEAR); a safe test-only fix for a proven test defect, or a suggested fix for you to review when it is flaky | Reruns the test 3 times with retries off; never edits product code or weakens assertions |
 | Generate Playwright tests | [`playwright-test-generator`](skills/playwright-test-generator/SKILL.md) | New specs based on the observed page, scanned and run | Open a browser on approved local origins; write test files |
 | Scan without an agent | `e2e-skills scan` | Confirmed problems and candidates to review, without installing the target project's packages | Read only |
 
@@ -174,7 +174,9 @@ P0 means a test can pass while the feature is broken; P1 is reliability or diagn
 
 ## Merged upstream fixes
 
-Reviews with `e2e-skills` and by its maintainer led to **21 merged upstream PRs** in projects with **578,069 combined GitHub stars** (GitHub API snapshots: 2026-10-20 to 2026-12-25).
+Reviews with `e2e-skills` and by its maintainer led to **24 merged upstream PRs** in projects with **633,551 combined GitHub stars** (GitHub API snapshot: 2026-12-29).
+
+In [Apache Airflow #79841](https://github.com/apache/airflow/pull/79841), the import test passed even when the app stored the wrong value and lost the description. It now reads both fields back through the API.
 
 > "You are hitting pre-existing failures now that the test is actually being executed."
 > (a Rancher Desktop maintainer, [rancher-sandbox/rancher-desktop#10557](https://github.com/rancher-sandbox/rancher-desktop/issues/10557#issuecomment-4879976727))
@@ -183,11 +185,11 @@ The five most-starred:
 
 | Repository | GitHub Stars | PR | Pattern fixed |
 | --- | ---: | --- | --- |
-| Storybook | ★91.3k | [storybookjs/storybook#34141](https://github.com/storybookjs/storybook/pull/34141) | Missing `await` on Playwright actions; discarded visibility checks |
-| code-server | ★79.7k | [coder/code-server#7845](https://github.com/coder/code-server/pull/7845) | Focused test leak, matcher-less `expect`, discarded visibility read |
-| Strapi | ★73.3k | [strapi/strapi#26630](https://github.com/strapi/strapi/pull/26630) | Discarded navigation/state checks |
-| Vaultwarden | ★73.3k | [dani-garcia/vaultwarden#8140](https://github.com/dani-garcia/vaultwarden/pull/8140) | Wrong passwords and codes, recovery login and a removed contact were not checked against the server |
-| Ghost | ★55.6k | [TryGhost/Ghost#28712](https://github.com/TryGhost/Ghost/pull/28712) | Promise-valued disabled-state assertion |
+| Storybook | ★92.1k | [storybookjs/storybook#34141](https://github.com/storybookjs/storybook/pull/34141) | Missing `await` on Playwright actions; discarded visibility checks |
+| code-server | ★80.1k | [coder/code-server#7845](https://github.com/coder/code-server/pull/7845) | Focused test leak, matcher-less `expect`, discarded visibility read |
+| Strapi | ★73.7k | [strapi/strapi#26630](https://github.com/strapi/strapi/pull/26630) | Discarded navigation/state checks |
+| Vaultwarden | ★73.5k | [dani-garcia/vaultwarden#8140](https://github.com/dani-garcia/vaultwarden/pull/8140) | Wrong passwords and codes, recovery login and a removed contact were not checked against the server |
+| Ghost | ★56.1k | [TryGhost/Ghost#28712](https://github.com/TryGhost/Ghost/pull/28712) | Promise-valued disabled-state assertion |
 
 See the [full contribution record](docs/roadmap.md#merged).
 
@@ -225,7 +227,7 @@ The scanner uses no model, so a scan has no model cost. Token use, results on la
 
 ### Does it run my tests or change my code?
 
-The reviewer is read-only by default; the debugger asks once before it runs the exact test command and changes only test files. The generator runs only the specs it wrote, and runtime proofs run only when you ask ([details](docs/faq.md#does-it-run-my-tests-or-change-my-code), [security](SECURITY.md)).
+The reviewer is read-only by default. The debugger edits only test files. Unless you already requested or approved the run, it shows the exact test command and asks once before running it. The generator runs only the specs it wrote, and runtime proofs run only when you ask ([details](docs/faq.md#does-it-run-my-tests-or-change-my-code), [security](SECURITY.md)).
 
 **More questions:** [how do I review AI-generated tests?](docs/review-ai-generated-e2e-tests.md), [do my tests catch bugs?](docs/do-my-e2e-tests-catch-bugs.md), [is there mutation testing for Playwright?](docs/do-my-e2e-tests-catch-bugs.md#is-this-mutation-testing), [is there a linter for tests that always pass?](docs/faq.md#is-there-a-linter-for-tests-that-always-pass), [how do I debug a flaky test with an AI agent?](docs/debug-flaky-e2e-tests-with-ai-agent.md), [which Claude Code and Codex skills help?](docs/claude-code-codex-skills-for-playwright-cypress.md), and the [FAQ](docs/faq.md).
 

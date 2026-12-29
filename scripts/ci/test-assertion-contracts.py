@@ -14,16 +14,28 @@ REFS = ROOT / "skills/e2e-reviewer/references"
 
 
 class AssertionContracts(unittest.TestCase):
-    def test_raw_predicates_are_preserved_in_both_surfaces(self):
-        for filename, receiver, value in [
-            ("applying-fixes.md", "x", "v"),
-            ("pattern-reference.md", "el", "x"),
+    def test_raw_predicates_keep_their_own_replacement(self):
+        patterns = (REFS / "pattern-reference.md").read_text()
+        for read, matcher in [
+            ("textContent", "toBe"),
+            ("innerText", "toBe"),
+            ("innerText", "toContain"),
+            ("allTextContents", "toContain"),
         ]:
-            text = (REFS / filename).read_text()
-            for read, matcher in [("textContent", "toBe"), ("allTextContents", "toContain")]:
-                with self.subTest(filename=filename, read=read):
-                    expected = f"await expect.poll(() => {receiver}.{read}()).{matcher}({value})"
-                    self.assertTrue(expected in text, f"{filename}: missing {expected}")
+            source = f"expect(await x.{read}()).{matcher}(v)"
+            expected = f"await expect.poll(() => x.{read}()).{matcher}(v)"
+            for filename in ("applying-fixes.md", "fix-replacements.md"):
+                with self.subTest(filename=filename, source=source):
+                    replacements = []
+                    for line in (REFS / filename).read_text().splitlines():
+                        if line.startswith("|"):
+                            cells = line.split("|")
+                            if f"`{source}`" in cells[1]:
+                                replacements.append(cells[2].strip())
+                    self.assertEqual(replacements, [f"`{expected}`"])
+            if (read, matcher) != ("innerText", "toContain"):
+                with self.subTest(reference="pattern-reference.md", source=source):
+                    self.assertIn(f"await expect.poll(() => el.{read}()).{matcher}(x)", patterns)
 
     def test_compound_visibility_retains_or(self):
         text = (REFS / "pattern-reference.md").read_text()

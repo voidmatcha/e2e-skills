@@ -81,6 +81,53 @@ class PublicationTests(unittest.TestCase):
         result, code = publication.verify(NAME, VERSION, INTEGRITY, fetch=fetch)
         self.assertEqual((result["status"], code), ("UNAVAILABLE", 2))
 
+    def test_only_confirmed_absence_allows_a_publish_attempt(self):
+        old = "1.2.2"
+        registry = {"name": NAME, "dist-tags": {"latest": old}, "versions": {old: {"version": old}}}
+
+        def check(data):
+            return publication.verify(NAME, VERSION, INTEGRITY, fetch=lambda _: data, preflight=True)
+
+        self.assertEqual(check(registry)[1], 3)
+        for bad in [{}, {"versions": {}}, dict(registry, name="other"),
+                    dict(registry, versions=[]), dict(registry, versions={}),
+                    dict(registry, versions={old: {}, VERSION: None}),
+                    dict(registry, **{"dist-tags": {"latest": "missing"}})]:
+            with self.subTest(data=bad):
+                self.assertNotEqual(check(bad)[1], 3)
+        self.assertEqual(check(document())[1], 0)
+        self.assertEqual(check(document(latest=old))[1], 2)
+        self.assertEqual(check(document(integrity="other"))[1], 1)
+        for status in (401, 404, 503):
+            def fail(_):
+                raise urllib.error.HTTPError("https://registry.npmjs.org", status, "unavailable", {}, None)
+            with self.subTest(status=status):
+                self.assertNotEqual(publication.verify(
+                    NAME, VERSION, INTEGRITY, fetch=fail, preflight=True)[1], 3)
+
+    def test_release_receipt_must_bind_tag_package_and_only_tarball(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            name = "@voidmatcha/e2e-skills-scanner"
+            tarball = root / f"voidmatcha-e2e-skills-scanner-{VERSION}.tgz"
+            tarball.write_bytes(b"prepared archive")
+            integrity = "sha512-" + base64.b64encode(hashlib.sha512(tarball.read_bytes()).digest()).decode()
+            receipt = root / "pack.json"
+            entry = {"id": f"{name}@{VERSION}", "filename": tarball.name, "integrity": integrity}
+            tag = f"v{VERSION}"
+            for data in ([entry], {name: entry}):
+                receipt.write_text(json.dumps(data))
+                self.assertEqual(publication.expected_receipt(receipt, release_tag=tag), (name, VERSION, integrity))
+                with self.assertRaises(ValueError):
+                    publication.expected_receipt(receipt, release_tag="v1.2.4")
+            receipt.write_text(json.dumps([dict(entry, id=f"{NAME}@{VERSION}")]))
+            with self.assertRaises(ValueError):
+                publication.expected_receipt(receipt, release_tag=tag)
+            receipt.write_text(json.dumps([entry]))
+            (root / "extra.tgz").write_bytes(b"other")
+            with self.assertRaises(ValueError):
+                publication.expected_receipt(receipt, release_tag=tag)
+
     def test_receipt_requires_exact_local_tarball_and_safe_filename(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -91,6 +138,14 @@ class PublicationTests(unittest.TestCase):
             entry = {"id": NAME + "@" + VERSION, "filename": tarball.name, "integrity": integrity}
             receipt.write_text(json.dumps([entry]))
             self.assertEqual(publication.expected_receipt(receipt), (NAME, VERSION, integrity))
+            receipt.write_text(json.dumps({NAME: entry}))
+            self.assertEqual(publication.expected_receipt(receipt), (NAME, VERSION, integrity))
+            for invalid in [{"other": entry}, {NAME: entry, "other": entry}, [entry, entry],
+                            {NAME: dict(entry, name="other")}, {NAME: dict(entry, version="2.0.0")}]:
+                with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                    receipt.write_text(json.dumps(invalid))
+                    publication.expected_receipt(receipt)
+            receipt.write_text(json.dumps({NAME: entry}))
             tarball.write_bytes(b"changed")
             with self.assertRaises(ValueError):
                 publication.expected_receipt(receipt)

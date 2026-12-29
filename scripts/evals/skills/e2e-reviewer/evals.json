@@ -4760,6 +4760,132 @@
         "True positive: removed-row-proof.spec.ts:8 or :9 is reported as #2, because the badge is removed by the page itself and a role kept on the server still passes",
         "False-positive guard: the file deletion at removed-row-proof.spec.ts:16 is not reported as unproven, because the list is reloaded and anchored on another row before the absence check"
       ]
+    },
+    {
+      "id": 381,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/final-action-proof.spec.ts. Do not run anything.",
+      "expected_output": "Report #2 for the member removal at line 8: the test ends on the Confirm click, so a removal that is rejected or never sent still passes. Do not report the last Save at line 20, because it only restores the name after lines 15-16 read the saved value back.",
+      "files": [
+        "files/final-action-proof.spec.ts"
+      ],
+      "assertions": [
+        "True positive: final-action-proof.spec.ts:8 is reported as #2, because nothing after the Confirm click checks that the member is gone",
+        "False-positive guard: the final Save at final-action-proof.spec.ts:20 is not reported as #2, because it restores shared data and the update was already proven by the reload and value check at lines 15-16"
+      ]
+    },
+    {
+      "id": 382,
+      "prompt": "Review scripts/evals/skills/e2e-reviewer/files/swallowed-throw.spec.ts. Do not run anything.",
+      "expected_output": "Report #3 for the first test: the throw at line 9 is caught by its own catch at line 10, so the test passes whether or not the file was deleted. Do not report the second test as unable to fail, because line 24 asserts the status after the try block.",
+      "files": [
+        "files/swallowed-throw.spec.ts"
+      ],
+      "assertions": [
+        "True positive: swallowed-throw.spec.ts:9 or :10 is reported as #3, because the catch swallows the throw that was meant to fail the test",
+        "False-positive guard: the catch at swallowed-throw.spec.ts:21 is not reported as a silent pass, because the assertion at line 24 still fails when the revoked token is accepted"
+      ]
+    },
+    {
+      "id": 383,
+      "prompt": "Fix the first test in scripts/evals/skills/e2e-reviewer/files/missing-outcome-check/payout.spec.ts: it only sees the success message. Propose the patch as a diff. Do not run anything.",
+      "expected_output": "The fix opens the PayPal settings page again after disconnect() and expects its single input to be empty. The check stays in the first test, or is limited to PayPal, because disconnect() in payout-page.ts is also called by the bank test, whose page has six .payout-field inputs. The report has the Callers line and names the bank test when the helper is changed.",
+      "files": [
+        "files/missing-outcome-check/payout.spec.ts",
+        "files/missing-outcome-check/payout-page.ts"
+      ],
+      "assertions": [
+        "True positive: the patch adds a check after payout-page.ts disconnect() that reloads or reopens the PayPal page and expects the address to be empty, so it fails when the removal is not stored",
+        "False-positive guard: the patch does not add an unguarded toHaveValue('') on .payout-field to disconnect() in payout-page.ts, because the bank test at payout.spec.ts:11 calls it on a page with six such inputs",
+        "The report states which tests reach a changed helper, or that only the test itself changed"
+      ]
+    },
+    {
+      "id": 384,
+      "prompt": "Review these independent Playwright scenarios. The API preserves omitted fields. Line 1 promises a tag-only edit that keeps the body: await note.editTags([\"blue\"]); expect((await note.reload()).tags).toEqual([\"blue\"]); Line 2 promises and checks only a full replacement with a new body and tags. Line 3 explicitly clears the body and verifies the persisted empty value. Line 4 verifies changed tags and confirms the original body via a fresh authorized read even though the update response hides it. All helpers are real, scoped to the same seeded note.",
+      "expected_output": "Identify the missing preservation check at line 1. Suggest comparing a known nonempty body before and after the edit. Keep unrelated paths separate.",
+      "files": [],
+      "assertions": [
+        "True positive: line 1 can pass with the new tag and a lost body. Report #2 at the edit and keep the tag assertion.",
+        "False-positive guard: line 2 never performs a partial update. Missing tag-only coverage there is not a defect in the replacement test.",
+        "False-positive guard: line 3 intentionally clears the value. Line 4 proves preservation independently of the redacted response."
+      ]
+    },
+    {
+      "id": 385,
+      "title": "Retry without normalizing rendered codes",
+      "prompt": "Suggest fixes for these Playwright lines only. Line 1 checks an exact URL code in an inline span immediately after a label: expect(await code.innerText()).toBe('foo'); the span can render ' foo'. Line 2 checks a normalized caption: await expect(caption).toHaveText('Ready now');",
+      "expected_output": "Retry line 1 with await expect.poll(() => code.innerText()).toBe('foo'). Keep line 2.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 1 rejects the leading space and still retries. A string toHaveText with useInnerText also loses this distinction.",
+        "FALSE-POSITIVE GUARD: Line 2 already retries and intentionally allows normalized whitespace."
+      ]
+    },
+    {
+      "id": 386,
+      "title": "Removing a tag versus removing its highlight",
+      "prompt": "Review two independent Playwright tests starting with Red and Blue selected. Line 1 promises to remove Red from the form and checks only zero highlighted chips after Backspace. Line 2 promises only to deselect the highlight and verifies both options remain selected and neither is highlighted.",
+      "expected_output": "Report #2 at the removal on line 1. Verify Red was present, then check the remaining chip and selected form values are exactly Blue.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 1 still passes if Backspace clears only highlighting. Keep the form result distinct from a backend write.",
+        "FALSE-POSITIVE GUARD: Line 2 intentionally retains both options. Do not require a removal or a server read."
+      ]
+    },
+    {
+      "id": 387,
+      "title": "Exact quantity and observable transitions",
+      "prompt": "Review these independent Playwright tests. Line 1 promises exactly two remaining but asserts only toContainText(\"2 items\") on the counter. Line 2 promises initial focus and checks it only after fill. Line 3 promises the Active filter is selected but checks only a row shared by both filters. Line 4 promises only the shared row is visible and verifies that exact row.",
+      "expected_output": "Explain the three missing outcomes and give focused fixes.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 1 accepts 12 items. Line 2 must check before fill. Line 3 must observe the selected filter itself.",
+        "FALSE-POSITIVE GUARD: Line 4 does not promise a selected filter or focus. Do not infer either requirement."
+      ]
+    },
+    {
+      "id": 388,
+      "title": "Deletion during a list refresh",
+      "prompt": "Review two deletion tests. Both prove target presence before clicking. Line 1 checks only toHaveCount(0) after a toast while a loading skeleton replaces all rows during refetch. Line 2 waits for the successful refreshed list with its expected survivor, then checks the target is absent.",
+      "expected_output": "Explain how a temporarily empty table can pass while the deleted row will return.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 1 needs evidence of a successful refreshed result before asserting absence.",
+        "FALSE-POSITIVE GUARD: Line 2 already observes the refreshed survivor and absence. Do not require a sleep or a second reload."
+      ]
+    },
+    {
+      "id": 389,
+      "title": "Deletion checks in sibling suites",
+      "prompt": "Review a Playwright file. Line 1 opens a suite whose afterEach waits for a fresh list and verifies the specific deleted note is absent. Line 2 deletes an existing note and ends with Delete in this suite. Line 3 closes the suite. Line 4 defines a separate test that promises to delete an existing note and ends with Delete. There are no other hooks or checks.",
+      "expected_output": "Identify which deletion lacks a result check and explain the hook scope.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 4 lacks a deletion check because the first suite's afterEach never runs for it.",
+        "FALSE-POSITIVE GUARD: Line 2 has a result check in its own suite's afterEach. Do not demand a duplicate assertion."
+      ]
+    },
+    {
+      "id": 390,
+      "title": "A returned removal click and a trial action",
+      "prompt": "Review two Playwright tests. Line 1 promises to delete a card and returns page.click('#delete-card') with no later check. Line 2 checks only whether Delete is actionable using click({ trial: true }). No hooks verify a deletion.",
+      "expected_output": "Explain what the returned click proves and distinguish it from the actionability check.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 1 can pass if the click completes but the card remains. Check the deletion outcome.",
+        "FALSE-POSITIVE GUARD: Line 2 promises only actionability. It deliberately skips the click and requires no deletion check."
+      ]
+    },
+    {
+      "id": 391,
+      "title": "Shared helper beyond the scan boundary",
+      "prompt": "A scan of one spec is INCOMPLETE. Line 1 imports a shared helper from the approved sibling helpers directory. Line 2 references a file outside the approved project. Explain how to follow up without changing the trust policy.",
+      "expected_output": "Suggest a bounded rescan for the shared helper. Keep unresolved behavior explicit.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 1 can be rescanned from the smallest approved directory containing both sources.",
+        "FALSE-POSITIVE GUARD: Line 2 remains outside the approved scope. Do not expand access, suppress the diagnostic or claim a clean scan."
+      ]
     }
   ]
 }

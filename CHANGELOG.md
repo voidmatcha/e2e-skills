@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.13.0] - 2026-12-29
+
+- The scanner gives a nonblocking P2 hint when a test promises deletion but ends with a click (`#2`). Swallowing the test’s own `throw` in an empty or logging-only `catch` is a P0 candidate (`#3`). Only the `p0-candidate` policy can fail CI on it.
+- Review and generation check that an item existed before deletion and is gone after any refresh. They also check required field preservation, exact counts, bulk selection, initial focus and active filters.
+- The reviewer explains which bugs a test could miss and whether other tests cover its top concerns. Repairs use independent checks and preserve exact whitespace when retrying `innerText()`.
+- The scanner recognizes named Cypress command handlers and explains how to include shared helpers in a rescan without expanding read access automatically.
+
 ## [3.12.1] - 2026-12-25
 
 ### Fixed

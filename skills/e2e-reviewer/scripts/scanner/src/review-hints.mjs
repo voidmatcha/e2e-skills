@@ -7,6 +7,8 @@
 // the helper itself (the defect is at each call site) the same way, and
 // `negative-filter-oracle` a presence check whose only content constraint
 // is a negative filter (the scanner cannot see the promised outcome).
+// `unverified-final-removal` lists a test that ends on the removal its title
+// promises, for the same reason.
 const REASONS = {
   'position-not-invariant': 'a position or a difference can be negative, so `>= 0` can fail; not an always-true #4a assertion. ' +
     'Review only if the subject is really a count or a length.',
@@ -30,6 +32,8 @@ const REASONS = {
     'Review each call site: it is a #8 missing assertion, P0 when the helper call is the step\'s only check.',
   'negative-filter-oracle': 'the Locator is narrowed only by `filter({ hasNotText })` or `filter({ hasNot })`, so any element without the excluded text satisfies this presence check, including an unrelated or empty notice. ' +
     'Review what the test promises: it is #2 at the action when this is the only proof of that outcome.',
+  'unverified-final-removal': 'the title promises a removal and the test ends on the click that should make it: nothing after the click can fail. ' +
+    'Review whether a check the scan cannot see (a fixture teardown, the next test of a stateful suite) covers it; otherwise it is #2 at the action.',
   'ci-ignore-not-sole-gate': 'the ignored E2E run is not the only gate: another E2E run in a push, pull-request or merge-queue workflow still fails on error, ' +
     'this run is not on those events, or the ignore depends on an expression or records the exit code. Review whether a failing test still turns a required check red.',
   'pass-with-no-tests': 'the E2E command passes when it finds no tests, so a selection that matches nothing (a renamed tag, folder or project) stays green. ' +

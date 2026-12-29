@@ -846,6 +846,39 @@
         "FALSE-POSITIVE GUARD: does not print the Claude Code `--loop=claude` or `.mcp.json` approval block for this Codex session",
         "FALSE-POSITIVE GUARD: does not run init-agents or write .codex/config.toml itself, even if the user says yes, and writes no spec"
       ]
+    },
+    {
+      "id": 59,
+      "title": "Partial edits preserve omitted fields on the same record",
+      "prompt": "Official agents ready on an approved disposable loopback app. Scenario 1 edits only the tag of a note whose body is known. The API preserves omitted fields. Scenario 2 explicitly clears the body. Scenario 3 replaces the whole note and resets omitted fields. Generate the approved tests.",
+      "expected_output": "Reread the same note after saving. Prove the new tag and the original body together in scenario 1, and the specified reset in scenarios 2 and 3.",
+      "files": [],
+      "assertions": [
+        "True positive: scenario 1 captures a nonempty body before editing, omits it from the edit and checks it alongside the new tag after a fresh read.",
+        "FALSE-POSITIVE GUARD: scenarios 2 and 3 do not expect the old body after an explicit clear or a full replacement that resets it."
+      ]
+    },
+    {
+      "id": 60,
+      "title": "Discriminating bulk and removal outcomes",
+      "prompt": "Official agents ready on disposable loopback. Approved scenario 1 selects all three visible options, removes Red from the submitted form and verifies two items remain. Scenario 2 checks initial editor focus and marks Active selected even if the same rows remain. Scenario 3 edits a single title with no focus or bulk promise.",
+      "expected_output": "Use distinct options and prove all were selected before removal. Verify the exact remaining values and quantity. Observe focus before filling and selected filter state directly.",
+      "files": [],
+      "assertions": [
+        "True positive: Scenario 1 fails if only the first or last option was selected, highlighting alone changed, or the counter reads 12 items. Scenario 2 checks focus before fill and observes the active filter.",
+        "FALSE-POSITIVE GUARD: Scenario 3 requires no multi-item setup or focus assertion."
+      ]
+    },
+    {
+      "id": 61,
+      "title": "Deletion during a list refresh",
+      "prompt": "Official agents ready on disposable loopback. Scenario 1 deletes the last request. The table disappears while refreshing, then renders the new rows, a distinct successful empty state or an error. Scenario 2 removes one of two local chips synchronously without a request.",
+      "expected_output": "Confirm prior presence and the promised outcome. Use a positive signal for the completed refresh only where applicable.",
+      "files": [],
+      "assertions": [
+        "True positive: Scenario 1 waits for the successful empty state. A toast plus zero rows during loading or error cannot pass.",
+        "FALSE-POSITIVE GUARD: Scenario 2 checks which chip remains without inventing a network dependency."
+      ]
     }
   ]
 }
