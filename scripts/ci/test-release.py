@@ -192,6 +192,13 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(self.text.count("id-token: write"), 1)
         self.assertIn("--ignore-scripts", publish)
 
+    def test_publish_requires_an_explicit_new_version(self):
+        publish = self.text.split("\n  publish:\n")[1]
+        self.assertIn('--before-publish "$GITHUB_REF_NAME"', publish)
+        self.assertEqual(publish.count('npm publish '), 1)
+        self.assertIn('3) npm publish ', publish)
+        self.assertIn('*) exit "$status" ;;', publish)
+
     def test_actions_are_pinned_and_required_checks_exist(self):
         for use in re.findall(r"uses: (\S+)", self.text):
             self.assertRegex(use, r"@[0-9a-f]{40}$")

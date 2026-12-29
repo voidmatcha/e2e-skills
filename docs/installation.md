@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Install e2e-skills for Claude Code, Codex and other agents
 
-This guide installs the three skills (`e2e-reviewer`, `e2e-debugger` and `playwright-test-generator`) and sets up test generation. To compare them with other skills first, see [which skills help with Playwright and Cypress E2E testing](claude-code-codex-skills-for-playwright-cypress.md).
+Install all three skills below or [compare them first](claude-code-codex-skills-for-playwright-cypress.md).
 
 ## Recommended setup
 
@@ -17,7 +17,7 @@ npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.12.1 --skill '*' -g -a code
 - **Updating:** change the tag and the scanner version together, so the skills match the scanner.
 - **A copy you edited:** the skills CLI may replace a skill folder of the same name. Run [`doctor`](#cli-installer) first, or use the installer, which refuses to overwrite a different copy.
 
-Review and failing-test fixes work right away. Test generation needs Claude Code or Codex and a one-time [generator setup](#manual-generator-setup).
+Review and debugging need no additional setup. To generate tests in Claude Code or Codex, [set up the official Playwright agents and the `playwright-test` MCP server](#manual-generator-setup) once per project.
 
 ## Plugin install
 

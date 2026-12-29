@@ -1698,8 +1698,8 @@ errors = []
 intro_contracts = {
     canonical_path: ("Merged upstream fixes", "What a false green looks like"),
     pathlib.Path("README.ko.md"): (
-        "merge된 upstream 수정",
-        "false green의 모습",
+        "upstream에 merge된 테스트 수정 사례",
+        "기능이 고장 나도 통과하는 테스트 사례",
     ),
     pathlib.Path("README.ja.md"): (
         "マージされた upstream 修正",

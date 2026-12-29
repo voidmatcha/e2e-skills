@@ -24,17 +24,18 @@
 // - A step of a stateful suite is silent: the test does not take its own `page`
 //   fixture, no beforeEach loads a page, and a later sibling test exists. That
 //   test may be the one that observes the result.
-// - A file whose afterEach asserts, and a test that asserts in a page event,
+// - A test with an asserting afterEach in scope, and a test that asserts in a page event,
 //   route or intercept callback, are silent: that check can still fail later.
 import path from 'node:path';
 import { demoteToReviewHint } from './review-hints.mjs';
 import { dot, isWritten, literalString, unwrap, walk, ts } from './source.mjs';
 
 const ACTIONS = new Set(['click', 'dblclick', 'tap', 'submit']);
-const REMOVAL_TITLE = /\b(?:delet|remov|revok|destroy|archiv)(?:e|es|ed|ing|al)?\b/i;
+const REMOVAL_TITLE = /\b(?:(?:delet|remov|revok|archiv)(?:e|es|ed|ing)|removal|archival|destroy(?:s|ed|ing)?)\b/i;
 const NOT_PROMISED = /\b(?:not|never|cannot|without|cancel\w*|abort\w*|dismiss\w*|open\w*|show\w*|display\w*|navigat\w*|smoke|setup|seed\w*|clean\w*|teardown)\b|n't\b/i;
 const REMOVAL_CONTROL = /delet|remov|revok|destroy|archiv|trash|confirm|(?:\b|[-_])ok\b|\byes\b/i;
 const OTHER_CONTROL = /cancel|close|dismiss|menu|dropdown|filter|\btabs?\b|toggle|\bdone\b/i;
+const REVERSED_CONTROL = /\b(?:don['’]t|do\s+not|undo|never)\s+(?:delet|remov|revok|archiv|destroy|trash)|\bun(?:delete|archive)|(?:[-_'"`]|^)no(?=['"`]|$)/i;
 const UPKEEP = /setup|tear-?down|clean-?up/i;
 const RESTORES = /\b(?:clean(?:s|ing)?[ -]?up|restor\w*|revert\w*|undo\w*|(?:change|set|switch|put) (?:it |them )?back|next (?:test|run)|leave|reset(?:s|ting)?)\b/i;
 const LOADS_PAGE = /^(?:visit|goto|reload|navigate|login|signIn|auth|open)/i;
@@ -135,6 +136,12 @@ export function unverifiedFinalRemovals({ source, checker, filename, scope, rece
   // The control's own text plus the initializer of the const it is read from.
   function controlText(call, context) {
     const target = dot(call.expression).object, root = chainRoot(target);
+    // Only a proven Page takes the control selector as the first argument.
+    // Locator.click takes options and Cypress click can take a position.
+    if (context === home && call.arguments.length && ts.isIdentifier(unwrap(target))) {
+      const owner = receivers.expression(unwrap(target));
+      if (owner.complete && owner.kind === 'page') return literalString(unwrap(call.arguments[0])) ?? '';
+    }
     let text = target.getText(context.source);
     if (ts.isIdentifier(root) && context.checker) {
       const declaration = single(context, root);
@@ -151,7 +158,7 @@ export function unverifiedFinalRemovals({ source, checker, filename, scope, rece
       let index = statements.length - 1;
       while (index >= 0 && inert(statements[index])) index--;
       const statement = statements[index];
-      if (!statement || !(ts.isExpressionStatement(statement) || depth && ts.isReturnStatement(statement) && statement.expression)) return null;
+      if (!statement || !(ts.isExpressionStatement(statement) || ts.isReturnStatement(statement) && statement.expression)) return null;
       const comments = statements.slice(Math.max(0, index - 3), index + 1)
         .flatMap(item => ts.getLeadingCommentRanges(context.source.text, item.pos) ?? []);
       if (comments.some(item => RESTORES.test(context.source.text.slice(item.pos, item.end)))) return null;
@@ -160,8 +167,18 @@ export function unverifiedFinalRemovals({ source, checker, filename, scope, rece
     const call = awaited(expression);
     if (!ts.isCallExpression(call) || call.questionDotToken) return null;
     const access = dot(call.expression), last = call.arguments.length ? unwrap(call.arguments.at(-1)) : null;
+    // Playwright step(title, body, options?) keeps the callback in slot two.
+    if (access?.name === 'step' && call.arguments.length >= 2) {
+      const step = unwrap(call.arguments[1]);
+      if (isInline(step)) return finalAction(step.body, context, depth);
+    }
     if (access && ['step', 'within', 'then'].includes(access.name) && last && isInline(last)) return finalAction(last.body, context, depth);
-    if (access && ACTIONS.has(access.name)) return { call, text: controlText(call, context) };
+    if (access && ACTIONS.has(access.name)) {
+      if (last && ts.isObjectLiteralExpression(last) && last.properties.some(item =>
+        ts.isPropertyAssignment(item) && (ts.isIdentifier(item.name) || ts.isStringLiteral(item.name)) &&
+        item.name.text === 'trial' && unwrap(item.initializer).kind === ts.SyntaxKind.TrueKeyword)) return null;
+      return { call, text: controlText(call, context) };
+    }
     const target = resolved(call, context);
     const inner = target && finalAction(target.body, target.context, depth + 1);
     // `cy.dialogClick('Submit')`: the argument can name the control.
@@ -233,32 +250,49 @@ export function unverifiedFinalRemovals({ source, checker, filename, scope, rece
       if (scopeNode.statements?.some(item => { const hook = calls(item, ['beforeEach']); return hook && loadsPage(hook); })) return false;
     return true;
   }
-  let hookAsserts;
-  const afterEachAsserts = () => {
-    if (hookAsserts === undefined) {
-      hookAsserts = false;
+  function suiteCallback(fn) {
+    if (!isInline(fn) || !ts.isCallExpression(fn.parent) || fn.parent.arguments.at(-1) !== fn) return false;
+    let callee = unwrap(fn.parent.expression);
+    while (ts.isPropertyAccessExpression(callee) && ['only', 'skip', 'serial', 'parallel'].includes(callee.name.text))
+      callee = unwrap(callee.expression);
+    return ts.isIdentifier(callee) ? ['describe', 'context'].includes(callee.text) : dot(callee)?.name === 'describe';
+  }
+  // Index hooks once, including those declared below the test. A sibling
+  // suite's hook cannot check this test. Registration helpers can run in
+  // another suite, so keep the conservative fallback for unknown callers.
+  let assertingSuites;
+  function afterEachAsserts(test) {
+    if (!assertingSuites) {
+      assertingSuites = new Set();
       walk(source, node => {
-        if (hookAsserts || !ts.isCallExpression(node)) return;
+        if (!ts.isCallExpression(node)) return;
         const callee = unwrap(node.expression), name = ts.isIdentifier(callee) ? callee.text : dot(callee)?.name;
-        if (name === 'afterEach' && node.arguments.some(assertsSomewhere)) hookAsserts = true;
+        if (name !== 'afterEach' || !node.arguments.some(assertsSomewhere)) return;
+        let owner = node.parent;
+        while (owner !== source && !suiteCallback(owner)) owner = owner.parent;
+        assertingSuites.add(owner);
       });
     }
-    return hookAsserts;
-  };
+    if (!assertingSuites.size) return false;
+    for (let parent = test.parent; parent; parent = parent.parent) {
+      if (assertingSuites.has(parent) || (ts.isFunctionLike(parent) && !suiteCallback(parent))) return true;
+    }
+    return false;
+  }
 
   if (!upkeepFile) walk(source, node => {
     if (!ts.isCallExpression(node) || node.questionDotToken || node.arguments.length < 2) return;
     const fn = unwrap(node.arguments.at(-1));
-    if (!isInline(fn) || !ts.isBlock(fn.body)) return;
+    if (!isInline(fn)) return;
     const title = titleText(node.arguments[0]);
     if (title === null || NOT_PROMISED.test(title)) return;
     if (!REMOVAL_TITLE.test(title) || !playwrightOrCypressTest(unwrap(node.expression), fn)) return;
     const action = finalAction(fn.body, home);
-    if (!action || OTHER_CONTROL.test(action.text) || !REMOVAL_CONTROL.test(action.text)) return;
+    if (!action || OTHER_CONTROL.test(action.text) || REVERSED_CONTROL.test(action.text) || !REMOVAL_CONTROL.test(action.text)) return;
     const own = action.call.getText(source);
     let repeated = false;
     walk(fn.body, item => { if (item !== action.call && ts.isCallExpression(item) && item.getText(source) === own) repeated = true; });
-    if (repeated || upkeepBlock(node) || !ownPage(fn) && continued(node) || afterEachAsserts() || laterCheck(fn.body)) return;
+    if (repeated || upkeepBlock(node) || !ownPage(fn) && continued(node) || afterEachAsserts(node) || laterCheck(fn.body)) return;
     const access = dot(action.call.expression);
     const start = action.call.getStart(source), at = access ? action.call.expression.name.getStart(source) : start;
     const position = source.getLineAndCharacterOfPosition(at);

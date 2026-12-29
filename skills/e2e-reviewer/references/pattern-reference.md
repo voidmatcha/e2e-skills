@@ -78,6 +78,12 @@ test('should cancel edit on Escape', async ({ page }) => {
 
 **Common patterns:** Cancel/Escape without verifying input is hidden, delete without verifying which entities were removed, submit without verifying form resets, tab switch without verifying previous tab content is hidden.
 
+**Partial updates:** An untested edit is a coverage gap, not a finding against another scenario. If the scenario promises to preserve omitted fields, check a fresh read of the same record for both the change and a known preserved value. For example, changing tags alone could erase the body while the new tags still appear. Respect full replacement and explicit clears. A redacted response cannot prove loss. Use an authorized observable without exposing secrets, or state what remains unverified.
+
+**Check the promised state:** A cleared highlight can leave a chip and its submitted value intact. Prove prior presence. If the list reloads, wait for the updated rows or a successful empty state before checking absence. A loading skeleton can hide every row. Verify the remaining items and any promised form value. For “select all”, a single option cannot distinguish all from first or last. Use multiple distinct options when the scenario allows them. A form value alone cannot prove server persistence.
+
+**Exact outcomes:** A substring like `2 items` also matches `12 items`. Match the whole counter or parse the quantity when the number matters. If initial focus is promised, check it before `fill` can move focus. If the active filter itself matters, verify its selected state even when two filters show identical rows. Do not add these requirements to scenarios that promise only the resulting text or rows.
+
 **Subset removal identity:** A count is a valid removal check only when the action removes every matching item or the items cannot be told apart. For a subset of distinguishable entities, require the identity of the survivors or of the removed items. Selecting 2 of 3 named rows, deleting, then asserting only `toHaveCount(1)` still passes when the wrong two rows are deleted; report #2 at the delete action. A re-fetched count that proves the request ran satisfies #22's call proof, not this identity proof.
 
 ```typescript
@@ -293,7 +299,7 @@ expect(page.locator('.selector')).toBeDefined();
   it when another assertion already proves the outcome; keep it when DOM
   attachment is the actual contract
 - `expect(await el.isVisible()).toBe(true)` → `await expect(el).toBeVisible()`
-- `expect(await el.textContent()).toBe(x)` → `await expect.poll(() => el.textContent()).toBe(x)` to preserve raw whitespace and exact equality. Use `toHaveText(x)` only when normalized text is the intended contract.
+- Keep the exact getter: `await expect.poll(() => el.textContent()).toBe(x)` or `await expect.poll(() => el.innerText()).toBe(x)`. String `toHaveText` normalizes whitespace.
 - `expect(await el.getAttribute('x')).toBe(y)` → `await expect(el).toHaveAttribute('x', y)`
 - `expect(await el.allTextContents()).toContain(x)` → `await expect.poll(() => el.allTextContents()).toContain(x)` to preserve exact array membership. A scalar `toContainText(x)` checks a substring on one element, not membership in a multi-element collection.
 - `expect(locator).toBeTruthy()` → `await expect(locator).toBeVisible()` only when visibility is promised; use `toBeAttached()` when DOM attachment is the contract, or assert the specified state. Do not invent a stronger product requirement.

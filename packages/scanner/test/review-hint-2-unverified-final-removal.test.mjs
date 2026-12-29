@@ -182,3 +182,108 @@ test('a teardown file or a cleanup block is silent', () => {
   assert.deepEqual(lines(pw("test.describe('Cleanup', () => {",
     "test('deletes a note', async ({ page }) => { await page.getByRole('button', { name: 'Delete' }).click(); });", '});')), []);
 });
+
+test('only hooks in the test suite or an enclosing suite can check the outcome', () => {
+  const click = "test('deletes a note', async ({ page }) => { await page.getByText('Delete').click(); });";
+  const hook = "test.afterEach(async ({ page }) => { await expect(page.getByRole('row')).toHaveCount(0); });";
+  assert.deepEqual(lines(pw(
+    "test.describe('protected', () => {",
+    "  test.describe('nested', () => {", click, '  });',
+    hook, '});',
+    "test.describe('other', () => {", click, '});',
+    click,
+  )), [9, 11]);
+  assert.deepEqual(lines(pw(click, hook)), []);
+});
+
+test('Cypress sibling teardown does not suppress a missing deletion check', () => {
+  const click = "it('removes a tag', () => { cy.contains('Remove').click(); });";
+  assert.deepEqual(lines(cy([
+    "describe('first', () => {",
+    "  afterEach(() => cy.get('.tag').should('not.exist'));", click, '});',
+    "describe('second', () => {", click, '});',
+  ])), [6]);
+});
+
+test('a negative confirmation or reverse action is not the removal control', () => {
+  const click = name => `test('deletes a card', async ({ page }) => { await page.getByRole('button', { name: "${name}" }).click(); });`;
+  assert.deepEqual(lines(pw(
+    click("Don't delete"), click('Do not remove'), click('Undo delete'),
+    click('Undelete'), click('Unarchive'), click('Delete'), click('Yes, remove'),
+  )), [7, 8]);
+});
+
+test('destroy inflections count, malformed verb stems do not', () => {
+  const row = verb => `test('${verb} the workspace', async ({ page }) => { await page.getByText('Destroy').click(); });`;
+  assert.deepEqual(lines(pw(row('destroys'), row('destroyed'), row('destroying'), row('delet'), row('revok'))), [2, 3, 4]);
+});
+
+test('a registration helper can run under a suite hook', () => {
+  assert.deepEqual(lines(pw(
+    "function register() { test('removes a card', async ({ page }) => { await page.getByText('Remove').click(); }); }",
+    "test.describe.serial('cards', () => {",
+    "  test.afterEach(async ({ page }) => { await expect(page.getByRole('row')).toHaveCount(0); });",
+    "  register();",
+    "});",
+    "test.describe.only('other', () => {",
+    "  test('removes a card', async ({ page }) => { await page.getByText('Remove').click(); });",
+    "});",
+  )), [8]);
+});
+
+test('returning the click still leaves the result unchecked', () => {
+  assert.deepEqual(lines(pw(
+    "test('deletes a card', async ({ page }) => page.getByText('Delete').click());",
+    "test('removes a card', async ({ page }) => { return await page.getByText('Remove').click(); });",
+    "test('deletes a card', async ({ page }) => { await page.getByText('Delete').click(); return expect(page.getByText('Card')).toHaveCount(0); });",
+    "test('deletes a card', async ({ page }) => page.getByText('Delete').click().then(() => expect(page.getByText('Card')).toHaveCount(0)));",
+  )), [2, 3]);
+  assert.deepEqual(lines(cy([
+    "beforeEach(() => cy.visit('/cards'));",
+    "it('deletes a card', () => { return cy.contains('Delete').click(); });",
+    "it('deletes a card', () => cy.contains('Delete').click().should('not.exist'));",
+  ])), [2]);
+});
+
+test('page actions take a selector, locator options and arbitrary receivers do not', () => {
+  assert.deepEqual(lines(pw(
+    "test('deletes a card', async ({ page }) => { await page.click('#delete-card'); });",
+    "test('removes a card', async ({ page: tab }) => { await tab.tap('[data-id=remove]'); });",
+    "test('deletes a card', async ({ page }) => { await page.dblclick('#delete'); });",
+    "test('deletes a card', async ({ page }) => { await page.click('#cancel-delete'); });",
+    "test('deletes a card', async ({ page }) => { await widget.click('Delete'); });",
+    "test('deletes a card', async ({ page }) => { await page.locator('button').click(deleteOptions); });",
+  )), [2, 3, 4]);
+});
+
+test('an actionability trial or a negative answer cannot perform a removal', () => {
+  assert.deepEqual(lines(pw(
+    "test('deletes a card', async ({ page }) => { await page.getByText('Delete').click({ trial: true }); });",
+    "test('deletes a card', async ({ page }) => { await page.getByText('Delete').click({ trial: false }); });",
+    "test('deletes a card', async ({ page }) => { await page.getByTestId('delete-no').click(); });",
+    "test('deletes a card', async ({ page }) => { await page.getByTestId('delete-note').click(); });",
+  )), [3, 5]);
+});
+
+test('step options do not hide a final removal or turn an assertion into one', () => {
+  assert.deepEqual(lines(pw(
+    "test('deletes a card', async ({ page }) => {",
+    "  await test.step('delete', async () => {",
+    "    await page.getByText('Delete').click();",
+    "  }, { box: true });",
+    "});",
+    "test('deletes a card', async ({ page }) => {",
+    "  await test.step('delete', async () => {",
+    "    await page.getByText('Delete').click();",
+    "    await expect(page.getByText('Card')).toHaveCount(0);",
+    "  }, { timeout: 5000 });",
+    "});",
+  )), [4]);
+});
+
+test('a negation in surrounding content is not a negative answer', () => {
+  assert.deepEqual(lines(pw(
+    "test('deletes a card', async ({ page }) => { await page.getByText('No description').getByText('Delete').click(); });",
+    "test('deletes a card', async ({ page }) => { await page.getByTestId('delete-dialog').getByText('No').click(); });",
+  )), [2]);
+});

@@ -80,10 +80,10 @@ jobs:
       - name: Publish to npm and wait until it is public
         run: |
           status=0
-          python3 scripts/dev/verify-npm-publication.py --pack-json release-package/npm-pack.json || status=$?
+          python3 scripts/dev/verify-npm-publication.py --pack-json release-package/npm-pack.json --before-publish "$GITHUB_REF_NAME" || status=$?
           case "$status" in
             0) echo "already published"; exit 0 ;;
-            2) npm publish ./release-package/*.tgz --ignore-scripts --access public --tag latest ;;
+            3) npm publish ./release-package/*.tgz --ignore-scripts --access public --tag latest ;;
             *) exit "$status" ;;
           esac
           python3 scripts/dev/verify-npm-publication.py --pack-json release-package/npm-pack.json --wait-seconds 600

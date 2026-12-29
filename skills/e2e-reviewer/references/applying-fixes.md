@@ -18,6 +18,7 @@ Use these idiomatic fixes. Don't invent alternatives. Preserve the original asse
 | `#4c-4e` `expect(await x.isDisabled()).toBe(true)` | `await expect(x).toBeDisabled()` | Auto-retry |
 | `#4c-4e` `expect(await x.isChecked()).toBe(true)` | `await expect(x).toBeChecked()` | Auto-retry |
 | `#4c-4e` `expect(await x.textContent()).toBe(v)` | `await expect.poll(() => x.textContent()).toBe(v)` | Preserves raw `textContent()` equality. Use `toHaveText(v)` only when Playwright's whitespace normalization is the intended contract. |
+| `#4c-4e` `expect(await x.innerText()).toBe(v)` | `await expect.poll(() => x.innerText()).toBe(v)` | Keep exact rendered text for codes and URL values. Use `toHaveText(v)` only if the contract allows whitespace normalization. |
 | `#4c-4e` `expect(await x.innerText()).toContain(v)` | `await expect.poll(() => x.innerText()).toContain(v)` | Preserves `innerText()` substring semantics instead of changing the source value or normalization rules. |
 | `#4c-4e` `expect(await x.inputValue()).toBe(v)` | `await expect(x).toHaveValue(v)` | Verify subject is `<input>`/`<textarea>`/`<select>` |
 | `#4c-4e` `expect(await x.count()).toBe(N)` | `await expect(x).toHaveCount(N)` | **Common pattern** — applies to bare locator OR chained (`x.locator(y).count()`, `x.nth(i).count()`). Auto-retry until count settles. |

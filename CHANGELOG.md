@@ -2,19 +2,10 @@
 
 ## [Unreleased]
 
-### Added
-
-- The scanner lists a test whose title promises a removal and that ends on the click that should make it (`deletes a user`, then only the click on Delete) as a `#2` review hint (P2, `unverified-final-removal`). Hints never fail a run.
-- The scanner lists a test's own `throw` that its own empty or logging `catch` swallows as a `#3` candidate (P0). The default gate is unchanged; only `--fail-on p0-candidate` can newly fail.
-
-### Changed
-
-- `e2e-reviewer` names the plausible mistake each finding would miss, says for each top priority whether another test in the repository would catch it, and states that its verdicts come from reading, not from a run.
-- `e2e-reviewer` has rules for adding a missing outcome check: read the result from an independent place, use a value that differs, leave shared accounts alone, check every caller of a changed helper, and read the target repository's contribution rules.
-
-### Fixed
-
-- The scanner now reads a Cypress custom command registered with a named function, such as `Cypress.Commands.add('login', login)`.
+- The scanner gives a nonblocking P2 hint when a test promises deletion but ends with a click (`#2`). Swallowing the test’s own `throw` in an empty or logging-only `catch` is a P0 candidate (`#3`). Only the `p0-candidate` policy can fail CI on it.
+- Review and generation check that an item existed before deletion and is gone after any refresh. They also check required field preservation, exact counts, bulk selection, initial focus and active filters.
+- The reviewer explains which bugs a test could miss and whether other tests cover its top concerns. Repairs use independent checks and preserve exact whitespace when retrying `innerText()`.
+- The scanner recognizes named Cypress command handlers and explains how to include shared helpers in a rescan without expanding read access automatically.
 
 ## [3.12.1] - 2026-12-25
 

@@ -1,17 +1,17 @@
-<div align="center">
-  <a href="docs/assets/false-green-demo.mp4"><img src="docs/assets/false-green-demo.gif" alt="左右分屏。左侧是测试看到的：退出登录、双重验证、密码保护的分享、移除紧急联系人全部通过。右侧是功能被弄坏后实际发生的：旧会话仍能打开工资单，错误的验证码可以登录，错误的密码能打开分享，已移除的联系人仍能申请访问密码库。随后 e2e-reviewer 发现退出登录测试的漏洞，它建议的测试会一直失败，直到应用修好。 最后展示两个数字：在开源项目中发现的 350 多个疑似案例，以及 21 个已合并的 PR。" width="100%" /></a>
-</div>
-
 <h1 align="center">E2E Skills</h1>
 
-<p align="center"><strong>用于 Claude Code 和 Codex 的技能，找出在应用已经出问题时仍然通过的 Playwright 和 Cypress 测试。</strong></p>
+<p align="center"><strong>E2E Skills 帮你找出功能出错时仍会通过的 Playwright 和 Cypress 测试。</strong><br />扫描器只分析代码，无需运行测试。你可以在 Claude Code 和 Codex 中使用三个技能来审查、修复和编写 E2E 测试。</p>
+
+<div align="center">
+  <a href="docs/assets/false-green-demo.mp4"><img src="docs/assets/false-green-demo.gif" alt="左右分屏。左侧是测试看到的：退出登录、双重验证、密码保护的分享、移除紧急联系人全部通过。右侧是功能被弄坏后实际发生的：旧会话仍能打开工资单，错误的验证码可以登录，错误的密码能打开分享，已移除的联系人仍能申请访问密码库。随后 e2e-reviewer 发现退出登录测试的漏洞，它建议的测试会一直失败，直到应用修好。 最后展示两个数字：在开源项目中发现的 350 多个疑似案例，以及 24 个已合并的 PR。" width="100%" /></a>
+</div>
 
 <p align="center">
   <a href="https://github.com/voidmatcha/e2e-skills"><img alt="Agent Skills" src="https://img.shields.io/badge/Agent_Skills-3-1FC07C?style=flat-square&labelColor=black"></a>
   <a href="https://claude.com/product/claude-code"><img alt="Claude Code" src="https://img.shields.io/badge/Claude_Code-compatible-D97757?style=flat-square&labelColor=black&logo=anthropic&logoColor=white"></a>
   <a href="https://github.com/openai/codex"><img alt="Codex" src="https://img.shields.io/badge/Codex-compatible-412991?style=flat-square&labelColor=black&logo=openai&logoColor=white"></a>
   <a href="https://playwright.dev"><img alt="Playwright | Cypress" src="https://img.shields.io/badge/Playwright_%7C_Cypress-supported-2EAD33?style=flat-square&labelColor=black&logo=playwright&logoColor=white"></a>
-  <a href="#merged-upstream-fixes"><img alt="Merged PRs" src="https://img.shields.io/badge/merged_PRs-23-1FC07C?style=flat-square&labelColor=black&logo=github"></a>
+  <a href="#merged-upstream-fixes"><img alt="Merged PRs" src="https://img.shields.io/badge/merged_PRs-24-1FC07C?style=flat-square&labelColor=black&logo=github"></a>
   <a href="https://github.com/vercel-labs/skills#supported-agents"><img alt="Installs into 50+ agents" src="https://img.shields.io/badge/installs_into-50%2B_agents-37B0E6?style=flat-square&labelColor=black"></a>
   <a href="https://www.npmjs.com/package/@voidmatcha/e2e-skills-scanner"><img alt="npm downloads" src="https://img.shields.io/npm/dm/%40voidmatcha%2Fe2e-skills-scanner?style=flat-square&label=npm&labelColor=black&color=CB3837&logo=npm"></a>
   <a href="https://www.skills.sh/voidmatcha/e2e-skills"><img alt="Installs on skills.sh" src="https://img.shields.io/badge/skills.sh_installs-1k%2B-1FC07C?style=flat-square&labelColor=black"></a>
@@ -22,7 +22,7 @@
 <p align="center">
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <a href="README.ja.md">日本語</a> | <strong>简体中文</strong>
 </p>
-<!-- README-CANONICAL-REVISION: sha256=14d310870b6a22cd25ad348b0f1857804d6094e2eb906ca25c098d33654326f3; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=0784d5846c7fbcdb1f1f43127cc8aa61eaa3e968f0ab9fdc38e200e138ed8526; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **错误的 2FA 验证码也能登录。退出登录后，复制的会话令牌依然有效。而两个测试都通过了。** 这是我们在两个开源项目的本地副本中故意弄坏功能后得到的结果；加强后的测试都已被合并（[看看我们弄坏了什么](#false-green-是什么样子)）。
 
@@ -35,7 +35,7 @@
   <sub><a href="https://gitnation.com/contents/green-isnt-proof-verifying-ai-generated-react-e2e-tests">React Day Berlin 2026 演讲</a><br /><a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">Green Isn’t Proof: Verifying AI-Generated React E2E Tests</a></sub>
 </p>
 
-**false green 测试**指的是，即使它所命名的行为已经损坏，测试仍然通过的端到端测试（也称为 always-passing test 或 vacuous assertion）。`e2e-skills` 提供三个面向 Playwright 和 Cypress 端到端（E2E）测试的开源 skill，已在 Claude Code 和 Codex 上测试，也可以通过 skills CLI 安装到 50 多种其他 AI 编程 agent，另附一个免费的命令行 scanner。它们帮你找出测试集中的 false green 测试，并协助编写和修复能发现这类故障的测试。每条发现都写给 agent 直接处理：包含行号、证据和修复方法。
+如果要验证的功能出了问题，测试却仍然通过，就会出现 **false green**。`e2e-skills` 提供三个用于 Playwright 和 Cypress 端到端（E2E）测试的开源技能，以及一个无需 AI 即可在本地运行的扫描器。这些技能已在 Claude Code 和 Codex 上验证过，也可以通过 skills CLI 安装到其他 50 多种编程智能体中。每条审查意见都包含具体行号、判断依据和修改建议。
 
 <p align="center"><a href="https://www.kimi.ai/resources/software-testing-skills"><img src="docs/assets/kimi-software-testing-skills.png" alt="Kimi 官方网站的《AI Software Testing Skills for Smarter QA Automation》中收录的 e2e-skills" width="100%" /></a></p>
 
@@ -43,16 +43,16 @@
   <sub>已收录于 Kimi 官方网站的《AI Software Testing Skills for Smarter QA Automation》页面。</sub>
 </p>
 
-- **我们在开源 E2E 测试中找到了 350 多个疑似 false green**（[都是哪些情况](docs/roadmap.md#suspected-cases)）。
+- **我们从开源 E2E 测试中选取了 248 个疑似 false green 的案例，确认了其中 241 个。** 其中 5 个案例需要先修复测试才能运行。（[查看验证方法](docs/roadmap.md#suspected-cases)）
 - **它们很常见。** 在我们调查的 998 个公开仓库中，8.3% 存在检验登录、支付或数据删除等关键流程的 false green 测试（[测量方法](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)）。
 - **重要问题排得更靠前。** 在对 20 个仓库的 40 次审查中，审查 skill 有 28 次把已知漏洞列入前三，不使用 skill 的同一 agent 只有 12 次，成本相近（[测量方法](docs/benchmarks/reviewer-short-skill-20261224.md)）。
 - **scanner 不需要 AI。** 它在本地或 CI 中找出不可能失败的检查，相同的代码得到相同的结果。在我们的测量中，3.12.0 的速度是 3.11.0 的 2 到 3 倍（[变更记录](CHANGELOG.md)）。
-- **维护者合并了这些修复。** 这些发现促成了 23 个已合并的 pull request，涉及 Storybook、code-server、Strapi、Vaultwarden 和 Ghost 等项目（[详情](#merged-upstream-fixes)）。
+- **维护者合并了这些修复。** 这些发现促成了 24 个已合并的 pull request，涉及 Storybook、code-server、Strapi、Vaultwarden 和 Ghost 等项目（[详情](#merged-upstream-fixes)）。
 - **我们的 lint 规则已收录于 `eslint-plugin-playwright` 和 `eslint-plugin-cypress`。** Playwright 规则 `no-unnecessary-assertions` 能找出永远不会失败的检查，在推荐配置中默认启用（[#470](https://github.com/mskelton/eslint-plugin-playwright/pull/470)）。同名的 Cypress 规则可按需启用（[#400](https://github.com/cypress-io/eslint-plugin-cypress/pull/400)）。
 
-## 30 秒扫描 Playwright 和 Cypress 测试
+## 用一条命令检查 Playwright 和 Cypress 测试
 
-无需安装，不改动项目，只读（Node.js 22+）：
+使用 Node.js 22 或更高版本即可在项目根目录运行以下命令，无需单独安装。扫描器不会修改文件，也不会运行测试。扫描时间取决于测试规模。
 
 ```bash
 npx --yes --package=@voidmatcha/e2e-skills-scanner@3.12.1 e2e-skills scan tests/ --format text
@@ -79,7 +79,7 @@ Read https://github.com/voidmatcha/e2e-skills/blob/v3.12.1/SETUP.md, set up e2e-
 
 开启一个新的 agent 会话，用平常的话提出请求。
 
-**审查测试**用 `e2e-reviewer`：在提交 pull request 之前，或者测试由 agent 编写时使用。
+提交 PR 前，或在智能体写完测试后，用 `e2e-reviewer` **审查测试**。
 
 ```text
 Review my Playwright tests in tests/e2e with e2e-reviewer.
@@ -87,7 +87,7 @@ Review my Playwright tests in tests/e2e with e2e-reviewer.
 
 先从一个 pull request 或一个文件夹开始：在提示词中写明目标，审查就又快又省。
 
-**修复失败的测试**用 `e2e-debugger`：测试在 CI 或本地失败时使用。
+如果测试在本地或 CI 中失败，用 `e2e-debugger` **修复失败的测试**。
 
 ```text
 This test is failing, fix it.
@@ -95,7 +95,7 @@ This test is failing, fix it.
 
 **让 agent 修复测试？** 把[测试编写备忘](docs/test-authoring-memo.md#the-memo)添加到 `AGENTS.md` 或 `CLAUDE.md`，可以减少它改动产品代码的情况。Playwright healer 修改产品代码的次数从 16 次中的 16 次降到 Claude 0 次、Codex 1 次（[测量](docs/test-authoring-memo.md#failure-handling)）。
 
-**生成测试**用 `playwright-test-generator`：新功能需要测试覆盖时使用（需先完成一次性的[项目设置](docs/installation.md#manual-generator-setup)）。
+要**生成 Playwright 测试**，请先按[Playwright 官方智能体配置指南](docs/installation.md#manual-generator-setup)设置 planner 和 generator 两个智能体以及 `playwright-test` MCP 服务器。每个项目只需配置一次，之后就可以用 `playwright-test-generator` 为新功能编写测试。
 
 ```text
 Generate Playwright E2E coverage for apps/web/e2e.
@@ -165,7 +165,7 @@ scanner 寻找第二组这样的代码形态。第一组需要读代码来判断
 | 你想要 | Skill | 你得到 | 工作方式 |
 | --- | --- | --- | --- |
 | 审查 Playwright 或 Cypress 测试，或一个 PR | [`e2e-reviewer`](skills/e2e-reviewer/SKILL.md) | 按 P0/P1/P2 排列的问题，每条附证据和修复建议；对 PR 区分新增、恶化和已有问题 | 默认只读，仅在被要求时应用修复 |
-| 修复失败或不稳定的测试 | [`e2e-debugger`](skills/e2e-debugger/SKILL.md) | 原因（FLAKY、APP-REGRESSION、TEST-DEFECT-FIXED、ENV 或 UNCLEAR）；确认是测试缺陷时给出只改测试的安全修复，不稳定时给出供你审查的修复建议 | 经一次确认后将测试重跑 3 次；从不修改产品代码，也不削弱断言 |
+| 修复失败或不稳定的测试 | [`e2e-debugger`](skills/e2e-debugger/SKILL.md) | 原因（FLAKY、APP-REGRESSION、TEST-DEFECT-FIXED、ENV 或 UNCLEAR）；确认是测试缺陷时给出只改测试的安全修复，不稳定时给出供你审查的修复建议 | 关闭自动重试后将测试重跑 3 次；从不修改产品代码，也不削弱断言 |
 | 生成 Playwright 测试 | [`playwright-test-generator`](skills/playwright-test-generator/SKILL.md) | 根据实际页面编写的新 spec，并经过扫描和运行 | 在获批的本地 origin 上打开浏览器；写入测试文件 |
 | 不通过 agent 直接扫描 | `e2e-skills scan` | 无需安装目标项目 package 即可得到已确认的问题和待审查的候选 | 只读 |
 
@@ -175,7 +175,9 @@ P0 表示测试在功能损坏时仍能通过；P1 涉及可靠性或诊断；P2
 
 ## 已合入上游的修复
 
-使用 `e2e-skills` 以及由维护者进行的审查促成了 **23 个合入上游的 PR**，涉及项目的 GitHub star 合计 **578,879**（GitHub API 快照：2026-10-20 至 2026-12-26）。
+使用 `e2e-skills` 以及由维护者进行的审查促成了 **24 个合入上游的 PR**，涉及项目的 GitHub star 合计 **633,551**（GitHub API 快照：2026-12-29）。
+
+在 [Apache Airflow #79841](https://github.com/apache/airflow/pull/79841) 中，即使变量值存错、描述丢失，导入测试也能通过。现在测试会通过 API 重新读取并核对这两个字段。
 
 > "You are hitting pre-existing failures now that the test is actually being executed."
 > （Rancher Desktop 维护者，[rancher-sandbox/rancher-desktop#10557](https://github.com/rancher-sandbox/rancher-desktop/issues/10557#issuecomment-4879976727)）
@@ -184,11 +186,11 @@ star 最多的 5 个项目：
 
 | 仓库 | GitHub Stars | PR | 已修复模式 |
 | --- | ---: | --- | --- |
-| Storybook | ★91.3k | [storybookjs/storybook#34141](https://github.com/storybookjs/storybook/pull/34141) | Playwright 操作缺失 `await`，且未验证可见性查询的返回值 |
-| code-server | ★79.7k | [coder/code-server#7845](https://github.com/coder/code-server/pull/7845) | Focused test 泄漏、没有 matcher 的 `expect`、被丢弃的可见性读取 |
-| Strapi | ★73.3k | [strapi/strapi#26630](https://github.com/strapi/strapi/pull/26630) | 被丢弃的导航/状态检查 |
-| Vaultwarden | ★73.3k | [dani-garcia/vaultwarden#8140](https://github.com/dani-garcia/vaultwarden/pull/8140) | 未在服务器端验证错误的密码和验证码、恢复后的登录以及已移除的联系人 |
-| Ghost | ★55.6k | [TryGhost/Ghost#28712](https://github.com/TryGhost/Ghost/pull/28712) | Promise 值的禁用状态断言 |
+| Storybook | ★92.1k | [storybookjs/storybook#34141](https://github.com/storybookjs/storybook/pull/34141) | Playwright 操作缺失 `await`，且未验证可见性查询的返回值 |
+| code-server | ★80.1k | [coder/code-server#7845](https://github.com/coder/code-server/pull/7845) | Focused test 泄漏、没有 matcher 的 `expect`、被丢弃的可见性读取 |
+| Strapi | ★73.7k | [strapi/strapi#26630](https://github.com/strapi/strapi/pull/26630) | 被丢弃的导航/状态检查 |
+| Vaultwarden | ★73.5k | [dani-garcia/vaultwarden#8140](https://github.com/dani-garcia/vaultwarden/pull/8140) | 未在服务器端验证错误的密码和验证码、恢复后的登录以及已移除的联系人 |
+| Ghost | ★56.1k | [TryGhost/Ghost#28712](https://github.com/TryGhost/Ghost/pull/28712) | Promise 值的禁用状态断言 |
 
 见[完整贡献记录](docs/roadmap.md#merged)。
 
@@ -226,7 +228,7 @@ scanner 不使用模型，因此没有模型费用。token 用量、大型测试
 
 ### 它会运行我的测试或修改我的代码吗？
 
-reviewer 默认只读；debugger 会先给出确切的测试命令并询问一次，且只修改测试文件。generator 只运行它自己写的 spec，运行时验证只在你要求时才运行（[详情](docs/faq.md#does-it-run-my-tests-or-change-my-code)，[安全](SECURITY.md)）。
+reviewer 默认只读；debugger 只修改测试文件。除非你已要求或批准运行测试，否则它会在运行前列出具体的测试命令并征求一次确认。generator 只运行它自己写的 spec，运行时验证只在你要求时才运行（[详情](docs/faq.md#does-it-run-my-tests-or-change-my-code)，[安全](SECURITY.md)）。
 
 **更多问题**（英文）：[如何审查 AI 编写的测试](docs/review-ai-generated-e2e-tests.md)、[我的测试能发现 bug 吗](docs/do-my-e2e-tests-catch-bugs.md)、[Playwright E2E 测试的 mutation testing](docs/do-my-e2e-tests-catch-bugs.md#is-this-mutation-testing)、[找出总是通过的测试的 linter](docs/faq.md#is-there-a-linter-for-tests-that-always-pass)、[用 AI agent 调试 flaky 测试](docs/debug-flaky-e2e-tests-with-ai-agent.md)、[Claude Code 与 Codex skill 对比](docs/claude-code-codex-skills-for-playwright-cypress.md)、[FAQ](docs/faq.md)
 

@@ -42,7 +42,13 @@ THIN_MAX_BYTES = 2500
 # Source-contract comparison against Playwright 1.64.0 aligns layout/titles and
 # leaves execution/repair with the parent. Retained separately as
 # postrelease-20261021/generator-official-alignment-v1; no quality lift claimed.
-THIN_SHA256 = "4dff3e824f42681e99b0673b6ed22be99885863d1605bacf7246b57ccec6a798"
+# Partial updates extend the same rule to fields on one record (generator
+# eval 59, reviewer eval 384). In the Secutils de101803 tag-only replay,
+# the tag persisted but the stored value was lost in 3/3 base runs and
+# preserved in 3/3 patched runs. This compares checks, not model performance.
+# Eval 60 and reviewer evals 385-387 cover exact outcomes and removal.
+# Three-engine development probes compare assertions, not agent quality.
+THIN_SHA256 = "2ecaf19422f4a92f7466f604188341a69d06c9a88d9b970a023e21f7225f7105"
 
 EVAL_DIR = ROOT / "scripts/evals/skills/playwright-test-generator"
 ALLOWED_TOP_LEVEL = {"SKILL.md", "references", "agents", "LICENSE", "NOTICE"}

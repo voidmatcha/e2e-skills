@@ -355,20 +355,20 @@ restore "$file"
 # table. Reviewer-informed maintenance is deliberately tracked separately.
 file="docs/roadmap.md"
 backup "$file"
-mutate "$file" "**Merged:** 23 upstream PRs" "**Merged:** 24 upstream PRs"
+mutate "$file" "**Merged:** 24 upstream PRs" "**Merged:** 25 upstream PRs"
 assert_fails \
   "Check 1e — roadmap merged summary matches table rows" \
-  "Merged summary count 24 does not match 23 table rows"
+  "Merged summary count 25 does not match 24 table rows"
 restore "$file"
 
 # Case 2g: an open maintenance cleanup must not inflate the false-green
 # campaign's In-review count.
 file="docs/roadmap.md"
 backup "$file"
-mutate "$file" "**In review:** 10 active/open upstream PRs" "**In review:** 11 active/open upstream PRs"
+mutate "$file" "**In review:** 11 active/open upstream PRs" "**In review:** 12 active/open upstream PRs"
 assert_fails \
   "Check 1e — roadmap maintenance stays outside in-review count" \
-  "In review summary count 11 does not match 10 table rows"
+  "In review summary count 12 does not match 11 table rows"
 restore "$file"
 
 # Case 2h: every PR in the README merged-fixes table must be a merged entry in
@@ -396,10 +396,10 @@ restore "$file"
 # Case 2i: the badge is a public count claim and must follow the roadmap table.
 file="README.md"
 backup "$file"
-mutate "$file" "merged_PRs-23-" "merged_PRs-24-"
+mutate "$file" "merged_PRs-24-" "merged_PRs-25-"
 assert_fails \
   "Check 1e — README merged badge matches roadmap" \
-  "README.md merged badge 24 does not match roadmap 23"
+  "README.md merged badge 25 does not match roadmap 24"
 restore "$file"
 
 # Case 2j: the benchmark status repeats the merged-fix count and must not drift.
@@ -407,11 +407,11 @@ file="benchmarks/STATUS.md"
 backup "$file"
 mutate \
   "$file" \
-  "Findings have contributed to **23 merged upstream PRs**" \
-  "Findings have contributed to **24 merged upstream PRs**"
+  "Findings have contributed to **24 merged upstream PRs**" \
+  "Findings have contributed to **25 merged upstream PRs**"
 assert_fails \
   "Check 1e — benchmark status merged count matches roadmap" \
-  "benchmarks/STATUS.md merged count 24 does not match roadmap 23"
+  "benchmarks/STATUS.md merged count 25 does not match roadmap 24"
 restore "$file"
 
 # Case 2k: even a coordinated 6 -> 7 count change cannot classify the ToolJet
@@ -435,8 +435,8 @@ end = next(
 lines.insert(end - 1, row)
 text = "\n".join(lines) + "\n"
 text = text.replace(
-    "**In review:** 10 active/open upstream PRs",
     "**In review:** 11 active/open upstream PRs",
+    "**In review:** 12 active/open upstream PRs",
     1,
 )
 path.write_text(text, encoding="utf-8")
@@ -477,17 +477,17 @@ restore "$file"
 # bound to the roadmap just like the canonical README badge.
 file="README.ko.md"
 backup "$file"
-mutate "$file" "merged_PRs-23-" "merged_PRs-24-"
+mutate "$file" "merged_PRs-24-" "merged_PRs-25-"
 assert_fails \
   "Check 1e — localized merged badge matches roadmap" \
-  "README.ko.md merged badge 24 does not match roadmap 23"
+  "README.ko.md merged badge 25 does not match roadmap 24"
 restore "$file"
 
 # Case 2n: translated visible prose must not drift while its badge stays
 # correct. The localized merged-fix claim is part of the public count surface.
 file="README.ko.md"
 backup "$file"
-mutate "$file" "PR **23건이" "PR **24건이"
+mutate "$file" "PR **24건이" "PR **25건이"
 assert_fails \
   "Check 1e — localized merged prose matches roadmap" \
   "README.ko.md merged prose counts"
@@ -499,8 +499,8 @@ file="docs/roadmap.md"
 backup "$file"
 mutate \
   "$file" \
-  "- **Merged:** 23 upstream PRs accepted in real projects." \
-  $'- **Merged:** 23 upstream PRs accepted in real projects.\n- **Merged:** 24 upstream PRs accepted in real projects.'
+  "- **Merged:** 24 upstream PRs accepted in real projects." \
+  $'- **Merged:** 24 upstream PRs accepted in real projects.\n- **Merged:** 25 upstream PRs accepted in real projects.'
 assert_fails \
   "Check 1e — roadmap summary must be unique" \
   "expected exactly one Merged summary count, found 2"
@@ -922,7 +922,7 @@ unset LANGUAGE_BAD_FILE
 # Case 15: README i18n structural parity — a translation losing a section must fail.
 file="README.ko.md"
 backup "$file"
-mutate "$file" "## skill 설치" "###skill-설치-변조"
+mutate "$file" "## Claude Code와 Codex에 skill 설치하기" "###skill-설치-변조"
 assert_fails "README i18n parity — section drift in README.ko.md" "README i18n parity: README.ko.md has"
 restore "$file"
 
@@ -1001,7 +1001,7 @@ backup "$file"
 mutate "$file" "([자세히](#merged-upstream-fixes))" ""
 assert_fails \
   "README i18n parity — localized merged-fixes proof link stays above first example" \
-  "README i18n parity: README.ko.md merge된 upstream 수정 link must appear before false green의 모습"
+  "README i18n parity: README.ko.md upstream에 merge된 테스트 수정 사례 link must appear before 기능이 고장 나도 통과하는 테스트 사례"
 restore "$file"
 
 # The anchor must stay on the merged-fixes heading itself.
