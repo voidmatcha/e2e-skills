@@ -2,7 +2,7 @@
 
 A read-only check of Playwright and Cypress tests. It needs Node.js 22+, runs no tests and uses no model. It reports confirmed findings and candidates that a person or [`e2e-reviewer`](../skills/e2e-reviewer/SKILL.md) should judge.
 
-The commands below pin `3.13.0` and work after that version is published.
+The commands below pin `3.13.0` for reproducible scans.
 
 ## Run with npx
 
@@ -81,9 +81,19 @@ The JSON gets a `reviewView`. `changedLines.indexes` points at the findings whos
 - **`INCOMPLETE`** (exit 2) means some code could not be decided, for example because an import could not be followed. Findings are still listed. Each diagnostic names its file and line and marks a gap, not a defect.
 - **P0 candidates** fail a run only under `--fail-on p0-candidate` or the equivalent environment setting. For example, an empty or logging-only `catch` can swallow the test's own `throw` (`#3`). Check whether the test can still fail when the condition is wrong.
 - **P2 review hints** never fail a run. If “deletes a card” ends with a click on Delete (`#2`, `unverified-final-removal`), verify that the card existed, wait for any list refresh and check that the same card is gone. The scanner includes returned clicks and boxed steps, skips explicit actionability trials and ignores checks in sibling suites.
-- The policy is `E2E_SMELL_FAIL_ON` when set, otherwise `p0`; `--fail-on` overrides it. An invalid policy exits 2.
 
 When the scanner cannot tell who owns `expect` or `page`, it still lists three written shapes as candidates: a Locator checked with `toBeTruthy()`, `toBeDefined()` or `not.toBeNull()` (`#4f`), a matcher that is never called (`#8c`), and a web-first assertion without `await` (`#15`). The scan stays `INCOMPLETE`.
+
+### Choose when the CLI fails
+
+| `--fail-on` | Findings that cause exit 1 |
+| --- | --- |
+| `p0` (default) | Confirmed P0 findings |
+| `p0-candidate` | Confirmed P0 findings and P0 candidates |
+| `any` | Confirmed findings of any severity |
+| `none` | None. Incomplete scans can still exit 2. |
+
+A scan with only a P0 candidate exits 0 under `any` and 1 under `p0-candidate` if analysis completes. The [GitHub Action](github-action.md) accepts `p0`, `p0-candidate` and `none`. The CLI flag overrides `E2E_SMELL_FAIL_ON`. An invalid policy exits 2.
 
 ### Accept unresolved code in CI
 
@@ -93,7 +103,9 @@ When the scanner cannot tell who owns `expect` or `page`, it still lists three w
 
 The scanner follows relative imports, `test.extend` fixtures, page objects built with `new C(page)`, workspace packages declared by the project root, and `tsconfig` or `jsconfig` `paths`. A value it cannot prove stays unresolved instead of being guessed.
 
-- If a single-file scan reports `import-outside-scope` or `import-out-of-scope`, try the smallest approved directory containing the test and its helper. For example, scan `e2e/` for `e2e/specs/cart.spec.ts` and `e2e/helpers/cart.ts`. Review excluded imports manually. Judging an exported helper by its callers requires every importer in scope.
+- For `import-missing`, check the relative path first. If a sparse checkout omitted the helper, restore only the approved source at the same revision and scan again. A wider scan cannot recover absent files. After restoring a file, check which diagnostics remain. The scanner may still be unable to trace a fixture or helper. Keep those results `INCOMPLETE`.
+- If only a `.d.ts` declaration exists, check whether the test uses the import at runtime. Use `import type` only for types, and check the project's emitted JavaScript for changes. With `verbatimModuleSyntax`, switching to `import type` can remove an import that runs side effects.
+- If a single-file scan reports `import-outside-scope` or `import-out-of-scope`, try the smallest approved directory containing the test and its helper. For example, scan `e2e/` for `e2e/specs/cart.spec.ts` and `e2e/helpers/cart.ts`. Compare both reports on the same test revision. Recheck any finding that disappears or changes severity or confirmation status against the helper and its callers. Review excluded imports manually. Judging an exported helper by its callers requires every importer in scope.
 - `--trust-module <specifier>=<path>` (repeatable) maps a package name, such as an internal library that re-exports Playwright's `test` and `expect`, to one source file inside the scan root. The report lists each mapping in `trustedModules`.
 
 ### Reports

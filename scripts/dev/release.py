@@ -205,7 +205,12 @@ def verify_tag(root, tag, check_runs=None):
         for run in check_runs:
             if run["name"] not in latest or run["id"] > latest[run["name"]]["id"]:
                 latest[run["name"]] = run
-        bad = [name for name in REQUIRED_CHECKS if latest.get(name, {}).get("conclusion") != "success"]
+        bad = []
+        for name in REQUIRED_CHECKS:
+            run = latest.get(name)
+            conclusion = "missing" if run is None else (run.get("conclusion") or "pending")
+            if conclusion != "success":
+                bad.append(f"{name} [{conclusion}]")
         if bad:
             raise ReleaseError("CI has not passed on this commit: " + ", ".join(bad))
     print(f"{tag} is one commit on main and matches the package version")

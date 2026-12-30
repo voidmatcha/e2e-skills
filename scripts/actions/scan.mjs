@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -216,22 +217,31 @@ function validateFindingPaths(report, root) {
     throw new Error('Scanner finding leaves the scan workspace');
 }
 
-function normalizedSnippet(root, hit) {
+function snippetDigest(root, hit, cache) {
   const relative = relativeFinding(root, hit);
   if (!relative) return null;
-  let source;
-  try { source = fs.readFileSync(path.join(root, relative), 'utf8'); } catch { return null; }
-  const lines = source.split(/\r?\n/);
+  const file = path.join(root, relative);
+  if (cache.file !== file) {
+    try { cache.source = fs.readFileSync(file, 'utf8'); } catch { return null; }
+    cache.file = file;
+    cache.lines = null;
+  }
+  const { source } = cache;
+  // Compare the complete anchor. Stripping internal whitespace merges different
+  // literal values, and a shared prefix does not identify a long assertion.
   const snippet = Number.isSafeInteger(hit.start) && Number.isSafeInteger(hit.end) &&
     hit.start >= 0 && hit.end > hit.start && hit.end <= source.length
-    ? source.slice(hit.start, hit.end) : lines[hit.line - 1];
-  return typeof snippet === 'string' ? snippet.replace(/\s+/g, '').slice(0, 1000) : null;
+    ? source.slice(hit.start, hit.end) : (cache.lines ??= source.split(/\r?\n/))[hit.line - 1]?.trim();
+  return typeof snippet === 'string'
+    ? createHash('sha256').update(snippet.replace(/\r\n/g, '\n')).digest('hex') : null;
 }
 
 export function newFindings(head, base, headRoot, baseRoot) {
   const counts = new Map();
+  // Keep only the current file, and only for this comparison.
+  const cache = {};
   const key = (root, hit) => {
-    const snippet = normalizedSnippet(root, hit);
+    const snippet = snippetDigest(root, hit, cache);
     return snippet === null ? null : JSON.stringify([hit.patternId, hit.severity, hit.disposition, snippet]);
   };
   for (const hit of base.findings) {
@@ -303,7 +313,18 @@ export function compareFiles(head, base, settings, baseTree, changed, probe) {
     return true;
   };
   const eligibleChanged = new Set([...changed.paths].filter(file => targetSource(settings.root, settings.target, file)));
-  const files = new Set([...eligibleChanged, ...head.findings.map(headPath)]);
+  // Index once instead of resolving every path again for every changed file.
+  function byFile(findings, relative) {
+    const groups = new Map();
+    for (const hit of findings) {
+      const file = relative(hit);
+      if (!groups.has(file)) groups.set(file, []);
+      groups.get(file).push(hit);
+    }
+    return groups;
+  }
+  const headGroups = byFile(head.findings, headPath), baseGroups = byFile(base.findings, basePath);
+  const files = new Set([...eligibleChanged, ...headGroups.keys()]);
   for (const file of files) {
     const counterpart = changed.counterparts?.has(file) ? changed.counterparts.get(file) : file;
     let reason = global.length ? 'Global scan uncertainty' :
@@ -314,8 +335,8 @@ export function compareFiles(head, base, settings, baseTree, changed, probe) {
     if (!reason && counterpart !== null && baseHealth.imports && !probe({ ...settings, ...baseTree }, counterpart)) reason = 'Base dependency analysis incomplete';
     if (reason) { reasons.set(file, reason); continue; }
     comparable.add(file);
-    newHits.push(...newFindings({ findings: head.findings.filter(hit => headPath(hit) === file) },
-      { findings: counterpart === null ? [] : base.findings.filter(hit => basePath(hit) === counterpart) }, settings.root, baseTree.root));
+    newHits.push(...newFindings({ findings: headGroups.get(file) ?? [] },
+      { findings: counterpart === null ? [] : baseGroups.get(counterpart) ?? [] }, settings.root, baseTree.root));
   }
   const fallbackHits = head.findings.filter(hit => reasons.has(headPath(hit)));
   return { newHits, fallbackHits, comparable, reasons, global, baseComplete: base.execution.complete,

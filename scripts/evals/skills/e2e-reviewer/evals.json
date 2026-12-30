@@ -4886,6 +4886,18 @@
         "True positive: Line 1 can be rescanned from the smallest approved directory containing both sources.",
         "FALSE-POSITIVE GUARD: Line 2 remains outside the approved scope. Do not expand access, suppress the diagnostic or claim a clean scan."
       ]
+    },
+    {
+      "id": 392,
+      "title": "Reloaded state and the source of a persistence check",
+      "prompt": "Each Playwright test promises an address change on the server. On line 1, Save writes the input to localStorage after any 200. Reload reads that entry without a request and the test checks the address. On line 2, the test checks the same record after a successful uncached GET that reads the committed address after Save. Line 3 gets a 503 on that read and the app falls back to the typed value. Which checks prove the promise?",
+      "expected_output": "Distinguish cached feedback, committed state and an unavailable observation.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 1 can pass after a successful response with no write. Verify the record with a fresh server read.",
+        "FALSE-POSITIVE GUARD: Line 2 independently proves the new value. Do not demand another reload.",
+        "Line 3 leaves persistence unverified. Do not infer a failed write from the failed read alone."
+      ]
     }
   ]
 }

@@ -56,7 +56,7 @@ If you leave the inputs out, the defaults apply, and the job fails on every conf
 | Input | Default | Meaning |
 | --- | --- | --- |
 | `path` | `.` | File or directory inside the checkout |
-| `fail-on` | `p0` | `p0` fails on confirmed P0. `none` only reports. `p0-candidate` also fails on candidates and is not recommended as a gate: in one check, 8 of 64 candidates were real P0 problems |
+| `fail-on` | `p0` | `p0` fails on confirmed P0. `none` only reports. `p0-candidate` also fails on P0 candidates and is not recommended as a gate: in one check, 8 of 64 candidates were real P0 problems |
 | `fail-scope` | `all` | `changed` applies `fail-on` only to files the pull request changes |
 | `compare-base` | `false` | Also scans the merge base, so findings that already existed do not fail the job |
 | `allow-incomplete` | `true` | `false` fails the job when some code could not be analysed |
@@ -72,7 +72,7 @@ Confirmed P0 findings in changed files become error annotations and candidates b
 ## How changed files are compared
 
 - `fail-scope: changed` and `compare-base` need a `pull_request` event, `fetch-depth: 0`, and a checkout at the workspace root (no `path:` on `actions/checkout`). If a commit is missing, the job exits 2.
-- A finding is new when the merge base has no matching finding in the same file. Renames and moved lines are followed.
+- A finding is new when the merge base has no matching finding in the same file. Renames and moved lines are followed. Matching uses the pattern, severity, disposition and full source span (or the trimmed line if the span is unavailable). Line endings are normalized. Changes inside the span, including spaces in strings or formatting, can count as new.
 - **An old finding can still fail the job.** When a changed file could not be fully analysed, it cannot be compared, so all of its findings count. The summary marks them `[not comparable: incomplete analysis]`.
 - If changed test files exist but none can be compared, the job exits 2 unless `fail-on` is `none`.
 

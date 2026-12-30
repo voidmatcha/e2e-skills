@@ -136,20 +136,36 @@ test('MCP handshake/pagination lists tools only and reaps child', async () => {
   assert.deepEqual(await setup.mcpTools(server.command, f.project, f.env, 3000), new Set(['planner_setup_page', 'generator_write_test'])); await reaped(server.pid);
   assert.deepEqual(fs.readFileSync(server.transcript, 'utf8').trim().split('\n').map(line => JSON.parse(line).method), ['initialize','notifications/initialized','tools/list','tools/list']);
 });
+// The timer includes starting Node. Require evidence of the requested failure
+// so a slow launch cannot pass a test intended to exercise a server response.
+const mcpDeadline = 1500;
 test('MCP timeout and oversized output fail closed and reap child', async () => {
-  for (const body of ['', "process.stdout.write('x'.repeat(5*1024*1024));"]) {
-    const f = fixture(), server = fakeMcp(f, body), start = Date.now(); await assert.rejects(setup.mcpTools(server.command, f.project, f.env, 200)); assert.ok(Date.now()-start<4000); await reaped(server.pid);
+  for (const [body, expected] of [
+    ['', /tool discovery timed out/],
+    ["process.stdout.write('x'.repeat(5*1024*1024));", /output exceeded its limit/],
+  ]) {
+    const f = fixture(), server = fakeMcp(f, body), start = Date.now();
+    await assert.rejects(setup.mcpTools(server.command, f.project, f.env, mcpDeadline), expected);
+    assert.ok(Date.now() - start < 4000);
+    await reaped(server.pid);
+    assert.equal(JSON.parse(fs.readFileSync(server.transcript, 'utf8').trim()).method, 'initialize');
   }
 });
 test('MCP invalid catalog, malformed reply and repeated cursor fail closed', async () => {
-  for (const result of [{ tools: 'invalid' }, { tools: [{ name: 42 }] }, { tools: [], nextCursor: 'repeat' }]) {
-    const f = fixture(), server = fakeMcp(f, `if(message.method==='initialize')respond(message.id,{capabilities:{}});else if(message.method==='tools/list')respond(message.id,${JSON.stringify(result)});`); await assert.rejects(setup.mcpTools(server.command, f.project, f.env, 3000)); await reaped(server.pid);
+  for (const [result, expected] of [
+    [{ tools: 'invalid' }, /invalid MCP tool catalog/],
+    [{ tools: [{ name: 42 }] }, /invalid MCP tool entry/],
+    [{ tools: [], nextCursor: 'repeat' }, /invalid MCP pagination/],
+  ]) {
+    const f = fixture(), server = fakeMcp(f, `if(message.method==='initialize')respond(message.id,{capabilities:{}});else if(message.method==='tools/list')respond(message.id,${JSON.stringify(result)});`);
+    await assert.rejects(setup.mcpTools(server.command, f.project, f.env, 3000), expected);
+    await reaped(server.pid);
   }
 });
 test('MCP backpressure uses shared deadline even when server never reads requests', async () => {
   const f = fixture(), script = path.join(f.root, 'backpressure.cjs'), pid = path.join(f.root, 'pid');
   put(script, `const fs=require('fs');fs.writeFileSync(${JSON.stringify(pid)},String(process.pid));process.stdout.write(JSON.stringify({id:1,result:{capabilities:{}}})+'\\n');for(let id=2;id<102;id++)process.stdout.write(JSON.stringify({id,result:{tools:[],nextCursor:String(id)+'\\0'.repeat(4093)}})+'\\n');setInterval(()=>{},1000);`);
-  const start = Date.now(); await assert.rejects(setup.mcpTools([process.execPath, script], f.project, f.env, 300), /timed out|pagination/); assert.ok(Date.now()-start<4000); await reaped(pid);
+  const start = Date.now(); await assert.rejects(setup.mcpTools([process.execPath, script], f.project, f.env, mcpDeadline), /timed out|pagination/); assert.ok(Date.now()-start<4000); await reaped(pid);
 });
 test('symlinked parent, generated symlink and failed installer never write project config', async () => {
   const f = fixture(), outside = path.join(f.root, 'outside'); fs.mkdirSync(outside); fs.symlinkSync(outside, path.join(f.project, '.codex'));
@@ -177,9 +193,18 @@ test('custom Claude directory fails', async () => {
   await assert.rejects(setup.main(['--host', 'claude', '--dry-run'], { cleanEnv: () => ({ ...f.env, CLAUDE_CONFIG_DIR: path.join(f.home, 'custom') }) }), /custom CLAUDE_CONFIG_DIR/);
 });
 test('MCP spawn failure, malformed JSON and protocol error do not hang or echo server secrets', async () => {
-  const f = fixture(); await assert.rejects(setup.mcpTools([path.join(f.root, 'absent')], f.project, f.env, 200));
-  for (const body of ["process.stdout.write('not JSON\\n');", "process.stdout.write(JSON.stringify({id:message.id,error:{message:'secret'}})+'\\n');"]) {
-    const server = fakeMcp(f, body); await assert.rejects(setup.mcpTools(server.command, f.project, f.env, 200), error => !error.message.includes('secret')); await reaped(server.pid);
+  const f = fixture();
+  await assert.rejects(setup.mcpTools([path.join(f.root, 'absent')], f.project, f.env, mcpDeadline), { code: 'ENOENT' });
+  for (const [body, expected] of [
+    ["process.stdout.write('not JSON\\n');", SyntaxError],
+    ["process.stdout.write(JSON.stringify({id:message.id,error:{message:'secret'}})+'\\n');", /MCP returned a protocol error/],
+  ]) {
+    const server = fakeMcp(f, body);
+    await assert.rejects(setup.mcpTools(server.command, f.project, f.env, mcpDeadline), error => {
+      assert.doesNotMatch(error.message, /secret/);
+      return expected === SyntaxError ? error instanceof SyntaxError : expected.test(error.message);
+    });
+    await reaped(server.pid);
   }
 });
 test('MCP cleanup terminates its descendants after group leader exits', async () => {

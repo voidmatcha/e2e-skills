@@ -99,3 +99,36 @@ test('all node-specific action diagnostics carry a nonempty source span',()=>{
     assert.equal(item.length,36);
   }
 });
+
+test('positional values alone cannot carry force even when the receiver is unresolved', () => {
+  for (const call of ["page.locator('x').fill(data)", "page.locator('x').type(text)", "page.locator('x').press(key)",
+    "page.locator('x').click('button')", "page.locator('x').click(10, 20)", "page.locator('x').fill('input', 'value')"]) {
+    const result = run(header + 'page=custom; await ' + call + ';\n});');
+    assert.deepEqual(result.diagnostics, [], call);
+    assert.deepEqual(result.findings, [], call);
+  }
+});
+
+test('possible action options on an unknown receiver still need provenance', () => {
+  for (const call of ["page.locator('x').click({force:true})", "page.locator('x').click('selector', opts)",
+    "page.locator('x').type('x', opts)", "page.locator('x').fill('input', data, {force:true})",
+    "page.locator('x').click(10,20,{force:true})", "page.locator('x').fill(...args)"]) {
+    const result = run(header + 'page=custom; await ' + call + ';\n});');
+    assert.ok(result.diagnostics.length, call);
+    assert.deepEqual(result.findings, [], call);
+  }
+});
+
+test('positional action still reports an unresolved test framework', () => {
+  const result = run("const {test}=require('/external/runner');\n" +
+    "test('x',async({page})=>{const editor=page.getByRole('textbox'); await editor.fill(value);});");
+  assert.equal(result.findings.length, 0);
+  assert.equal(result.diagnostics.length, 1);
+  assert.equal(result.diagnostics[0].message, 'unsupported package/path alias: /external/runner');
+});
+
+test('zero arguments always exclude force, including unpinned runners', () => {
+  const result = run("const {test}=require('/external/runner');\n" +
+    "test('x',async({page})=>{await page.getByRole('button').click();});");
+  assert.deepEqual(result, { findings: [], diagnostics: [] });
+});

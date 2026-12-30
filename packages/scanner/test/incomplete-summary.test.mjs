@@ -164,3 +164,13 @@ test('missing and forbidden imports do not recommend widening the scan', () => {
   assert.match(groups.find(group => group.code === 'import-missing').hint, /missing relative/);
   for (const group of groups) assert.doesNotMatch(group.hint, /smallest.*directory/);
 });
+
+test('missing imports distinguish sparse checkout recovery from expanding the scan', () => {
+  const { groups: [missing] } = incompleteSummary([
+    { detector: 'importSnapshot', code: 'import-missing', file: '/root/cart.spec.ts' },
+  ]);
+  assert.match(missing.hint, /sparse checkout/i);
+  assert.match(missing.hint, /same revision/);
+  assert.match(missing.hint, /not checked/);
+  assert.match(missing.hint, /remaining diagnostics/);
+});

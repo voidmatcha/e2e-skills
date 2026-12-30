@@ -26,7 +26,7 @@ const CODE_HINTS = {
   'no-files-analysed': 'Spec files exist under the scan root but none was analysed (every file matched an exclusion); scan the directory that holds the specs or review them manually. Nothing was checked.',
   'excluded-spec': 'A TypeScript spec sits under build/, out/ or coverage/, which the scanner excludes as generated output; move authored specs out of those directories or review them manually. They were not checked.',
   'import-unpinned': 'Use a resolvable source import inside the pinned project, or an explicit --trust-module declaration for a reviewed package entry; imported behavior was not checked.',
-  'import-missing': 'Restore the missing relative source import or correct its path, then re-scan; the importing behavior was not checked.',
+  'import-missing': 'Check the missing relative import. If a sparse checkout omitted the helper, restore the approved file at the same revision and rescan. Review remaining diagnostics. The imported behavior was not checked.',
   'import-extension-unsupported': 'Move test-relevant helper behavior to a supported JS/TS source import or review the unsupported import manually; its effect was not checked.',
   'binding-mutable': 'Use an immutable, source-visible framework binding and remove writes/aliases only when behavior permits; verify the runtime identity.',
   'type-unsupported': 'Show a runtime-proven framework receiver instead of relying on a type annotation alone; verify the actual value.',
