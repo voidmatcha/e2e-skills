@@ -98,8 +98,8 @@
       "sha256": "ae160970e18eeb2fd5d5ab21f3cbe580901897419bf03d9a5e153e701e6c36a1"
     },
     "src/incomplete-summary.mjs": {
-      "bytes": 8376,
-      "sha256": "741f7eee89edf56fc0d443bd5e89700c118f9ee863b6164d543b85c3ae547bc6"
+      "bytes": 8507,
+      "sha256": "a7aca2e058f6019f126087b93f729ff815daa4c47406b906601c2ce513e5911e"
     },
     "src/inventory.mjs": {
       "bytes": 16394,
@@ -1208,10 +1208,10 @@
     },
     {
       "output": "src/incomplete-summary.mjs",
-      "output_sha256": "741f7eee89edf56fc0d443bd5e89700c118f9ee863b6164d543b85c3ae547bc6",
+      "output_sha256": "a7aca2e058f6019f126087b93f729ff815daa4c47406b906601c2ce513e5911e",
       "rewrite": null,
       "source": "src/incomplete-summary.mjs",
-      "source_sha256": "741f7eee89edf56fc0d443bd5e89700c118f9ee863b6164d543b85c3ae547bc6"
+      "source_sha256": "a7aca2e058f6019f126087b93f729ff815daa4c47406b906601c2ce513e5911e"
     },
     {
       "output": "src/inventory.mjs",
