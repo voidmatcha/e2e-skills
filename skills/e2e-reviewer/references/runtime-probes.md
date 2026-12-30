@@ -576,6 +576,12 @@ and phase provenance. Unrelated failures, missing observation, missing evidence,
 or source drift cannot establish detection or survival. Preserve inconclusive
 runs, correct only an evidenced setup problem, and use a fresh output directory.
 
+When two assertions share a line, match the native failure to the intended
+expression using the column or another unique locator. Check the reported
+values against that same error. If the source excerpt and failure frame point
+to different assertions or the match is ambiguous, retain the raw verdict
+and report the proposed fix as unverified.
+
 Attach the plan/digest, exact commands, native reports, observer raw artifacts,
 source hashes, retained workspace paths, and limitations to `Runtime evidence`.
 For changed tests, retain the Phase 0 requirement and causal test diff. A

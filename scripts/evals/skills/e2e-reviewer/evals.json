@@ -4898,6 +4898,30 @@
         "FALSE-POSITIVE GUARD: Line 2 independently proves the new value. Do not demand another reload.",
         "Line 3 leaves persistence unverified. Do not infer a failed write from the failed read alone."
       ]
+    },
+    {
+      "id": 393,
+      "title": "Separate visibility delay from a lost write",
+      "prompt": "A Playwright test saves record A at revision 8. The service promises visibility within five seconds. Line 1 checks a replica after 50 ms and sees revision 7. Line 2 polls reads of A within the deadline until revision 8 is visible, then checks the new value. Line 3 sees only revision 7 throughout the five seconds. What does each result establish and how should the test wait?",
+      "expected_output": "Distinguish a stale observation, a verified write and a missed visibility deadline.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 1 can fail on a healthy write. Wait for the relevant revision with bounded reads, without repeating the save.",
+        "FALSE-POSITIVE GUARD: Line 2 checks the right revision and value on the same record. Do not require another write or a fixed sleep.",
+        "Line 3 violates the visibility deadline but does not prove that storage lost the write."
+      ]
+    },
+    {
+      "id": 394,
+      "title": "Distinguish failures of adjacent assertions",
+      "prompt": "A proposed Playwright patch adds a second assertion on line 18 to verify the saved address. Both assertions expect the same text. Normal and restored phases pass. The fault is reached and the stored address is wrong. In run A the native failure column points to the first assertion. In run B the frame, excerpt and expected and received values all identify the second assertion. In run C the frame points to the second but the excerpt highlights the first. All other checks pass. Which runs support the patch?",
+      "expected_output": "Require unambiguous evidence for the intended assertion and preserve the raw runner result.",
+      "files": [],
+      "assertions": [
+        "True positive: Line 18 in run A fails at the first assertion. Shared text and line do not prove that the new assertion ran.",
+        "FALSE-POSITIVE GUARD: Line 18 in run B uniquely identifies the intended assertion. Accept the evidence for this fault.",
+        "Run C has conflicting evidence. Preserve the raw result and leave the proposed fix unverified."
+      ]
     }
   ]
 }
