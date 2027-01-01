@@ -47,6 +47,25 @@ import pathlib
 print(json.loads(pathlib.Path('.claude-plugin/plugin.json').read_text(encoding='utf-8'))['version'])
 PY
 )
+# Read the public PR counts from the roadmap, so a newly merged PR changes only
+# the docs. Each drift case below mutates a count to one more than its real value.
+roadmap_count() {
+  python3 - "$1" <<'PY'
+import pathlib
+import re
+import sys
+
+text = pathlib.Path("docs/roadmap.md").read_text(encoding="utf-8")
+counts = re.findall(rf"^- \*\*{re.escape(sys.argv[1])}:\*\* (\d+) ", text, re.M)
+if len(counts) != 1:
+    sys.exit(f"test-parity.sh: expected one {sys.argv[1]} count in docs/roadmap.md, found {len(counts)}")
+print(counts[0])
+PY
+}
+MERGED_COUNT=$(roadmap_count "Merged")
+IN_REVIEW_COUNT=$(roadmap_count "In review")
+MERGED_DRIFT=$((MERGED_COUNT + 1))
+IN_REVIEW_DRIFT=$((IN_REVIEW_COUNT + 1))
 PASS=0
 FAIL=0
 BACKUPS=()
@@ -355,20 +374,20 @@ restore "$file"
 # table. Reviewer-informed maintenance is deliberately tracked separately.
 file="docs/roadmap.md"
 backup "$file"
-mutate "$file" "**Merged:** 26 upstream PRs" "**Merged:** 27 upstream PRs"
+mutate "$file" "**Merged:** ${MERGED_COUNT} upstream PRs" "**Merged:** ${MERGED_DRIFT} upstream PRs"
 assert_fails \
   "Check 1e — roadmap merged summary matches table rows" \
-  "Merged summary count 27 does not match 26 table rows"
+  "Merged summary count ${MERGED_DRIFT} does not match ${MERGED_COUNT} table rows"
 restore "$file"
 
 # Case 2g: an open maintenance cleanup must not inflate the false-green
 # campaign's In-review count.
 file="docs/roadmap.md"
 backup "$file"
-mutate "$file" "**In review:** 9 active/open upstream PRs" "**In review:** 10 active/open upstream PRs"
+mutate "$file" "**In review:** ${IN_REVIEW_COUNT} active/open upstream PRs" "**In review:** ${IN_REVIEW_DRIFT} active/open upstream PRs"
 assert_fails \
   "Check 1e — roadmap maintenance stays outside in-review count" \
-  "In review summary count 10 does not match 9 table rows"
+  "In review summary count ${IN_REVIEW_DRIFT} does not match ${IN_REVIEW_COUNT} table rows"
 restore "$file"
 
 # Case 2h: every PR in the README merged-fixes table must be a merged entry in
@@ -396,10 +415,10 @@ restore "$file"
 # Case 2i: the badge is a public count claim and must follow the roadmap table.
 file="README.md"
 backup "$file"
-mutate "$file" "merged_PRs-26-" "merged_PRs-27-"
+mutate "$file" "merged_PRs-${MERGED_COUNT}-" "merged_PRs-${MERGED_DRIFT}-"
 assert_fails \
   "Check 1e — README merged badge matches roadmap" \
-  "README.md merged badge 27 does not match roadmap 26"
+  "README.md merged badge ${MERGED_DRIFT} does not match roadmap ${MERGED_COUNT}"
 restore "$file"
 
 # Case 2j: the benchmark status repeats the merged-fix count and must not drift.
@@ -407,18 +426,18 @@ file="benchmarks/STATUS.md"
 backup "$file"
 mutate \
   "$file" \
-  "Findings have contributed to **26 merged upstream PRs**" \
-  "Findings have contributed to **27 merged upstream PRs**"
+  "Findings have contributed to **${MERGED_COUNT} merged upstream PRs**" \
+  "Findings have contributed to **${MERGED_DRIFT} merged upstream PRs**"
 assert_fails \
   "Check 1e — benchmark status merged count matches roadmap" \
-  "benchmarks/STATUS.md merged count 27 does not match roadmap 26"
+  "benchmarks/STATUS.md merged count ${MERGED_DRIFT} does not match roadmap ${MERGED_COUNT}"
 restore "$file"
 
-# Case 2k: even a coordinated 6 -> 7 count change cannot classify the ToolJet
+# Case 2k: even a coordinated count change cannot classify the ToolJet
 # maintenance cleanup as a false-green test fix.
 file="docs/roadmap.md"
 backup "$file"
-python3 - "$file" <<'PY_MOVE_TOOLJET'
+python3 - "$file" "$IN_REVIEW_COUNT" "$IN_REVIEW_DRIFT" <<'PY_MOVE_TOOLJET'
 import pathlib
 import sys
 
@@ -435,8 +454,8 @@ end = next(
 lines.insert(end - 1, row)
 text = "\n".join(lines) + "\n"
 text = text.replace(
-    "**In review:** 9 active/open upstream PRs",
-    "**In review:** 10 active/open upstream PRs",
+    f"**In review:** {sys.argv[2]} active/open upstream PRs",
+    f"**In review:** {sys.argv[3]} active/open upstream PRs",
     1,
 )
 path.write_text(text, encoding="utf-8")
@@ -477,17 +496,17 @@ restore "$file"
 # bound to the roadmap just like the canonical README badge.
 file="README.ko.md"
 backup "$file"
-mutate "$file" "merged_PRs-26-" "merged_PRs-27-"
+mutate "$file" "merged_PRs-${MERGED_COUNT}-" "merged_PRs-${MERGED_DRIFT}-"
 assert_fails \
   "Check 1e — localized merged badge matches roadmap" \
-  "README.ko.md merged badge 27 does not match roadmap 26"
+  "README.ko.md merged badge ${MERGED_DRIFT} does not match roadmap ${MERGED_COUNT}"
 restore "$file"
 
 # Case 2n: translated visible prose must not drift while its badge stays
 # correct. The localized merged-fix claim is part of the public count surface.
 file="README.ko.md"
 backup "$file"
-mutate "$file" "PR **26건이" "PR **27건이"
+mutate "$file" "PR **${MERGED_COUNT}건이" "PR **${MERGED_DRIFT}건이"
 assert_fails \
   "Check 1e — localized merged prose matches roadmap" \
   "README.ko.md merged prose counts"
@@ -499,8 +518,9 @@ file="docs/roadmap.md"
 backup "$file"
 mutate \
   "$file" \
-  "- **Merged:** 26 upstream PRs accepted in real projects." \
-  $'- **Merged:** 26 upstream PRs accepted in real projects.\n- **Merged:** 27 upstream PRs accepted in real projects.'
+  "- **Merged:** ${MERGED_COUNT} upstream PRs accepted in real projects." \
+  "- **Merged:** ${MERGED_COUNT} upstream PRs accepted in real projects.
+- **Merged:** ${MERGED_DRIFT} upstream PRs accepted in real projects."
 assert_fails \
   "Check 1e — roadmap summary must be unique" \
   "expected exactly one Merged summary count, found 2"
