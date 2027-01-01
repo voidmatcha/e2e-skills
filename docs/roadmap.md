@@ -1,11 +1,11 @@
 # Upstream contributions
 
-Pull requests that fix tests in open-source projects, and what happened to them. They show that maintainers accepted specific fixes. They are cases we chose, not a measure of how accurate the skills are. Merged and in-review lists were checked against GitHub on 2026-12-29; star counts date from when each row was added.
+Pull requests that fix tests in open-source projects, and what happened to them. They show that maintainers accepted specific fixes. They are cases we chose, not a measure of how accurate the skills are. Merged and in-review lists were checked against GitHub on 2027-01-01; star counts date from when each row was added.
 
 ## Cadence and status
 
-- **Merged:** 24 upstream PRs accepted in real projects.
-- **In review:** 11 active/open upstream PRs.
+- **Merged:** 26 upstream PRs accepted in real projects.
+- **In review:** 9 active/open upstream PRs.
 - **Suspected cases:** over 350 identified, 248 investigated and 241 confirmed ([what they are](#suspected-cases)).
 
 This list is kept by hand and leaves out some pull requests, such as those that closed without a merge. Two lint rules are counted separately: `no-unnecessary-assertions` in [eslint-plugin-playwright](https://github.com/mskelton/eslint-plugin-playwright/pull/470) and in [eslint-plugin-cypress](https://github.com/cypress-io/eslint-plugin-cypress/pull/400).
@@ -18,6 +18,7 @@ Selected merged PRs below are sorted roughly by repository recognition, not chro
 |------------|----|----|---------------|--------|
 | Storybook | ★90.4k | [storybookjs/storybook#34141](https://github.com/storybookjs/storybook/pull/34141) | Missing `await` on `fill()` / `blur()`, discarded `isVisible()` checks | Playwright promises must be awaited, and `isVisible()` is a point-in-time query, not a web-first assertion. |
 | code-server | ★78.1k | [coder/code-server#7845](https://github.com/coder/code-server/pull/7845) | `it.only` silently skipped tests for months, plus matcher-less `expect()`, dangling locators, and one-shot visibility reads | Focused-test leaks remove coverage without failing CI; weak checks hide inside the green suite. |
+| Apache Superset | ★76.2k | [apache/superset#48853](https://github.com/apache/superset/pull/48853) | Both mobile filter tests skipped because the sample dashboard had no filters, and the drawer check accepted any open drawer | Use data that has the feature, and check the drawer's contents, not just that something opened. |
 | Strapi | ★72.5k | [strapi/strapi#26630](https://github.com/strapi/strapi/pull/26630) | Discarded `isVisible()` / `isHidden()` / `isEnabled()` reads and unawaited clicks | Discarded boolean reads assert nothing, even when they look like the test's main contract. |
 | Vaultwarden | ★73.3k | [dani-garcia/vaultwarden#8140](https://github.com/dani-garcia/vaultwarden/pull/8140) | Wrong Send password, wrong authenticator code, recovery-code login and a removed emergency contact were not checked against the server | For a security feature, test the refusal as well as the success. |
 | Ghost | ★54.1k | [TryGhost/Ghost#28712](https://github.com/TryGhost/Ghost/pull/28712) | Promise-valued disabled-state checks passed without proving button state | Async state checks need awaited web-first assertions. |
@@ -29,6 +30,7 @@ Selected merged PRs below are sorted roughly by repository recognition, not chro
 | Element Web | ★13.2k | [element-hq/element-web#32801](https://github.com/element-hq/element-web/pull/32801) | Always-passing assertions, unawaited checks, `toBeAttached()` misuse, dead code | Static review can find tests that pass while proving nothing in large E2E suites. |
 | FiftyOne | ★10.8k | [voxel51/fiftyone#7851](https://github.com/voxel51/fiftyone/pull/7851) | Duplicate-name error asserted via locator definition instead of visible UI state | A defined locator proves nothing; assert the error the user actually sees. |
 | Carbon Design System | ★9.2k | [carbon-design-system/carbon#22564](https://github.com/carbon-design-system/carbon/pull/22564) | `expect(locator).toBeTruthy()` used as CSS-state verification | Locator truthiness never proves an element exists or is visible. |
+| Headlamp | ★7.9k | [kubernetes-sigs/headlamp#9819](https://github.com/kubernetes-sigs/headlamp/pull/9819) | The next-page test checked only the pagination caption, so it passed while the table still showed the first page | Check that the rows change, not only the caption. |
 | Rancher Desktop | ★7.2k | [rancher-sandbox/rancher-desktop#10557](https://github.com/rancher-sandbox/rancher-desktop/pull/10557) | `getByText(...).not.toBeNull()` checks replaced with web-first visible assertions for the WSL integration names | A Locator is never `null`; assert the names are actually visible to the user. |
 | MUI X | ★5.8k | [mui/mui-x#22982](https://github.com/mui/mui-x/pull/22982) | Always-true Locator null check replaced with a real date-time cell edit assertion | Locator objects are never `null`; assert user-visible state instead. |
 | Apache Zeppelin | ★6.7k | [apache/zeppelin#5180](https://github.com/apache/zeppelin/pull/5180) | `toBeGreaterThanOrEqual(0)` and `toBeAttached()` on static elements always passed; `if (isVisible) { expect() }` silently skipped | An assertion that cannot fail is not coverage, and a guarded assertion removes coverage without failing. |
@@ -45,12 +47,10 @@ Selected merged PRs below are sorted roughly by repository recognition, not chro
 
 | Repository | ★ | PR | Status | Anti-pattern family |
 |------------|----|----|--------|---------------------|
-| Apache Superset | ★76.2k | [apache/superset#48853](https://github.com/apache/superset/pull/48853) | Open | Mobile dashboard tests could skip the filter or accept any open drawer. Check the Country filter in the drawer. |
 | TanStack Router | ★14.7k | [TanStack/router#7616](https://github.com/TanStack/router/pull/7616) | Open | Always-passing E2E assertions and missing awaits. |
 | Rocket.Chat | ★46.1k | [RocketChat/Rocket.Chat#41792](https://github.com/RocketChat/Rocket.Chat/pull/41792) | Open | Imported users and rooms were never asserted in the import e2e tests. |
 | Cal.com | ★51.1k | [calcom/cal.diy#30807](https://github.com/calcom/cal.diy/pull/30807) | Open | The change-password test ended at the 200 response; it now signs in with the new password. |
 | Payload | ★46.4k | [payloadcms/payload#20479](https://github.com/payloadcms/payload/pull/20479) | Open | Bulk delete checked how many rows were left, not which ones. |
-| Headlamp | ★7.8k | [kubernetes-sigs/headlamp#9819](https://github.com/kubernetes-sigs/headlamp/pull/9819) | Open | Pagination checked the caption, not that the rows changed. |
 | Mission Control | ★6.6k | [builderz-labs/mission-control#1049](https://github.com/builderz-labs/mission-control/pull/1049) | Open | A test named for a 409 also accepted a 200. |
 | Kan | ★6.2k | [kanbn/kan#896](https://github.com/kanbn/kan/pull/896) | Open | Removing a member checked the list, not that access ended. |
 | Apache HBase | ★5.6k | [apache/hbase#9005](https://github.com/apache/hbase/pull/9005) | Open | Website navigation and sidebar tests lacked assertions. |

@@ -11,7 +11,7 @@
   <a href="https://claude.com/product/claude-code"><img alt="Claude Code" src="https://img.shields.io/badge/Claude_Code-compatible-D97757?style=flat-square&labelColor=black&logo=anthropic&logoColor=white"></a>
   <a href="https://github.com/openai/codex"><img alt="Codex" src="https://img.shields.io/badge/Codex-compatible-412991?style=flat-square&labelColor=black&logo=openai&logoColor=white"></a>
   <a href="https://playwright.dev"><img alt="Playwright | Cypress" src="https://img.shields.io/badge/Playwright_%7C_Cypress-supported-2EAD33?style=flat-square&labelColor=black&logo=playwright&logoColor=white"></a>
-  <a href="#merged-upstream-fixes"><img alt="Merged PRs" src="https://img.shields.io/badge/merged_PRs-24-1FC07C?style=flat-square&labelColor=black&logo=github"></a>
+  <a href="#merged-upstream-fixes"><img alt="Merged PRs" src="https://img.shields.io/badge/merged_PRs-26-1FC07C?style=flat-square&labelColor=black&logo=github"></a>
   <a href="https://github.com/vercel-labs/skills#supported-agents"><img alt="Installs into 50+ agents" src="https://img.shields.io/badge/installs_into-50%2B_agents-37B0E6?style=flat-square&labelColor=black"></a>
   <a href="https://www.npmjs.com/package/@voidmatcha/e2e-skills-scanner"><img alt="npm downloads" src="https://img.shields.io/npm/dm/%40voidmatcha%2Fe2e-skills-scanner?style=flat-square&label=npm&labelColor=black&color=CB3837&logo=npm"></a>
   <a href="https://www.skills.sh/voidmatcha/e2e-skills"><img alt="Installs on skills.sh" src="https://img.shields.io/badge/skills.sh_installs-1k%2B-1FC07C?style=flat-square&labelColor=black"></a>
@@ -23,7 +23,7 @@
 <a href="README.md">English</a> | <strong>한국어</strong> | <a href="README.ja.md">日本語</a> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=2784e56b665a0a340eebcb136d125fb95bd59cdde3e4aa3806ea20ee455a7cc3; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=4e355a44cd7c0752f52a6b53a326364433d4120b8a75e7f6de9e68eb33569e4c; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **틀린 2FA 코드로도 로그인됐습니다. 로그아웃한 뒤에도 복사해 둔 세션 토큰이 살아 있었습니다. 그런데도 테스트는 모두 통과했습니다.** 오픈소스 프로젝트 두 곳의 로컬 사본에서 일부러 기능을 고장 내 확인한 결과이며, 강화한 테스트는 두 곳 모두 merge됐습니다. ([무엇을 고장 냈는지 보기](#기능이-고장-나도-통과하는-테스트-사례))
 
@@ -48,7 +48,7 @@
 - **흔합니다.** 공개 저장소 998곳을 조사했더니 8.3%에 로그인, 결제, 데이터 삭제 같은 핵심 흐름의 false-green 테스트가 있었습니다. ([측정 방법](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep))
 - **중요한 문제를 위로 올립니다.** 저장소 20곳을 40번 리뷰했을 때, 리뷰 skill은 이미 알고 있던 허점을 상위 3개 안에 28번 올렸습니다. skill이 없는 같은 agent는 12번이었고, 비용은 비슷했습니다. ([측정 방법](docs/benchmarks/reviewer-short-skill-20261224.md))
 - **scanner에는 AI가 필요 없습니다.** 실패할 수 없는 검사를 로컬이나 CI에서 찾아 주고, 같은 코드에는 같은 결과를 냅니다. 측정에서 3.12.0은 3.11.0보다 2~3배 빨랐습니다. ([변경 기록](CHANGELOG.md))
-- **오픈소스 프로젝트에서 수정안을 받아들였습니다.** Storybook, code-server, Strapi, Vaultwarden, Ghost 등에서 리뷰를 바탕으로 보낸 PR을 총 24건 merge했습니다. ([자세히](#merged-upstream-fixes))
+- **오픈소스 프로젝트에서 수정안을 받아들였습니다.** Storybook, code-server, Apache Superset, Strapi, Vaultwarden 등에서 리뷰를 바탕으로 보낸 PR을 총 26건 merge했습니다. ([자세히](#merged-upstream-fixes))
 - **직접 만든 lint 규칙이 `eslint-plugin-playwright`와 `eslint-plugin-cypress`에 들어갔습니다.** Playwright용 `no-unnecessary-assertions`는 절대 실패할 수 없는 검사를 잡아내며, 권장 설정에서 기본으로 켜집니다. ([#470](https://github.com/mskelton/eslint-plugin-playwright/pull/470)) 같은 이름의 Cypress 규칙은 직접 켜서 쓸 수 있습니다. ([#400](https://github.com/cypress-io/eslint-plugin-cypress/pull/400))
 
 ## 명령 하나로 Playwright와 Cypress 테스트 점검하기
@@ -176,7 +176,7 @@ P0은 기능이 제대로 동작하지 않아도 테스트가 통과할 수 있�
 
 ## upstream에 merge된 테스트 수정 사례
 
-`e2e-skills`와 프로젝트 관리자의 리뷰를 바탕으로 작성한 PR **24건이 upstream에 merge됐습니다**. 해당 프로젝트의 GitHub star는 2026-12-29 기준 총 **633,551개**입니다. (GitHub API 집계)
+`e2e-skills`와 프로젝트 관리자의 리뷰를 바탕으로 작성한 PR **26건이 upstream에 merge됐습니다**. 해당 프로젝트의 GitHub star는 2027-01-01 기준 총 **717,863개**입니다. (GitHub API 집계)
 
 [Apache Airflow #79841](https://github.com/apache/airflow/pull/79841)에서는 변수 값이 잘못 저장되고 설명이 사라져도 가져오기 테스트가 통과했습니다. 이제 API로 값과 설명을 다시 읽어 확인합니다.
 
@@ -188,10 +188,10 @@ star가 가장 많은 5곳은 다음과 같습니다.
 | 저장소 | GitHub Stars | PR | 수정한 패턴 |
 | --- | ---: | --- | --- |
 | Storybook | ★92.1k | [storybookjs/storybook#34141](https://github.com/storybookjs/storybook/pull/34141) | Playwright 동작 호출의 `await` 누락, 화면 표시 여부를 조회한 뒤 결과를 확인하지 않음 |
-| code-server | ★80.1k | [coder/code-server#7845](https://github.com/coder/code-server/pull/7845) | focused test 유출, matcher 없는 `expect`, 화면 표시 여부를 조회한 뒤 결과를 사용하지 않음 |
+| code-server | ★80.2k | [coder/code-server#7845](https://github.com/coder/code-server/pull/7845) | focused test 유출, matcher 없는 `expect`, 화면 표시 여부를 조회한 뒤 결과를 사용하지 않음 |
+| Apache Superset | ★76.2k | [apache/superset#48853](https://github.com/apache/superset/pull/48853) | 필터 테스트를 건너뛰거나, 다른 서랍이 열려도 통과함 |
 | Strapi | ★73.7k | [strapi/strapi#26630](https://github.com/strapi/strapi/pull/26630) | 사용하지 않는 탐색 및 상태 확인 |
-| Vaultwarden | ★73.5k | [dani-garcia/vaultwarden#8140](https://github.com/dani-garcia/vaultwarden/pull/8140) | 틀린 비밀번호와 코드, 복구 후 로그인, 삭제한 연락처를 서버 기준으로 확인하지 않음 |
-| Ghost | ★56.1k | [TryGhost/Ghost#28712](https://github.com/TryGhost/Ghost/pull/28712) | 비활성화 상태를 확인하면서 Promise의 결과를 기다리지 않음 |
+| Vaultwarden | ★73.6k | [dani-garcia/vaultwarden#8140](https://github.com/dani-garcia/vaultwarden/pull/8140) | 틀린 비밀번호와 코드, 복구 후 로그인, 삭제한 연락처를 서버 기준으로 확인하지 않음 |
 
 [전체 기여 기록](docs/roadmap.md#merged)을 참고해 주세요.
 

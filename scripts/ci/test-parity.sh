@@ -355,20 +355,20 @@ restore "$file"
 # table. Reviewer-informed maintenance is deliberately tracked separately.
 file="docs/roadmap.md"
 backup "$file"
-mutate "$file" "**Merged:** 24 upstream PRs" "**Merged:** 25 upstream PRs"
+mutate "$file" "**Merged:** 26 upstream PRs" "**Merged:** 27 upstream PRs"
 assert_fails \
   "Check 1e — roadmap merged summary matches table rows" \
-  "Merged summary count 25 does not match 24 table rows"
+  "Merged summary count 27 does not match 26 table rows"
 restore "$file"
 
 # Case 2g: an open maintenance cleanup must not inflate the false-green
 # campaign's In-review count.
 file="docs/roadmap.md"
 backup "$file"
-mutate "$file" "**In review:** 11 active/open upstream PRs" "**In review:** 12 active/open upstream PRs"
+mutate "$file" "**In review:** 9 active/open upstream PRs" "**In review:** 10 active/open upstream PRs"
 assert_fails \
   "Check 1e — roadmap maintenance stays outside in-review count" \
-  "In review summary count 12 does not match 11 table rows"
+  "In review summary count 10 does not match 9 table rows"
 restore "$file"
 
 # Case 2h: every PR in the README merged-fixes table must be a merged entry in
@@ -396,10 +396,10 @@ restore "$file"
 # Case 2i: the badge is a public count claim and must follow the roadmap table.
 file="README.md"
 backup "$file"
-mutate "$file" "merged_PRs-24-" "merged_PRs-25-"
+mutate "$file" "merged_PRs-26-" "merged_PRs-27-"
 assert_fails \
   "Check 1e — README merged badge matches roadmap" \
-  "README.md merged badge 25 does not match roadmap 24"
+  "README.md merged badge 27 does not match roadmap 26"
 restore "$file"
 
 # Case 2j: the benchmark status repeats the merged-fix count and must not drift.
@@ -407,11 +407,11 @@ file="benchmarks/STATUS.md"
 backup "$file"
 mutate \
   "$file" \
-  "Findings have contributed to **24 merged upstream PRs**" \
-  "Findings have contributed to **25 merged upstream PRs**"
+  "Findings have contributed to **26 merged upstream PRs**" \
+  "Findings have contributed to **27 merged upstream PRs**"
 assert_fails \
   "Check 1e — benchmark status merged count matches roadmap" \
-  "benchmarks/STATUS.md merged count 25 does not match roadmap 24"
+  "benchmarks/STATUS.md merged count 27 does not match roadmap 26"
 restore "$file"
 
 # Case 2k: even a coordinated 6 -> 7 count change cannot classify the ToolJet
@@ -435,8 +435,8 @@ end = next(
 lines.insert(end - 1, row)
 text = "\n".join(lines) + "\n"
 text = text.replace(
-    "**In review:** 11 active/open upstream PRs",
-    "**In review:** 12 active/open upstream PRs",
+    "**In review:** 9 active/open upstream PRs",
+    "**In review:** 10 active/open upstream PRs",
     1,
 )
 path.write_text(text, encoding="utf-8")
@@ -477,17 +477,17 @@ restore "$file"
 # bound to the roadmap just like the canonical README badge.
 file="README.ko.md"
 backup "$file"
-mutate "$file" "merged_PRs-24-" "merged_PRs-25-"
+mutate "$file" "merged_PRs-26-" "merged_PRs-27-"
 assert_fails \
   "Check 1e — localized merged badge matches roadmap" \
-  "README.ko.md merged badge 25 does not match roadmap 24"
+  "README.ko.md merged badge 27 does not match roadmap 26"
 restore "$file"
 
 # Case 2n: translated visible prose must not drift while its badge stays
 # correct. The localized merged-fix claim is part of the public count surface.
 file="README.ko.md"
 backup "$file"
-mutate "$file" "PR **24건이" "PR **25건이"
+mutate "$file" "PR **26건이" "PR **27건이"
 assert_fails \
   "Check 1e — localized merged prose matches roadmap" \
   "README.ko.md merged prose counts"
@@ -499,8 +499,8 @@ file="docs/roadmap.md"
 backup "$file"
 mutate \
   "$file" \
-  "- **Merged:** 24 upstream PRs accepted in real projects." \
-  $'- **Merged:** 24 upstream PRs accepted in real projects.\n- **Merged:** 25 upstream PRs accepted in real projects.'
+  "- **Merged:** 26 upstream PRs accepted in real projects." \
+  $'- **Merged:** 26 upstream PRs accepted in real projects.\n- **Merged:** 27 upstream PRs accepted in real projects.'
 assert_fails \
   "Check 1e — roadmap summary must be unique" \
   "expected exactly one Merged summary count, found 2"
