@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Fixed a crash in the `#5a` check when a call omits an argument whose default is not a literal. The gate is now reported as unresolved.
+
 ## [3.13.0] - 2026-12-29
 
 - The scanner gives a nonblocking P2 hint when a test promises deletion but ends with a click (`#2`). Swallowing the test’s own `throw` in an empty or logging-only `catch` is a P0 candidate (`#3`). Only the `p0-candidate` policy can fail CI on it.

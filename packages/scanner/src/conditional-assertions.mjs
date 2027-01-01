@@ -661,6 +661,10 @@ export function conditionalAssertions(bytes, filename, { scope } = {}) {
         const argument = call.arguments.length > index ? unwrap(call.arguments[index]) : null;
         let value = argument ? literalValue(argument) : undefined;
         if (value === undefined && declaration.initializer) value = literalValue(declaration.initializer);
+        if (value === STATIC && !argument) {
+          diagnostic(statement, '#5a gate on an omitted argument whose default is not a literal');
+          return null;
+        }
         // A caller may pass its own static value, e.g. a literal-row loop variable.
         if (value === STATIC && ts.isIdentifier(argument) && depth < 4) {
           const passed = staticDomain(argument, call, depth + 1);

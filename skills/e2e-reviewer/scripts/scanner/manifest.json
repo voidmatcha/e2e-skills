@@ -42,8 +42,8 @@
       "sha256": "10f1f4f126c4b484cc76eaa09349666c93de443cb507d6f942e5860e6f8c89c4"
     },
     "src/conditional-assertions.mjs": {
-      "bytes": 156226,
-      "sha256": "db813d3c26682c73364b4201fa6f8fc5496c5cfd54173cb4f65a252246379218"
+      "bytes": 156403,
+      "sha256": "45c4abf9b91adc0e1fb7e64dca276d80ed9b16e52a98faa6a1158abb69078ff2"
     },
     "src/config-context.mjs": {
       "bytes": 19290,
@@ -1110,10 +1110,10 @@
     },
     {
       "output": "src/conditional-assertions.mjs",
-      "output_sha256": "db813d3c26682c73364b4201fa6f8fc5496c5cfd54173cb4f65a252246379218",
+      "output_sha256": "45c4abf9b91adc0e1fb7e64dca276d80ed9b16e52a98faa6a1158abb69078ff2",
       "rewrite": null,
       "source": "src/conditional-assertions.mjs",
-      "source_sha256": "db813d3c26682c73364b4201fa6f8fc5496c5cfd54173cb4f65a252246379218"
+      "source_sha256": "45c4abf9b91adc0e1fb7e64dca276d80ed9b16e52a98faa6a1158abb69078ff2"
     },
     {
       "output": "src/config-context.mjs",
