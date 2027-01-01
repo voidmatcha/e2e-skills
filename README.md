@@ -1,6 +1,6 @@
 <h1 align="center">E2E Skills</h1>
 
-<p align="center"><strong>E2E Skills helps you find Playwright and Cypress tests that pass even when a feature breaks.</strong><br />The scanner checks test code without running it. Three skills for Claude Code and Codex help you review, fix and write E2E tests.</p>
+<p align="center"><strong>E2E Skills helps you find Playwright and Cypress tests that pass even when a feature breaks.</strong><br />A scanner checks test code without running it and without AI. A short memo helps coding agents write and repair tests. Three optional skills are included.</p>
 
 <div align="center">
   <a href="docs/assets/false-green-demo.mp4"><img src="docs/assets/false-green-demo.gif" alt="Split screen. Left, what the test sees: logout, two-factor login, a password-protected share and a removed emergency contact all pass. Right, what really happens once each feature is broken: the old session still opens the payslip, a wrong code gets in, a wrong password opens the share, and the removed contact can still ask for the vault. Then e2e-reviewer finds the logout gap, and its suggested test fails until the app is fixed. It ends with two numbers: over 350 suspected false greens found in open source, and 24 merged pull requests." width="100%" /></a>
@@ -34,7 +34,7 @@
   <sub><a href="https://gitnation.com/contents/green-isnt-proof-verifying-ai-generated-react-e2e-tests">Presented at React Day Berlin 2026</a><br /><a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">Green Isn’t Proof: Verifying AI-Generated React E2E Tests</a></sub>
 </p>
 
-A **false-green test** passes even when the behavior it claims to check is broken. `e2e-skills` provides three open-source skills for Playwright and Cypress end-to-end (E2E) testing and a scanner that runs locally without AI. We tested the skills on Claude Code and Codex. You can install them in 50+ other coding agents through the skills CLI. Each review finding includes the line, the evidence and a suggested fix.
+A **false-green test** passes even when the behavior it claims to check is broken. `e2e-skills` is an open-source toolkit for Playwright and Cypress end-to-end (E2E) testing: a scanner that runs locally or in CI without AI, a [memo](docs/test-authoring-memo.md) for the instruction file of your coding agent, and three optional skills. We tested the skills on Claude Code and Codex. You can install them in 50+ other coding agents through the skills CLI.
 
 <p align="center"><a href="https://www.kimi.ai/resources/software-testing-skills"><img src="docs/assets/kimi-software-testing-skills.png" alt="Kimi's official website listing e2e-skills in AI Software Testing Skills for Smarter QA Automation" width="100%" /></a></p>
 
@@ -42,10 +42,10 @@ A **false-green test** passes even when the behavior it claims to check is broke
   <sub>Listed on Kimi's official “AI Software Testing Skills for Smarter QA Automation” page.</sub>
 </p>
 
+- **The scanner needs no AI.** It flags checks that cannot fail, locally or in CI, and gives the same result for the same code. 3.12.0 is two to three times faster than 3.11.0 in our measurements ([changelog](CHANGELOG.md)).
+- **The memo makes agent-written tests catch more.** On small apps we wrote, tests written with an earlier version of it caught 74 of 86 injected failure-path faults instead of 31 of 93 with Claude, and 80 of 92 instead of 12 of 89 with Codex ([method and limits](docs/test-authoring-memo.md#measured-effect-and-limits)).
 - **We confirmed 241 of 248 suspected false greens in a selected sample of open source E2E tests.** In five cases we had to repair the test before it could run. ([How we checked them](docs/roadmap.md#suspected-cases))
 - **They are common.** 8.3% of the 998 public repositories we checked had a false-green test of a critical flow such as sign-in, payments or data deletion ([how we measured](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)).
-- **What matters rises to the top.** In 40 reviews of 20 repositories, the review skill put the known gap in its top three 28 times, against 12 for the same agent without the skill, at similar cost ([how we measured](docs/benchmarks/reviewer-short-skill-20261224.md)).
-- **The scanner needs no AI.** It flags checks that cannot fail, locally or in CI, and gives the same result for the same code. 3.12.0 is two to three times faster than 3.11.0 in our measurements ([changelog](CHANGELOG.md)).
 - **Maintainers merged the fixes.** Our reviews led to 26 merged pull requests in projects such as Storybook, code-server, Apache Superset, Strapi and Vaultwarden ([details](#merged-upstream-fixes)).
 - **Our lint rule ships in `eslint-plugin-playwright` and `eslint-plugin-cypress`.** The Playwright rule, `no-unnecessary-assertions`, catches checks that can never fail and is on in the recommended config ([#470](https://github.com/mskelton/eslint-plugin-playwright/pull/470)). The Cypress rule of the same name is opt-in ([#400](https://github.com/cypress-io/eslint-plugin-cypress/pull/400)).
 
@@ -59,7 +59,20 @@ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills scan tests/
 
 It prints confirmed problems first, then candidates for review. Replace `tests/` with your E2E folder ([scanner guide](docs/scanner-cli.md)).
 
+## Add the memo to your coding agent
+
+The [test-authoring memo](docs/test-authoring-memo.md#the-memo) is about 200 words for `CLAUDE.md` or `AGENTS.md`. It tells the agent to test what happens when the server refuses, and not to make a failing test pass by changing the app or weakening the check. Run the line for your agent from the project root, or copy the text yourself. Add `--dry-run` to see the change first.
+
+```bash
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills guidance --host claude --project . --memo   # CLAUDE.md
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills guidance --host codex --project . --memo    # AGENTS.md
+```
+
+Playwright’s healer changed product code in 16 of 16 repairs without the failure rules in this memo, and in 0 (Claude) and 1 (Codex) of 16 with them ([measurement](docs/test-authoring-memo.md#failure-handling)).
+
 ## Install the skills
+
+The skills are optional: the scanner and the memo work without them. Install them if you want to ask for a review, a repair or new tests in plain language.
 
 ```bash
 npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 --skill '*' -g -a claude-code   # Claude Code
@@ -91,8 +104,6 @@ Start with a pull request or a single folder: name it in the prompt and the revi
 ```text
 This test is failing, fix it.
 ```
-
-**Letting an agent fix tests?** Add the [test-authoring memo](docs/test-authoring-memo.md#the-memo) to `AGENTS.md` or `CLAUDE.md` to keep repairs out of your app. Playwright's healer changed product code in 16 of 16 repairs without its failure rules, and in 0 (Claude) and 1 (Codex) of 16 with them ([measurement](docs/test-authoring-memo.md#failure-handling)).
 
 To **generate Playwright tests**, [set up Playwright’s official agents](docs/installation.md#manual-generator-setup) once per project. You need the planner and generator agents plus the `playwright-test` MCP server. Then use `playwright-test-generator` to write tests for a new feature.
 
@@ -153,7 +164,7 @@ if (signedUrl) expect(new URL(signedUrl).searchParams.get('token')).toBe(SCOPED_
 try { await findMail({ to: user.email }); expect(false).toBeTruthy(); } catch {}
 ```
 
-The scanner looks for code shapes like this second group. For the first group, `e2e-reviewer` reads the code behind the test and asks: if the server answered success and did nothing, would this still pass?
+The scanner looks for code shapes like this second group. The first group needs someone to read the code behind the test and ask: if the server answered success and did nothing, would this still pass? You can put that question to any coding agent; `e2e-reviewer` is built around it.
 
 The catalog describes 24 patterns like these ([catalog](docs/e2e-test-smells.md)).
 
@@ -201,15 +212,15 @@ A false-green test is a test that passes even though the feature it names is bro
 
 ### How do I find Playwright or Cypress tests that pass but test nothing?
 
-Run the scanner above for a fast mechanical pass, then ask `e2e-reviewer` to review the spec folder. The scanner finds shapes such as Locator truthiness checks and assertions behind an `if`; the reviewer reads the test and the code around it to decide whether each one is real.
+Run the scanner above for a fast mechanical pass, then ask your coding agent or `e2e-reviewer` to review the spec folder. The scanner finds shapes such as Locator truthiness checks and assertions behind an `if`; the agent reads the test and the code around it to decide whether each one is real.
 
 <details>
 <summary>Review coverage and execution safety details</summary>
 
 <!-- README-I18N-CONTRACT:CORE-SAFETY:START -->
-The `e2e-reviewer` skill reads each test and asks whether it would still pass if the feature did nothing, then reports P0/P1/P2 findings with the worst harm first. It checks all 24 catalog patterns one by one only when you ask for that audit. The standalone `e2e-skills scan` scanner quickly checks the patterns that fixed rules can decide: it reports mechanically confirmed findings and unconfirmed candidates separately, and the reviewer runs it only when you ask for a scan. `INCOMPLETE` in a scan means part of the code was not analysed, so review that part too.
+The `e2e-reviewer` skill reads each test and asks whether it would still pass if the feature did nothing, then reports P0/P1/P2 findings with the worst harm first. The standalone `e2e-skills scan` scanner quickly checks those of the 24 catalog patterns that fixed rules can decide: it reports mechanically confirmed findings and unconfirmed candidates separately, and the reviewer runs it only when you ask for a scan. `INCOMPLETE` in a scan means part of the code was not analysed, so review that part too.
 
-Assertion-mutation and app-fault probes execute target-controlled code only after you trust the repository and approve the exact command, including its environment and flags. The generator runs the reviewer scanner, then executes only the specs it wrote with the approved project test command.
+The experimental assertion-mutation and app-fault probes in the npm package execute target-controlled code only after you trust the repository and approve the exact command, including its environment and flags. The generator runs the reviewer scanner, then executes only the specs it wrote with the approved project test command.
 
 <!-- README-I18N-CONTRACT:CORE-SAFETY:END -->
 
@@ -221,13 +232,13 @@ Use them together: ESLint plugins flag common test-code mistakes on every commit
 
 ### How accurate is it, and what does a review cost?
 
-It found the known gap in 34 of 40 reviews (85%) and put it in the top three in 28. The same agent without the skill also found 34 but put only 12 in the top three, at similar cost. So the skill saves you from digging through the report for the problem that matters ([how we measured](docs/benchmarks/reviewer-short-skill-20261224.md)).
+In our latest check the review skill found no more gaps than the same agent without it: 71.7% of 20 planted gaps against 73.3%, at $0.69 against $0.56 per review of eight specs. The sample cannot show differences smaller than about 15 points ([method and limits](docs/benchmarks/reviewer-value-20270101.md)). In an [earlier check](docs/benchmarks/reviewer-short-skill-20261224.md) both found 34 of 40 known gaps, and the skill put them in its top three 28 times against 12. We have since cut the skill to one short page; that version has not been measured.
 
 The scanner uses no model, so a scan has no model cost. Token use, results on larger suites and earlier setups are in the [FAQ](docs/faq.md#how-accurate-is-it-and-what-does-a-review-cost).
 
 ### Does it run my tests or change my code?
 
-The reviewer is read-only by default. The debugger edits only test files. Unless you already requested or approved the run, it shows the exact test command and asks once before running it. The generator runs only the specs it wrote, and runtime proofs run only when you ask ([details](docs/faq.md#does-it-run-my-tests-or-change-my-code), [security](SECURITY.md)).
+The reviewer is read-only by default. The debugger edits only test files. Unless you already requested or approved the run, it shows the exact test command and asks once before running it. The generator runs only the specs it wrote ([details](docs/faq.md#does-it-run-my-tests-or-change-my-code), [security](SECURITY.md)).
 
 **More questions:** [how do I review AI-generated tests?](docs/review-ai-generated-e2e-tests.md), [do my tests catch bugs?](docs/do-my-e2e-tests-catch-bugs.md), [is there mutation testing for Playwright?](docs/do-my-e2e-tests-catch-bugs.md#is-this-mutation-testing), [is there a linter for tests that always pass?](docs/faq.md#is-there-a-linter-for-tests-that-always-pass), [how do I debug a flaky test with an AI agent?](docs/debug-flaky-e2e-tests-with-ai-agent.md), [which Claude Code and Codex skills help?](docs/claude-code-codex-skills-for-playwright-cypress.md), and the [FAQ](docs/faq.md).
 
@@ -264,6 +275,7 @@ macOS and Linux. Windows users need a compatible WSL distribution, with projects
 
 - [Installation and setup](docs/installation.md)
 - [Scanner and CI](docs/scanner-cli.md)
+- [Test-authoring memo](docs/test-authoring-memo.md)
 - [24 E2E test smells](docs/e2e-test-smells.md)
 - [Benchmark results and method](docs/benchmarks/false-green-evidence-20261127.md)
 - [Frequently asked questions](docs/faq.md)

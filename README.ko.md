@@ -1,6 +1,6 @@
 <h1 align="center">E2E Skills</h1>
 
-<p align="center"><strong>E2E Skills는 기능이 고장 나도 통과하는 Playwright와 Cypress 테스트를 찾도록 돕습니다.</strong><br />scanner는 테스트를 실행하지 않고 코드를 분석합니다. Claude Code와 Codex용 skill 3개로 E2E 테스트를 리뷰하고, 고치고, 새로 작성할 수 있습니다.</p>
+<p align="center"><strong>E2E Skills는 기능이 고장 나도 통과하는 Playwright와 Cypress 테스트를 찾도록 돕습니다.</strong><br />scanner는 AI 없이, 테스트를 실행하지 않고 코드를 검사합니다. 짧은 메모는 코딩 agent가 테스트를 더 잘 쓰고 고치게 합니다. 선택해서 쓸 수 있는 skill 3개도 있습니다.</p>
 
 <div align="center">
   <a href="docs/assets/false-green-demo.mp4"><img src="docs/assets/false-green-demo.gif" alt="좌우로 나뉜 화면. 왼쪽은 테스트가 보는 것: 로그아웃, 2단계 인증, 비밀번호로 보호한 공유, 비상 연락처 삭제가 모두 통과합니다. 오른쪽은 기능을 고장 냈을 때 실제로 벌어지는 일: 예전 세션으로 급여 명세가 열리고, 틀린 코드로 로그인되고, 틀린 비밀번호로 공유가 열리고, 삭제한 연락처가 여전히 보관함 접근을 요청할 수 있습니다. 이어서 e2e-reviewer가 로그아웃 테스트의 허점을 찾아내고, 제안한 테스트는 앱을 고칠 때까지 실패합니다. 마지막에는 오픈소스에서 찾은 의심 사례 350건 이상과 merge된 PR 24건을 보여줍니다." width="100%" /></a>
@@ -23,7 +23,7 @@
 <a href="README.md">English</a> | <strong>한국어</strong> | <a href="README.ja.md">日本語</a> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=4e355a44cd7c0752f52a6b53a326364433d4120b8a75e7f6de9e68eb33569e4c; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=edd795375932e475a42fe71e6565aea962f2d071d894077265fad58f0a0b3217; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **틀린 2FA 코드로도 로그인됐습니다. 로그아웃한 뒤에도 복사해 둔 세션 토큰이 살아 있었습니다. 그런데도 테스트는 모두 통과했습니다.** 오픈소스 프로젝트 두 곳의 로컬 사본에서 일부러 기능을 고장 내 확인한 결과이며, 강화한 테스트는 두 곳 모두 merge됐습니다. ([무엇을 고장 냈는지 보기](#기능이-고장-나도-통과하는-테스트-사례))
 
@@ -36,7 +36,7 @@
   <sub><a href="https://gitnation.com/contents/green-isnt-proof-verifying-ai-generated-react-e2e-tests">React Day Berlin 2026 발표</a><br /><a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">Green Isn’t Proof: Verifying AI-Generated React E2E Tests</a></sub>
 </p>
 
-**false-green 테스트**는 확인하려는 기능이 제대로 동작하지 않아도 통과하는 테스트입니다. `e2e-skills`는 Playwright와 Cypress E2E 테스트용 오픈소스 skill 3개와 AI 없이 로컬에서 실행할 수 있는 scanner를 제공합니다. skill은 Claude Code와 Codex에서 검증했으며, skills CLI로 다른 코딩 agent 50개 이상에도 설치할 수 있습니다. 리뷰 결과에는 문제를 발견한 줄과 근거, 수정안을 함께 표시합니다.
+**false-green 테스트**는 확인하려는 기능이 제대로 동작하지 않아도 통과하는 테스트입니다. `e2e-skills`는 Playwright와 Cypress E2E 테스트를 위한 오픈소스 도구입니다. AI 없이 로컬과 CI에서 실행하는 scanner, 코딩 agent의 지침 파일에 넣는 [메모](docs/test-authoring-memo.md), 선택해서 쓰는 skill 3개로 이루어져 있습니다. skill은 Claude Code와 Codex에서 검증했으며, skills CLI로 다른 코딩 agent 50개 이상에도 설치할 수 있습니다.
 
 <p align="center"><a href="https://www.kimi.ai/resources/software-testing-skills"><img src="docs/assets/kimi-software-testing-skills.png" alt="Kimi 공식 사이트의 AI Software Testing Skills 목록에 실린 e2e-skills" width="100%" /></a></p>
 
@@ -44,10 +44,10 @@
   <sub>Kimi 공식 사이트의 “AI Software Testing Skills for Smarter QA Automation”에 소개되었습니다.</sub>
 </p>
 
+- **scanner에는 AI가 필요 없습니다.** 실패할 수 없는 검사를 로컬이나 CI에서 찾아 주고, 같은 코드에는 같은 결과를 냅니다. 측정에서 3.12.0은 3.11.0보다 2~3배 빨랐습니다. ([변경 기록](CHANGELOG.md))
+- **메모를 넣으면 agent가 쓴 테스트가 결함을 더 많이 잡습니다.** 직접 만든 작은 앱에 실패 상황 결함을 넣고 이전 버전 메모로 측정했습니다. Claude가 쓴 테스트는 93건 중 31건에서 86건 중 74건으로, Codex는 89건 중 12건에서 92건 중 80건으로 늘었습니다. ([측정 방법과 한계](docs/test-authoring-memo.md#measured-effect-and-limits))
 - **오픈소스 E2E 테스트에서 의심 사례 248건을 골라 조사한 결과, 241건이 false green으로 확인됐습니다.** 이 중 5건은 테스트가 실행되도록 먼저 고쳐야 했습니다. ([검증 방법 보기](docs/roadmap.md#suspected-cases))
 - **흔합니다.** 공개 저장소 998곳을 조사했더니 8.3%에 로그인, 결제, 데이터 삭제 같은 핵심 흐름의 false-green 테스트가 있었습니다. ([측정 방법](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep))
-- **중요한 문제를 위로 올립니다.** 저장소 20곳을 40번 리뷰했을 때, 리뷰 skill은 이미 알고 있던 허점을 상위 3개 안에 28번 올렸습니다. skill이 없는 같은 agent는 12번이었고, 비용은 비슷했습니다. ([측정 방법](docs/benchmarks/reviewer-short-skill-20261224.md))
-- **scanner에는 AI가 필요 없습니다.** 실패할 수 없는 검사를 로컬이나 CI에서 찾아 주고, 같은 코드에는 같은 결과를 냅니다. 측정에서 3.12.0은 3.11.0보다 2~3배 빨랐습니다. ([변경 기록](CHANGELOG.md))
 - **오픈소스 프로젝트에서 수정안을 받아들였습니다.** Storybook, code-server, Apache Superset, Strapi, Vaultwarden 등에서 리뷰를 바탕으로 보낸 PR을 총 26건 merge했습니다. ([자세히](#merged-upstream-fixes))
 - **직접 만든 lint 규칙이 `eslint-plugin-playwright`와 `eslint-plugin-cypress`에 들어갔습니다.** Playwright용 `no-unnecessary-assertions`는 절대 실패할 수 없는 검사를 잡아내며, 권장 설정에서 기본으로 켜집니다. ([#470](https://github.com/mskelton/eslint-plugin-playwright/pull/470)) 같은 이름의 Cypress 규칙은 직접 켜서 쓸 수 있습니다. ([#400](https://github.com/cypress-io/eslint-plugin-cypress/pull/400))
 
@@ -61,7 +61,20 @@ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills scan tests/
 
 scanner는 확인된 문제를 먼저 표시하고 검토가 필요한 후보를 이어서 보여 줍니다. `tests/`를 프로젝트의 E2E 폴더 경로로 바꾸세요. ([scanner 가이드](docs/scanner-cli.md))
 
+## 코딩 agent에 메모 추가하기
+
+[테스트 작성 메모](docs/test-authoring-memo.md#the-memo)는 `CLAUDE.md`나 `AGENTS.md`에 넣는 200단어 정도의 영어 글입니다. 서버가 요청을 거부하는 상황도 테스트하고, 앱을 바꾸거나 검사를 약하게 만들어 테스트를 통과시키지 말라고 알려 줍니다. 프로젝트 루트에서 사용하는 agent에 맞는 줄을 실행하거나 내용을 직접 복사하세요. `--dry-run`을 붙이면 바뀔 내용을 먼저 볼 수 있습니다.
+
+```bash
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills guidance --host claude --project . --memo   # CLAUDE.md
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills guidance --host codex --project . --memo    # AGENTS.md
+```
+
+Playwright healer는 메모의 실패 처리 규칙이 없을 때 16번 중 16번 제품 코드를 바꿨습니다. 규칙을 넣은 뒤에는 Claude 0번, Codex 1번으로 줄었습니다. ([측정](docs/test-authoring-memo.md#failure-handling))
+
 ## Claude Code와 Codex에 skill 설치하기
+
+skill은 선택 사항입니다. scanner와 메모는 skill 없이도 쓸 수 있습니다. 평소 말로 리뷰, 수정, 테스트 작성을 맡기고 싶을 때 설치하세요.
 
 ```bash
 npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 --skill '*' -g -a claude-code   # Claude Code
@@ -93,8 +106,6 @@ CI나 로컬에서 **실패한 테스트를 고칠 때**는 `e2e-debugger`를 �
 ```text
 This test is failing, fix it.
 ```
-
-**agent에게 테스트 수정을 맡기나요?** `AGENTS.md`나 `CLAUDE.md`에 [테스트 작성 메모](docs/test-authoring-memo.md#the-memo)를 넣으면 제품 코드까지 고치는 일을 줄일 수 있습니다. Playwright healer가 제품 코드를 바꾼 횟수가 16번 중 16번에서 Claude 0번, Codex 1번으로 줄었습니다. ([측정](docs/test-authoring-memo.md#failure-handling))
 
 **Playwright 테스트를 생성하려면** 프로젝트마다 한 번씩 [Playwright 공식 agent 설정](docs/installation.md#manual-generator-setup)을 마치세요. 설정 대상은 공식 agent 두 개(planner와 generator)와 `playwright-test` MCP 서버입니다. 이후에는 `playwright-test-generator`로 새 기능의 테스트를 작성할 수 있습니다.
 
@@ -155,7 +166,7 @@ if (signedUrl) expect(new URL(signedUrl).searchParams.get('token')).toBe(SCOPED_
 try { await findMail({ to: user.email }); expect(false).toBeTruthy(); } catch {}
 ```
 
-scanner는 두 번째 예시처럼 코드만으로 판단할 수 있는 패턴을 찾습니다. 첫 번째 예시에서는 `e2e-reviewer`가 관련 구현까지 읽고 다음 질문을 던집니다. 서버가 아무 작업도 하지 않고 성공 응답만 보내도 이 테스트는 통과합니까?
+scanner는 두 번째 예시처럼 코드만으로 판단할 수 있는 패턴을 찾습니다. 첫 번째 예시는 관련 구현까지 읽고 다음 질문을 던져야 알 수 있습니다. 서버가 아무 작업도 하지 않고 성공 응답만 보내도 이 테스트는 통과합니까? 어떤 코딩 agent에게도 물어볼 수 있는 질문이며, `e2e-reviewer`는 이 질문을 중심으로 만들었습니다.
 
 목록에는 이런 패턴 24개가 있습니다. ([목록](docs/e2e-test-smells.md))
 
@@ -165,7 +176,7 @@ scanner는 두 번째 예시처럼 코드만으로 판단할 수 있는 패턴�
 
 | 하고 싶은 일 | skill | 결과 | 작동 방식 |
 | --- | --- | --- | --- |
-| Playwright, Cypress 테스트나 PR 리뷰 | [`e2e-reviewer`](skills/e2e-reviewer/SKILL.md) | 문제 등급(P0/P1/P2)별 문제와 근거, 수정안. PR이면 각 문제가 새로 생겼는지, 나빠졌는지, 원래 있었는지도 구분 | 기본은 읽기만 합니다. 요청할 때만 수정을 적용합니다 |
+| Playwright, Cypress 테스트나 PR 리뷰 | [`e2e-reviewer`](skills/e2e-reviewer/SKILL.md) | 문제 등급(P0/P1/P2)별 문제와 근거, 수정안. PR이면 각 문제가 이번에 생겼는지, 원래 있었는지도 구분 | 기본은 읽기만 합니다. 요청할 때만 수정을 적용합니다 |
 | 실패하거나 flaky한 테스트 수정 | [`e2e-debugger`](skills/e2e-debugger/SKILL.md) | 원인(FLAKY, APP-REGRESSION, TEST-DEFECT-FIXED, ENV, UNCLEAR). 테스트 자체의 결함이 확인되면 테스트만 안전하게 수정합니다. 결과가 불안정하면 검토할 수정안을 제시합니다 | 자동 재시도를 끄고 테스트를 3번 다시 실행합니다. 제품 코드를 고치거나 assertion을 약하게 만드는 일은 절대 하지 않습니다 |
 | Playwright 테스트 생성 | [`playwright-test-generator`](skills/playwright-test-generator/SKILL.md) | 실제 화면을 보고 만든 spec, scanner 검사와 실행 결과 포함 | 승인된 로컬 주소에서 브라우저를 열고 테스트 파일을 씁니다 |
 | agent 없이 검사 | `e2e-skills scan` | 대상 프로젝트의 패키지를 설치하지 않고 찾은 확정된 문제와 리뷰할 후보 | 읽기만 합니다 |
@@ -203,15 +214,15 @@ false-green 테스트는 확인하려던 기능이 고장 나도 통과합니다
 
 ### 통과하지만 아무것도 검사하지 않는 Playwright, Cypress 테스트는 어떻게 찾나요?
 
-위의 scanner로 먼저 빠르게 기계적으로 검사하고, `e2e-reviewer`에게 spec 폴더 리뷰를 맡기면 됩니다. scanner는 Locator가 참인지만 보는 검사나 `if` 안에 숨은 assertion 같은 모양을 찾고, reviewer는 테스트와 주변 코드를 읽어 실제 문제인지 판단합니다.
+위의 scanner로 먼저 빠르게 기계적으로 검사하고, 쓰던 코딩 agent나 `e2e-reviewer`에게 spec 폴더 리뷰를 맡기면 됩니다. scanner는 Locator가 참인지만 보는 검사나 `if` 안에 숨은 assertion 같은 모양을 찾고, agent는 테스트와 주변 코드를 읽어 실제 문제인지 판단합니다.
 
 <details>
 <summary>리뷰 범위와 실행 안전 조건 자세히 보기</summary>
 
 <!-- README-I18N-CONTRACT:CORE-SAFETY:START -->
-`e2e-reviewer`는 테스트를 하나씩 읽고 기능이 아무 일도 하지 않아도 통과하는지 따진 뒤, 피해가 큰 순서로 P0/P1/P2 문제를 보고합니다. 목록에 있는 패턴 24개를 하나씩 모두 확인하는 감사는 요청할 때만 합니다. 독립 실행 `e2e-skills scan` scanner는 정해진 규칙으로 판별할 수 있는 패턴을 빠르게 검사합니다. 코드 형태가 규칙과 일치한다고 확인한 항목과 아직 확인이 필요한 후보를 구분해 보고하며, reviewer는 scan을 요청받았을 때만 이 scanner를 실행합니다. scan 결과의 `INCOMPLETE`는 코드 일부를 분석하지 못했다는 뜻이므로, 그 부분도 리뷰하세요.
+`e2e-reviewer`는 테스트를 하나씩 읽고 기능이 아무 일도 하지 않아도 통과하는지 따진 뒤, 피해가 큰 순서로 P0/P1/P2 문제를 보고합니다. 독립 실행 `e2e-skills scan` scanner는 목록에 있는 패턴 24개 중 정해진 규칙으로 판별할 수 있는 것을 빠르게 검사합니다. 코드 형태가 규칙과 일치한다고 확인한 항목과 아직 확인이 필요한 후보를 구분해 보고하며, reviewer는 scan을 요청받았을 때만 이 scanner를 실행합니다. scan 결과의 `INCOMPLETE`는 코드 일부를 분석하지 못했다는 뜻이므로, 그 부분도 리뷰하세요.
 
-assertion mutation과 앱 fault probe는 저장소를 신뢰하고 환경 변수와 플래그를 포함한 정확한 명령을 승인한 뒤에만 대상 프로젝트에서 불러오는 코드를 실행합니다. generator는 reviewer scanner로 검사한 뒤 승인된 프로젝트 테스트 명령으로 자신이 작성한 spec만 실행합니다.
+npm 패키지에 든 실험적 기능인 assertion mutation과 앱 fault probe는 저장소를 신뢰하고 환경 변수와 플래그를 포함한 정확한 명령을 승인한 뒤에만 대상 프로젝트에서 불러오는 코드를 실행합니다. generator는 reviewer scanner로 검사한 뒤 승인된 프로젝트 테스트 명령으로 자신이 작성한 spec만 실행합니다.
 
 <!-- README-I18N-CONTRACT:CORE-SAFETY:END -->
 
@@ -223,13 +234,13 @@ assertion mutation과 앱 fault probe는 저장소를 신뢰하고 환경 변수
 
 ### 얼마나 정확하고, 리뷰 비용은 얼마인가요?
 
-40번의 리뷰 중 34번(85%) 알려진 허점을 찾았고, 그중 28번은 상위 3개 안에 올렸습니다. skill이 없는 같은 agent도 34번 찾았지만 상위 3개에 올린 것은 12번뿐이었고, 비용은 비슷했습니다. 그래서 긴 리뷰 결과에서 중요한 문제를 직접 골라내는 수고가 줄어듭니다. ([측정 방법](docs/benchmarks/reviewer-short-skill-20261224.md))
+최근 측정에서 리뷰 skill은 skill이 없는 같은 agent보다 허점을 더 찾지 못했습니다. 일부러 만든 허점 20개의 발견율은 skill 71.7%, agent만 73.3%였고, spec 8개를 한 번 리뷰하는 비용은 각각 0.69달러와 0.56달러였습니다. 이 표본으로는 15%p보다 작은 차이를 알 수 없습니다. ([측정 방법과 한계](docs/benchmarks/reviewer-value-20270101.md)) [이전 측정](docs/benchmarks/reviewer-short-skill-20261224.md)에서는 둘 다 알려진 허점 40개 중 34개를 찾았고, 상위 3개 안에 올린 횟수는 skill이 28번, agent만은 12번이었습니다. 그 뒤 skill을 짧은 한 페이지로 줄였으며, 줄인 버전은 아직 측정하지 않았습니다.
 
 scanner는 모델을 쓰지 않아 모델 비용이 없습니다. 토큰 사용량, 큰 테스트 묶음, 이전 구성의 결과는 [FAQ](docs/faq.md#how-accurate-is-it-and-what-does-a-review-cost)에 있습니다. (영어)
 
 ### 테스트를 실행하거나 코드를 바꾸나요?
 
-reviewer는 기본적으로 읽기만 합니다. debugger는 테스트 파일만 고칩니다. 실행을 이미 요청하거나 승인한 경우에는 다시 묻지 않습니다. 그 외에는 실행할 테스트 명령을 보여주고 한 번만 승인을 받습니다. generator는 자신이 쓴 spec만 실행하고, 런타임 검증은 요청할 때만 실행합니다. ([자세히 보기](docs/faq.md#does-it-run-my-tests-or-change-my-code), [보안](SECURITY.md))
+reviewer는 기본적으로 읽기만 합니다. debugger는 테스트 파일만 고칩니다. 실행을 이미 요청하거나 승인한 경우에는 다시 묻지 않습니다. 그 외에는 실행할 테스트 명령을 보여주고 한 번만 승인을 받습니다. generator는 자신이 쓴 spec만 실행합니다. ([자세히 보기](docs/faq.md#does-it-run-my-tests-or-change-my-code), [보안](SECURITY.md))
 
 **더 많은 질문**(영어): [AI가 쓴 테스트 리뷰하기](docs/review-ai-generated-e2e-tests.md), [내 테스트가 버그를 잡는지 확인하기](docs/do-my-e2e-tests-catch-bugs.md), [Playwright의 mutation testing](docs/do-my-e2e-tests-catch-bugs.md#is-this-mutation-testing), [항상 통과하는 테스트를 잡는 linter](docs/faq.md#is-there-a-linter-for-tests-that-always-pass), [AI agent로 flaky 테스트 디버깅하기](docs/debug-flaky-e2e-tests-with-ai-agent.md), [Claude Code와 Codex용 skill 비교](docs/claude-code-codex-skills-for-playwright-cypress.md), [FAQ](docs/faq.md)
 
@@ -266,6 +277,7 @@ macOS와 Linux를 지원합니다. Windows에서는 호환되는 WSL 배포판�
 
 - [설치와 설정](docs/installation.md)
 - [scanner와 CI](docs/scanner-cli.md)
+- [테스트 작성 메모](docs/test-authoring-memo.md)
 - [E2E test smell 24개](docs/e2e-test-smells.md)
 - [벤치마크 결과와 측정 방법](docs/benchmarks/false-green-evidence-20261127.md)
 - [자주 묻는 질문](docs/faq.md)

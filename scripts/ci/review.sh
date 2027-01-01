@@ -1559,9 +1559,8 @@ def check_manual_clone_contract(path, text, errors):
 
 
 def check_codex_install_and_delegation_contract(path, text, errors):
-    # Quick start is a read-only static scan, then skill installation; the
-    # optional memo command lives in the shared installation guide, which the
-    # README points to. The install block holds exactly the Claude Code and
+    # Quick start is a read-only static scan, then the memo, then the optional
+    # skills. The install block holds exactly the Claude Code and
     # Codex commands; `--all` creates a dot-directory per supported agent, so it
     # is only mentioned with a warning.
     shared_cli = (
@@ -1578,8 +1577,12 @@ def check_codex_install_and_delegation_contract(path, text, errors):
     blocks = re.findall(r"```bash\n(.*?)\n```", text, re.S)
     memo_command = re.compile(r"npx --yes --package=@voidmatcha/e2e-skills-scanner@[0-9]+\.[0-9]+\.[0-9]+ e2e-skills guidance --host codex --project \. --memo")
     scan_command = re.compile(r"npx --yes --package=@voidmatcha/e2e-skills-scanner@[0-9]+\.[0-9]+\.[0-9]+ e2e-skills scan tests/ --format text")
-    if len(blocks) < 2 or not scan_command.fullmatch(blocks[0]) or blocks[1] != shared_cli:
-        errors.append(f"README i18n parity: {path} quick start must follow scan, install order")
+    readme_memo = re.compile("\n".join(
+        memo_command.pattern.replace("--host codex", f"--host {host}") + rf" +# {file}\.md"
+        for host, file in (("claude", "CLAUDE"), ("codex", "AGENTS"))))
+    if (len(blocks) < 3 or not scan_command.fullmatch(blocks[0])
+            or not readme_memo.fullmatch(blocks[1]) or blocks[2] != shared_cli):
+        errors.append(f"README i18n parity: {path} quick start must follow scan, memo, install order")
     # The skills come from a release tag, not the moving default branch, so a
     # fresh install matches the pinned scanner and `doctor` reports CURRENT.
     # Every skills ref and scanner pin in the file must name the manifest version.
@@ -1739,10 +1742,10 @@ contract_re = re.compile(
     re.S,
 )
 contract_hashes = {
-    "README.md": "83252aadea80a19584d1883e424b782b93effb148db52057197093c3dda78b50",
-    "README.ko.md": "86e5b71021a986b291e1fd9551867d400b325e17ed8a4a6f87d9778bd2c67db6",
-    "README.ja.md": "d5e97a2c4f782bb64d00ee7e40c0d706a144a0ee78a29ffad63632aba75857bf",
-    "README.zh-cn.md": "b439100770a37b68dad8fd8c6880592ab994e3b2b603cac7eeeb0210c7f83efb"
+    "README.md": "15c6b53e614f41dfab93a4caa62be2b3bb7cf3ee4ad43470af4f39cbcffdc9bd",
+    "README.ko.md": "01addaae2d25190fac2252f8be10b18b49b847c17c608b8524034aa2a9f3ff42",
+    "README.ja.md": "063262b622fa5fac5445f35e1aed066be026011cf5a8eebfc0c45a67eeb377d5",
+    "README.zh-cn.md": "08095243fb429ab75cbae838cf4949e6624cc7fd186c9a9c950b02775d7a162e"
 }
 contract_tokens = (
     "24",

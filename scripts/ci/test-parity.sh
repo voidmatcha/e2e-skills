@@ -883,8 +883,8 @@ backup "$file"
 bad_home="/""Users/machine-owner/e2e-skills"
 mutate \
   "$file" \
-  "open-source skills for Playwright" \
-  "open-source skills for Playwright from $bad_home"
+  "open-source toolkit for Playwright" \
+  "open-source toolkit for Playwright from $bad_home"
 assert_security_fails \
   "Pre-push hardcoded-home guard — public docs reject real user paths" \
   "machine-specific absolute user-home paths found in public artifacts"
@@ -896,7 +896,7 @@ file="README.md"
 backup "$file"
 mutate \
   "$file" \
-  "open-source skills for Playwright" \
+  "open-source toolkit for Playwright" \
   "four focused workflows for Playwright and Cypress E2E 한국어 work"
 assert_fails "Language guard — Hangul outside switcher line in README.md" "Korean text found in public docs: README.md"
 restore "$file"
@@ -1179,7 +1179,7 @@ mutate "$file" \
   $'```bash\nnpx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills scan tests/ --format text\n```' \
   $'```bash\nnpx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills scan tests/ --format text --fail-on p0\n```'
 assert_fails "README quick start — read-only scan is required first" \
-  "README.md quick start must follow scan, install order"
+  "README.md quick start must follow scan, memo, install order"
 restore "$file"
 
 # The optional memo command moved to the shared installation guide.
