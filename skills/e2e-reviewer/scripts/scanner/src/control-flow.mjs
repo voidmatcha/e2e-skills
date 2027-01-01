@@ -3,6 +3,7 @@
 // semantic adjudication belongs to review. A skip that records its reason (a
 // literal reason argument, or a comment directly above or on the same line)
 // is not #11c by the pattern contract, so it is not emitted.
+import { demoteToReviewHint } from './review-hints.mjs';
 import { sourceModel, unwrap, literalString, walkCalls, walk, isWritten, ts } from './source.mjs';
 
 export function controlFlow(bytes, filename, { scope } = {}) {
@@ -118,6 +119,86 @@ export function controlFlow(bytes, filename, { scope } = {}) {
     });
     return readsError && named && !broad;
   }
+  // The handler suppresses only errors it names: every return is undefined,
+  // `true`, or a `false` under an `if` that is true only when the error's text
+  // matches a non-empty literal. A negated, mixed `||` or catch-all test is broad.
+  function namedException(handler) {
+    handler = unwrap(handler);
+    if (!(ts.isArrowFunction(handler) || ts.isFunctionExpression(handler)) || handler.asteriskToken ||
+        handler.modifiers?.some(item => item.kind === ts.SyntaxKind.AsyncKeyword)) return false;
+    const parameter = handler.parameters[0], symbol = parameter && ts.isIdentifier(parameter.name) && checker.getSymbolAtLocation(parameter.name);
+    if (!symbol || isWritten(source, checker, symbol, { properties: true })) return false;
+    // The error's message or name, or a never-written `const` of one. A stack
+    // names a file, and one file can throw many errors.
+    const TEXT = new Set(['message', 'name', 'toString', 'toLowerCase', 'toUpperCase', 'trim']);
+    const readsError = (node, depth = 0) => {
+      let item = unwrap(node);
+      while (ts.isPropertyAccessExpression(item) || ts.isCallExpression(item)) {
+        if (ts.isPropertyAccessExpression(item) && !TEXT.has(item.name.text)) return false;
+        item = unwrap(item.expression);
+      }
+      if (!ts.isIdentifier(item)) return false;
+      const found = checker.getSymbolAtLocation(item);
+      if (found === symbol) return true;
+      const declaration = found?.declarations?.length === 1 ? found.declarations[0] : null;
+      return Boolean(depth < 2 && declaration && ts.isVariableDeclaration(declaration) && ts.isIdentifier(declaration.name) && declaration.initializer &&
+        declaration.parent.flags & ts.NodeFlags.Const && readsError(declaration.initializer, depth + 1));
+    };
+    // 'Error' or Cypress's own preamble is in every message, so it names none.
+    const PREAMBLE = 'the following error originated from your application code, not from cypress. it was caused by an unhandled promise rejection. ' +
+      'when cypress detects uncaught errors originating from your application it will automatically fail the current test. ' +
+      'this behavior is configurable, and you can choose to turn this off by listening to the `uncaught:exception` event.';
+    const specific = text => text.trim().length > 3 && !PREAMBLE.includes(text.trim().toLowerCase().replace(/\s+/g, ' ')) && !/originated from your app/i.test(text) &&
+      !/^(?:uncaught|unhandled|error|errors|exception|typeerror|rangeerror|syntaxerror|referenceerror|message|promise|rejection|in|cypress|[^a-z])*$/i.test(text);
+    const named = node => specific(literalString(unwrap(node)) ?? '');
+    // Plain words and escaped punctuation: no alternation, class or wildcard.
+    const plainPattern = text => /^(?:[\w\s'":/,-]|\\[^\w\s])+$/.test(text) && specific(text.replace(/\\(.)/g, '$1'));
+    const matches = node => {
+      node = unwrap(node);
+      if (ts.isBinaryExpression(node)) {
+        const operator = node.operatorToken.kind;
+        if (operator === ts.SyntaxKind.BarBarToken) return matches(node.left) && matches(node.right);
+        if (operator === ts.SyntaxKind.AmpersandAmpersandToken) return matches(node.left) || matches(node.right);
+        return [ts.SyntaxKind.EqualsEqualsToken, ts.SyntaxKind.EqualsEqualsEqualsToken].includes(operator) &&
+          (readsError(node.left) && named(node.right) || readsError(node.right) && named(node.left));
+      }
+      if (!ts.isCallExpression(node)) return false;
+      const callee = unwrap(node.expression);
+      if (!ts.isPropertyAccessExpression(callee)) return false;
+      const object = unwrap(callee.expression), args = node.arguments;
+      const pattern = item => ts.isRegularExpressionLiteral(item) && plainPattern(item.text.slice(1, item.text.lastIndexOf('/')));
+      if (callee.name.text === 'test') return pattern(object) && args.length === 1 && readsError(args[0]);
+      if (!['includes', 'match', 'startsWith'].includes(callee.name.text)) return false;
+      // `match('text')` compiles its string as a pattern.
+      if (args.length === 1) return readsError(object) && (callee.name.text === 'match' ?
+        pattern(unwrap(args[0])) || plainPattern(literalString(unwrap(args[0])) ?? '') : named(args[0]));
+      // `Cypress._.includes(err.message, 'text')`
+      return callee.name.text === 'includes' && args.length === 2 && readsError(args[0]) && named(args[1]);
+    };
+    // `!named`, or `!a && !b`: false only for an error the literals name.
+    const spares = node => {
+      node = unwrap(node);
+      if (ts.isPrefixUnaryExpression(node)) return node.operator === ts.SyntaxKind.ExclamationToken && matches(node.operand);
+      return ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken && spares(node.left) && spares(node.right);
+    };
+    if (!ts.isBlock(handler.body)) return spares(handler.body);
+    let suppressed = 0, scoped = true;
+    (function visit(item) {
+      if (item !== handler.body && ts.isFunctionLike(item)) return;
+      if (ts.isReturnStatement(item) && item.expression) {
+        const value = unwrap(item.expression);
+        if (value.kind === ts.SyntaxKind.FalseKeyword) {
+          suppressed++;
+          const owner = ts.isBlock(item.parent) ? item.parent.parent : item.parent;
+          const branch = ts.isBlock(item.parent) ? item.parent : item;
+          if (!ts.isIfStatement(owner) || owner.thenStatement !== branch || !matches(owner.expression)) scoped = false;
+        } else if (spares(value)) suppressed++;
+        else if (value.kind !== ts.SyntaxKind.TrueKeyword && !(ts.isIdentifier(value) && value.text === 'undefined')) scoped = false;
+      }
+      ts.forEachChild(item, visit);
+    })(handler.body);
+    return suppressed > 0 && scoped;
+  }
   // `const C = Cypress; C.on(...)` (a never-written const alias of the
   // global) and `window.Cypress.on(...)` in a proven Cypress file.
   const WINDOW_CYPRESS = Symbol('window.Cypress');
@@ -163,6 +244,7 @@ export function controlFlow(bytes, filename, { scope } = {}) {
       if (node.arguments.length < 2) { diagnostic(node, 'Cypress exception handler is missing'); return; }
       if (rethrowsOutsideAllowlist(node.arguments[1])) return;
       record('#3b', 'P0', node);
+      if (namedException(node.arguments[1])) demoteToReviewHint(findings.at(-1), 'named-exception');
     } else if (node.questionDotToken || !ts.isPropertyAccessExpression(callee) || callee.questionDotToken) {
       return;
     } else if (['skip', 'fixme'].includes(method)) {

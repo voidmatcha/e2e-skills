@@ -17,7 +17,7 @@ function run(text, name = 'example.cy.ts', additional = {}) {
   return controlFlow(sources.get(path.join(root, name)), path.join(root, name), { scope });
 }
 
-test('#3b keeps blanket, scoped, asserting and referenced handlers as P0 candidates', () => {
+test('#3b keeps blanket, asserting and referenced handlers at P0 and lists a named one as a hint', () => {
   const result = run([
     "cy.on('uncaught:exception', () => false);",
     "Cypress.on('uncaught:exception', err => { if(err.message==='known') return false; });",
@@ -26,7 +26,7 @@ test('#3b keeps blanket, scoped, asserting and referenced handlers as P0 candida
   ].join('\n'), 'support.ts');
   assert.deepEqual(result.diagnostics, []);
   assert.deepEqual(result.findings.map(f => [f.patternId, f.severity, f.disposition, f.line]),
-    [1, 2, 3, 4].map(line => ['#3b', 'P0', 'candidate', line]));
+    [1, 2, 3, 4].map(line => ['#3b', line === 2 ? 'P2' : 'P0', 'candidate', line]));
 });
 
 test('#11c flags only skips that record no reason', () => {

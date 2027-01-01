@@ -21,7 +21,7 @@ test('unchanged absence and assertion-loop fixtures preserve legacy raw candidat
   for(const [filename,bytes] of sources) {
     const r=collections(bytes,filename,{scope});assert.deepEqual(r.diagnostics,[]);
     for(const f of r.findings) {
-      assert.equal(f.severity,'P1');assert.equal(f.disposition,'candidate');
+      assert.equal(f.severity,f.reviewHint?.rule==='shown-in-same-test'?'P2':'P1');assert.equal(f.disposition,'candidate');
       native.push(`${f.patternId}:${path.basename(filename)}:${f.line}`);
     }
   }

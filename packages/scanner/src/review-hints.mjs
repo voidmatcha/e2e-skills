@@ -50,9 +50,13 @@ const REASONS = {
     'Review only if the page has a longer name that contains this one.',
   'test-data-gate': 'the gate reads only values the test owns (literals, helper parameters, loop rows of a literal table, imported constants or literal flags), not page, response or callback state. ' +
     'Review whether some row or caller skips the assertion it is meant to run.',
+  'shown-in-same-test': 'the same test acts on, or positively asserts, the locator this absence assertion names (or one inside it), so the locator can match. ' +
+    'Review only if the absence can pass before the page has loaded.',
+  'named-exception': 'the handler returns false only for errors whose text matches a literal it names; any other uncaught error still fails the test. ' +
+    'Review whether the named error is one the test should catch.',
 };
 // Rules that also list a P1 candidate as a P2 hint.
-const P1_RULES = new Set(['multi-word-name']);
+const P1_RULES = new Set(['multi-word-name', 'shown-in-same-test']);
 
 export const REVIEW_HINT_RULES = Object.freeze(Object.keys(REASONS));
 

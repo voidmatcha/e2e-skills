@@ -12,11 +12,11 @@ function run(text, name = 'case.spec.ts') {
   return collections(bytes, filename, { scope: createScope({ manifest, sources: new Map([[filename, bytes]]) }) });
 }
 const body = text => `import {test,expect} from '@playwright/test';\ntest('x',async({page})=>{\n${text}\n});`;
-test('absence shapes remain review candidates even with positive proof or intended empty states', () => {
+test('absence shapes stay listed, as P2 hints once the same test shows the locator', () => {
   const r = run(body("const row=page.getByRole('row');\nawait expect(row).toBeVisible();\nawait expect(row).not.toBeVisible();\nawait expect(row).not.toBeAttached();\nawait expect(row).toBeHidden();\nawait expect(row).toHaveCount(0);"));
   assert.deepEqual(r.diagnostics, []);
   assert.deepEqual(r.findings.map(f => [f.patternId, f.severity, f.disposition, f.line]),
-    [5,6,7,8].map(line => ['#4i','P1','candidate',line]));
+    [5,6,7,8].map(line => ['#4i','P2','candidate',line]));
 });
 test('only actual negative/zero shapes match; positive count/attachment and inverted hidden do not', () => {
   assert.deepEqual(run(body("const row=page.locator('a');expect(row).toBeVisible();expect(row).toBeAttached();expect(row).not.toBeHidden();expect(row).not.toHaveCount(0);expect(row).toHaveCount(1);")).findings, []);

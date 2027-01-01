@@ -2,11 +2,14 @@
 // Raw absence/iteration candidates. Matching a shape does not establish that
 // a selector is broken, a collection empty, or an assertion bypassed.
 import { createReceivers } from './receivers.mjs';
+import { demoteToReviewHint } from './review-hints.mjs';
+import { shownLocators } from './shown-locators.mjs';
 import { dot, unwrap, walk, ts } from './source.mjs';
 
 export function collections(bytes, filename, { scope } = {}) {
   const receivers = createReceivers(bytes, filename, { scope });
   const { source } = receivers;
+  const locators = shownLocators(receivers);
   const findings = [], diagnostics = [...receivers.diagnostics];
   if (diagnostics.length) return { findings, diagnostics };
   if (!scope) return { findings, diagnostics: [{ message: 'pinned scope is required for collection provenance' }] };
@@ -36,6 +39,11 @@ export function collections(bytes, filename, { scope } = {}) {
     findings.push({ patternId, severity: 'P1', disposition: 'candidate', origin: 'ast',
       file: filename, line: position.line + 1, column: position.character + 1, start, end: node.end });
   }
+  // The pattern is an absence target never shown to be able to match.
+  function recordAbsence(node, subject) {
+    record('#4i', node);
+    if (locators.shown(node, subject)) demoteToReviewHint(findings.at(-1), 'shown-in-same-test');
+  }
   function absence(node) {
     if (!ts.isCallExpression(node) || node.questionDotToken) return;
     const access = dot(node.expression);
@@ -43,7 +51,7 @@ export function collections(bytes, filename, { scope } = {}) {
     if (access.name === 'should' && node.arguments.length >= 1 &&
         ts.isStringLiteral(node.arguments[0]) &&
         ['not.exist', 'not.be.visible'].includes(node.arguments[0].text)) {
-      if (cyChain(access.object)) record('#4i', node);
+      if (cyChain(access.object)) recordAbsence(node, access.object);
       return;
     }
     if (!['toBeVisible', 'toBeAttached', 'toBeHidden', 'toHaveCount'].includes(access.name)) return;
@@ -55,7 +63,7 @@ export function collections(bytes, filename, { scope } = {}) {
         ts.isNumericLiteral(node.arguments[0]) && node.arguments[0].text === '0');
     if (!matches || !ts.isCallExpression(base) || base.questionDotToken ||
         ![1, 2].includes(base.arguments.length) || base.arguments.some(ts.isSpreadElement)) return;
-    if (proof(base.expression, 'expect') && proof(base.arguments[0], 'locator')) record('#4i', node);
+    if (proof(base.expression, 'expect') && proof(base.arguments[0], 'locator')) recordAbsence(node, base.arguments[0]);
   }
   walk(source, node => {
     absence(node);

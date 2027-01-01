@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- Fewer scanner false alarms. These shapes are still listed, but as P2 review hints that never fail a run:
+  - `#4i`: an absence check on an element that the same test always shows or acts on.
+  - `#3b`: a Cypress exception handler that ignores only errors it names.
+
 ## [3.13.0] - 2026-12-29
 
 - The scanner gives a nonblocking P2 hint when a test promises deletion but ends with a click (`#2`). Swallowing the test’s own `throw` in an empty or logging-only `catch` is a P0 candidate (`#3`). Only the `p0-candidate` policy can fail CI on it.
