@@ -22,7 +22,7 @@
 <p align="center">
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <a href="README.ja.md">日本語</a> | <strong>简体中文</strong>
 </p>
-<!-- README-CANONICAL-REVISION: sha256=edd795375932e475a42fe71e6565aea962f2d071d894077265fad58f0a0b3217; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=20ac9cbece162967e58f6553a9edcf9c8b67d585e088b9d4a19d7bb46816f56e; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **错误的 2FA 验证码也能登录。退出登录后，复制的会话令牌依然有效。而两个测试都通过了。** 这是我们在两个开源项目的本地副本中故意弄坏功能后得到的结果；加强后的测试都已被合并（[看看我们弄坏了什么](#false-green-是什么样子)）。
 
@@ -233,7 +233,9 @@ npm 包中的实验性 assertion mutation 和应用 fault probe，只有在你�
 
 ### 它的准确率如何，一次审查要花多少钱？
 
-在最近一次测量中，审查 skill 发现的漏洞并不比不使用 skill 的同一 agent 多：对 20 个特意制造的漏洞，发现率分别为 71.7% 和 73.3%；每次审查八个 spec 的成本分别为 0.69 美元和 0.56 美元。这个样本无法显示小于约 15 个百分点的差异（[测量方法和局限](docs/benchmarks/reviewer-value-20270101.md)）。在[较早的测量](docs/benchmarks/reviewer-short-skill-20261224.md)中，两者都在 40 个已知漏洞中找到 34 个，而列入前三的次数为使用 skill 28 次、不使用 12 次。之后我们把 skill 缩减为短短一页，这个版本尚未测量。
+测量显示，审查 skill 3.13.0 发现的漏洞并不比不使用 skill 的同一 agent 多：对 20 个特意制造的漏洞，发现率分别为 71.7% 和 73.3%；每次审查八个 spec 的成本分别为 0.69 美元和 0.56 美元。这个样本无法显示小于约 15 个百分点的差异（[测量方法和局限](docs/benchmarks/reviewer-value-20270101.md)）。在[较早对 3.12.0 的测量](docs/benchmarks/reviewer-short-skill-20261224.md)中，两者都在 40 个已知漏洞中找到 34 个，而列入前三的次数为使用 skill 28 次、不使用 12 次。之后我们把 skill 缩减为短短一页。
+
+用同样的 20 个漏洞比较，缩减后没有出现大幅下降：短版 skill 的发现率为 80.0%，长版为 71.7%，两者的误报率都是 3.3%。这并不说明短版更好。测量只涵盖三个应用、一个模型以及提供扫描结果的条件，而且此前在同一批漏洞上的结果也曾用于决定缩减 skill。按独立审计者的判断标准，差异为 +3.3 个百分点（95% 区间 0 至 +6.7）（[详情](docs/benchmarks/reviewer-value-20270101.md#the-short-version)）。
 
 scanner 不使用模型，因此没有模型费用。token 用量、大型测试套件和早期配置的结果见 [FAQ](docs/faq.md#how-accurate-is-it-and-what-does-a-review-cost)（英文）。
 

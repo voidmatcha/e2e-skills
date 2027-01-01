@@ -232,7 +232,9 @@ Use them together: ESLint plugins flag common test-code mistakes on every commit
 
 ### How accurate is it, and what does a review cost?
 
-In our latest check the review skill found no more gaps than the same agent without it: 71.7% of 20 planted gaps against 73.3%, at $0.69 against $0.56 per review of eight specs. The sample cannot show differences smaller than about 15 points ([method and limits](docs/benchmarks/reviewer-value-20270101.md)). In an [earlier check](docs/benchmarks/reviewer-short-skill-20261224.md) both found 34 of 40 known gaps, and the skill put them in its top three 28 times against 12. We have since cut the skill to one short page; that version has not been measured.
+Version 3.13.0 of the review skill found no more gaps than the same agent without it: 71.7% of 20 planted gaps against 73.3%, at $0.69 against $0.56 per review of eight specs. The sample cannot show differences smaller than about 15 points ([method and limits](docs/benchmarks/reviewer-value-20270101.md)). In an [earlier check of 3.12.0](docs/benchmarks/reviewer-short-skill-20261224.md) both found 34 of 40 known gaps, and the skill put them in its top three 28 times against 12. We have since cut the skill to one short page.
+
+On the same 20 gaps, we saw no large drop after the cut: the short skill found 80.0% and the longer one 71.7%, and 3.3% of findings were false alarms for both. This does not show that the short skill is better. The check used three apps, one model and a supplied scanner report, and results on these same gaps had already informed the cut. By the independent auditor's reading the difference is +3.3 points (95% interval 0 to +6.7) ([details](docs/benchmarks/reviewer-value-20270101.md#the-short-version)).
 
 The scanner uses no model, so a scan has no model cost. Token use, results on larger suites and earlier setups are in the [FAQ](docs/faq.md#how-accurate-is-it-and-what-does-a-review-cost).
 

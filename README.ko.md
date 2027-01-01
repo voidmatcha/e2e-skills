@@ -23,7 +23,7 @@
 <a href="README.md">English</a> | <strong>한국어</strong> | <a href="README.ja.md">日本語</a> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=edd795375932e475a42fe71e6565aea962f2d071d894077265fad58f0a0b3217; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=20ac9cbece162967e58f6553a9edcf9c8b67d585e088b9d4a19d7bb46816f56e; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **틀린 2FA 코드로도 로그인됐습니다. 로그아웃한 뒤에도 복사해 둔 세션 토큰이 살아 있었습니다. 그런데도 테스트는 모두 통과했습니다.** 오픈소스 프로젝트 두 곳의 로컬 사본에서 일부러 기능을 고장 내 확인한 결과이며, 강화한 테스트는 두 곳 모두 merge됐습니다. ([무엇을 고장 냈는지 보기](#기능이-고장-나도-통과하는-테스트-사례))
 
@@ -234,7 +234,9 @@ npm 패키지에 든 실험적 기능인 assertion mutation과 앱 fault probe�
 
 ### 얼마나 정확하고, 리뷰 비용은 얼마인가요?
 
-최근 측정에서 리뷰 skill은 skill이 없는 같은 agent보다 허점을 더 찾지 못했습니다. 일부러 만든 허점 20개의 발견율은 skill 71.7%, agent만 73.3%였고, spec 8개를 한 번 리뷰하는 비용은 각각 0.69달러와 0.56달러였습니다. 이 표본으로는 15%p보다 작은 차이를 알 수 없습니다. ([측정 방법과 한계](docs/benchmarks/reviewer-value-20270101.md)) [이전 측정](docs/benchmarks/reviewer-short-skill-20261224.md)에서는 둘 다 알려진 허점 40개 중 34개를 찾았고, 상위 3개 안에 올린 횟수는 skill이 28번, agent만은 12번이었습니다. 그 뒤 skill을 짧은 한 페이지로 줄였으며, 줄인 버전은 아직 측정하지 않았습니다.
+리뷰 skill 3.13.0은 측정에서 skill이 없는 같은 agent보다 허점을 더 찾지 못했습니다. 일부러 만든 허점 20개의 발견율은 skill 71.7%, agent만 73.3%였고, spec 8개를 한 번 리뷰하는 비용은 각각 0.69달러와 0.56달러였습니다. 이 표본으로는 15%p보다 작은 차이를 알 수 없습니다. ([측정 방법과 한계](docs/benchmarks/reviewer-value-20270101.md)) [3.12.0의 이전 측정](docs/benchmarks/reviewer-short-skill-20261224.md)에서는 둘 다 알려진 허점 40개 중 34개를 찾았고, 상위 3개 안에 올린 횟수는 skill이 28번, agent만은 12번이었습니다. 그 뒤 skill을 짧은 한 페이지로 줄였습니다.
+
+같은 허점 20개로 비교했을 때 줄인 뒤에도 큰 저하는 없었습니다. 발견율은 줄인 skill 80.0%, 긴 skill 71.7%였고, 오탐률은 둘 다 3.3%였습니다. 줄인 skill이 더 낫다는 뜻은 아닙니다. 앱 3개와 모델 하나로, 스캐너 결과를 함께 준 조건만 쟀고, 같은 허점으로 잰 이전 결과가 skill을 줄이는 결정에도 쓰였습니다. 독립 감사자의 기준으로는 차이가 +3.3%p(95% 구간 0~+6.7)입니다. ([자세한 내용](docs/benchmarks/reviewer-value-20270101.md#the-short-version))
 
 scanner는 모델을 쓰지 않아 모델 비용이 없습니다. 토큰 사용량, 큰 테스트 묶음, 이전 구성의 결과는 [FAQ](docs/faq.md#how-accurate-is-it-and-what-does-a-review-cost)에 있습니다. (영어)
 

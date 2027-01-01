@@ -23,7 +23,7 @@
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <strong>日本語</strong> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=edd795375932e475a42fe71e6565aea962f2d071d894077265fad58f0a0b3217; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=20ac9cbece162967e58f6553a9edcf9c8b67d585e088b9d4a19d7bb46816f56e; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **誤った 2FA コードでもログインできました。ログアウト後も、コピーしたセッショントークンは有効なままでした。それでもテストはどちらも成功しました。** 2 つのオープンソースプロジェクトのローカルコピーで、わざと機能を壊して確かめた結果です。強化したテストはどちらもマージされました（[何を壊したかを見る](#false-green-の例)）。
 
@@ -234,7 +234,9 @@ npm パッケージに含まれる実験的な assertion mutation とアプリ�
 
 ### 精度はどのくらいで、レビューにいくらかかりますか?
 
-最新の測定では、レビュー skill が見つけた見落としは、skill なしの同じエージェントより多くありませんでした。意図的に作った見落とし 20 件の発見率は skill ありで 71.7%、なしで 73.3%、spec 8 件のレビュー 1 回のコストはそれぞれ 0.69 ドルと 0.56 ドルでした。この標本では約 15 ポイントより小さい差は分かりません（[測定方法と限界](docs/benchmarks/reviewer-value-20270101.md)）。[以前の測定](docs/benchmarks/reviewer-short-skill-20261224.md)では、どちらも既知の見落とし 40 件中 34 件を見つけ、上位 3 件に挙げた回数は skill ありが 28 回、なしが 12 回でした。その後、skill を短い 1 ページに縮めました。この版はまだ測定していません。
+測定では、レビュー skill 3.13.0 が見つけた見落としは、skill なしの同じエージェントより多くありませんでした。意図的に作った見落とし 20 件の発見率は skill ありで 71.7%、なしで 73.3%、spec 8 件のレビュー 1 回のコストはそれぞれ 0.69 ドルと 0.56 ドルでした。この標本では約 15 ポイントより小さい差は分かりません（[測定方法と限界](docs/benchmarks/reviewer-value-20270101.md)）。[3.12.0 の以前の測定](docs/benchmarks/reviewer-short-skill-20261224.md)では、どちらも既知の見落とし 40 件中 34 件を見つけ、上位 3 件に挙げた回数は skill ありが 28 回、なしが 12 回でした。その後、skill を短い 1 ページに縮めました。
+
+同じ見落とし 20 件で比べたところ、縮めた後も大きな低下はありませんでした。発見率は短い skill が 80.0%、長い skill が 71.7% で、誤検知率はどちらも 3.3% でした。短い skill の方が優れているという意味ではありません。アプリ 3 つとモデル 1 つで、スキャナーの結果を渡した条件だけを測定しており、同じ見落としでの以前の結果は skill を縮める判断にも使われました。独立した監査者の基準では、差は +3.3 ポイント（95% 区間 0～+6.7）です（[詳細](docs/benchmarks/reviewer-value-20270101.md#the-short-version)）。
 
 scanner はモデルを使わないため、モデルのコストはかかりません。トークン使用量、大きなテストスイート、以前の構成の結果は [FAQ](docs/faq.md#how-accurate-is-it-and-what-does-a-review-cost)（英語）にあります。
 
