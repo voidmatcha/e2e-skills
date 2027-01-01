@@ -31,8 +31,8 @@ def select(paths):
                     path.startswith('benchmarks/') and path.endswith('.md')):
             continue
         if path.startswith('skills/e2e-reviewer/'):
-            # Reviewer references feed generator, installation and
-            # assertion guidance as well as the scanner and harness contracts.
+            # The bundled scanner feeds the generator, installation and
+            # harness contracts as well as the scanner suites.
             selected.update(GROUPS)
         elif path.startswith('skills/playwright-test-generator/'):
             selected.update(('generator', 'verification', 'install', 'behavioral',

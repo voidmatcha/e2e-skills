@@ -56,7 +56,7 @@ separate file. Prepare a binding JSON with these explicit fields:
 node scripts/evals/targeted-check/candidate.mjs bind \
   /absolute/typescript/lib/typescript.js \
   /absolute/candidate.json /absolute/binding.json /absolute/new-plan.json
-node skills/e2e-reviewer/scripts/run-probe.mjs \
+node packages/scanner/scripts/run-probe.mjs \
   --plan /absolute/new-plan.json --output-dir /absolute/new-preview --preview
 ```
 

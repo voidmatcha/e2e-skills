@@ -417,7 +417,7 @@ from reviewer_taxonomy_contract import REVIEWER_TAXONOMY
 errors = []
 
 skill_text = pathlib.Path('skills/e2e-reviewer/SKILL.md').read_text(encoding='utf-8')
-patref_text = pathlib.Path('skills/e2e-reviewer/references/pattern-reference.md').read_text(encoding='utf-8')
+patref_text = pathlib.Path('packages/scanner/contracts/pattern-reference.md').read_text(encoding='utf-8')
 scan_text = pathlib.Path('skills/e2e-reviewer/scripts/scan.sh').read_text(encoding='utf-8')
 docs_text = pathlib.Path('docs/e2e-test-smells.md').read_text(encoding='utf-8')
 readme_text = pathlib.Path('README.md').read_text(encoding='utf-8')
@@ -425,10 +425,10 @@ plugin = load_manifest_json(pathlib.Path('.claude-plugin/plugin.json'))
 market = load_manifest_json(pathlib.Path('.claude-plugin/marketplace.json'))
 codex_plugin = load_manifest_json(pathlib.Path('.codex-plugin/plugin.json'))
 
-ids_text = pathlib.Path('skills/e2e-reviewer/references/pattern-ids.md').read_text(encoding='utf-8')
+ids_text = pathlib.Path('packages/scanner/contracts/pattern-ids.md').read_text(encoding='utf-8')
 qr_match = re.search(r'# Pattern IDs\s*\n(?:.*\n)*?((?:\|.*\n)+)', ids_text)
 if not qr_match:
-    print('e2e-reviewer/references/pattern-ids.md: could not locate the Pattern IDs table', file=sys.stderr)
+    print('packages/scanner/contracts/pattern-ids.md: could not locate the Pattern IDs table', file=sys.stderr)
     sys.exit(1)
 
 qr_severity = {}
@@ -491,7 +491,7 @@ for label, ids in (
 ):
     for pid in ids:
         if not matches_qr(pid):
-            errors.append(f"{label}: pattern #{pid} has no matching base id in e2e-reviewer/references/pattern-ids.md Quick Reference")
+            errors.append(f"{label}: pattern #{pid} has no matching base id in packages/scanner/contracts/pattern-ids.md Quick Reference")
 
 # Check 1b: every QR base id must appear in docs/e2e-test-smells.md (reverse of Check 1)
 docs_id_set = set(docs_ids)
@@ -746,30 +746,30 @@ section_ids = set()
 for sev_name, required, pattern in skill_sev_specs:
     tm = re.search(pattern, patref_text, re.S)
     if not tm:
-        errors.append(f"e2e-reviewer/references/pattern-reference.md: missing {sev_name} section")
+        errors.append(f"packages/scanner/contracts/pattern-reference.md: missing {sev_name} section")
         continue
     for pid in re.findall(r'^####\s+(\d+[a-z]?)\.', tm.group(1), re.M):
         section_ids.add(pid)
         qr_sev = qr_severity.get(pid)
         if qr_sev and required not in qr_sev:
             errors.append(
-                f"e2e-reviewer/references/pattern-reference.md {sev_name} lists #{pid} but Quick Reference severity is {qr_sev}"
+                f"packages/scanner/contracts/pattern-reference.md {sev_name} lists #{pid} but Quick Reference severity is {qr_sev}"
             )
 
 # Check 3c: Quick Reference row count equals 24 and ID set equals Pattern Reference section IDs
 if len(qr_severity) != 24:
     errors.append(
-        f"e2e-reviewer/references/pattern-ids.md Quick Reference: expected 24 rows, got {len(qr_severity)}"
+        f"packages/scanner/contracts/pattern-ids.md Quick Reference: expected 24 rows, got {len(qr_severity)}"
     )
 qr_only = qr_ids - section_ids
 section_only = section_ids - qr_ids
 if qr_only:
     errors.append(
-        f"e2e-reviewer/references/pattern-ids.md Quick Reference has IDs missing from references/pattern-reference.md sections: {sorted(qr_only)}"
+        f"packages/scanner/contracts/pattern-ids.md Quick Reference has IDs missing from pattern-reference.md sections: {sorted(qr_only)}"
     )
 if section_only:
     errors.append(
-        f"e2e-reviewer/references/pattern-reference.md sections have IDs missing from Quick Reference: {sorted(section_only)}"
+        f"packages/scanner/contracts/pattern-reference.md sections have IDs missing from Quick Reference: {sorted(section_only)}"
     )
 
 # Check 4: the removed debugger skills stay removed. A skill directory, eval
@@ -1281,11 +1281,13 @@ elif hashlib.sha256(rules_path.read_bytes()).hexdigest() != SAFE_FIX_RULES_SHA25
 # for the serial (`--workers=1`) flake rerun and the in-spec retries caveat.
 if len(safe_fix.encode("utf-8")) > 6049:
     errors.append("skills/e2e-debugger/SKILL.md: exceeds the 6049-byte budget")
-# The reviewer body is loaded on every review; keep it from growing. Move
-# new long-form guidance to references/ instead of raising this cap.
+# Longer reviewer text never found more gaps in our measurements. The skill is
+# one short file with no references; keep it that way.
 reviewer_skill = read("skills/e2e-reviewer/SKILL.md")
-if len(reviewer_skill.encode("utf-8")) > 18944:
-    errors.append("skills/e2e-reviewer/SKILL.md: exceeds the 18944-byte budget; move detail to references/")
+if len(reviewer_skill.encode("utf-8")) > 3072:
+    errors.append("skills/e2e-reviewer/SKILL.md: exceeds the 3072-byte budget")
+if pathlib.Path("skills/e2e-reviewer/references").exists():
+    errors.append("skills/e2e-reviewer/references: the reviewer ships one short file; put scanner contracts in packages/scanner/contracts/")
 for anchor in (
     "Classify inline",
     "ENV:",

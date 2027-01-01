@@ -145,7 +145,7 @@ Use this only for a project you trust: its ESLint configuration and plugins run 
 
 ## Experimental: change one thing and run one test
 
-A static finding says that a test can pass while the feature is broken. A probe checks one case by running it. These commands run from `packages/scanner/` in a source checkout; most readers should ask `e2e-reviewer` for a runtime proof instead ([contract and plan format](../skills/e2e-reviewer/references/runtime-probes.md)).
+A static finding says that a test can pass while the feature is broken. A probe checks one case by running it. These commands run from `packages/scanner/` in a source checkout ([contract and plan format](runtime-probes.md)).
 
 ```bash
 node src/check-cli.mjs discover --explain assertion /absolute/project tests/status.spec.ts

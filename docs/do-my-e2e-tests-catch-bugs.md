@@ -82,7 +82,7 @@ Do this in a disposable branch or worktree, never against a shared or production
    - **Red for another reason**, such as a build error or an unrelated timeout: not a catch.
 7. **Restore the product code**, strengthen the assertion if needed, and run the test again.
 
-`e2e-reviewer` can do this for you as an experimental runtime proof, in a disposable copy and only after you approve the exact commands ([procedure](../skills/e2e-reviewer/references/runtime-probes.md)):
+Your coding agent can do this with the experimental probe runner in the npm package, in a disposable copy and only after you approve the exact commands. Give it the [procedure](runtime-probes.md):
 
 ```text
 Prove that my "delete project" test catches a delete that never reaches the database.

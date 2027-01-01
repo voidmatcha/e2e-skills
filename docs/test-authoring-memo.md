@@ -69,4 +69,4 @@ These are development-stage results on authored apps with visible source, one mo
 
 ## Check your own tests
 
-Do not assume the memo worked. Pick one failure-path behavior, break it in a copy of the app (for example, make the save handler ignore a server error) and confirm the unchanged spec fails. Runtime proof through `e2e-reviewer` is EXPERIMENTAL: it prepares or offers probes only after you explicitly request them, then requires approval of the execution plan. See [runtime probes](../skills/e2e-reviewer/references/runtime-probes.md). When `@voidmatcha/e2e-skills-scanner` is installed, its `e2e-skills-check` CLI can find a supported change and prepare a probe plan for it, for you to approve.
+Do not assume the memo worked. Pick one failure-path behavior, break it in a copy of the app (for example, make the save handler ignore a server error) and confirm the unchanged spec fails. To automate one such break, see the EXPERIMENTAL [runtime probes](runtime-probes.md). When `@voidmatcha/e2e-skills-scanner` is installed, its `e2e-skills-check` CLI can find a supported change and prepare a probe plan for it, for you to approve.

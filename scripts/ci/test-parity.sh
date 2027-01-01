@@ -264,22 +264,6 @@ assert_security_fails() {
   fi
 }
 
-assert_verification_parity_fails() {
-  local name="$1"
-  local expected="$2"
-  local output
-  claim_case || return 0
-  output=$(bash scripts/ci/check-verification-parity.sh 2>&1 || true)
-  if grep -qF "$expected" <<<"$output"; then
-    echo "  [PASS] $name"
-    PASS=$((PASS + 1))
-  else
-    echo "  [FAIL] $name — expected substring not found: '$expected'" >&2
-    echo "$output" | sed 's/^/         /' >&2
-    FAIL=$((FAIL + 1))
-  fi
-}
-
 mutate() {
   python3 - "$1" "$2" "$3" <<'PY'
 import pathlib, sys
@@ -534,14 +518,14 @@ assert_fails "Check 3 — README links to the pattern catalog" "README.md: missi
 restore "$file"
 
 # Case 4: pattern-reference.md severity placement — relabel a P2 id under P0 section (Check 3b)
-file="skills/e2e-reviewer/references/pattern-reference.md"
+file="packages/scanner/contracts/pattern-reference.md"
 backup "$file"
 mutate "$file" "#### 1. Name-Assertion Alignment" "#### 11. Name-Assertion Alignment"
 assert_fails "Check 3b — pattern-reference.md P0 section with P2 id" "Quick Reference severity is P2"
 restore "$file"
 
 # Case 5: Quick Reference row count drift (Check 3c)
-file="skills/e2e-reviewer/references/pattern-ids.md"
+file="packages/scanner/contracts/pattern-ids.md"
 backup "$file"
 mutate "$file" "| 1 | Name-Assertion | P0 |
 " ""
@@ -560,7 +544,7 @@ restore "$file"
 
 # Case 6b: the Quick Reference is a stable numerical lookup surface, so row
 # movement must fail even when every ID, title, and severity remains present.
-file="skills/e2e-reviewer/references/pattern-ids.md"
+file="packages/scanner/contracts/pattern-ids.md"
 backup "$file"
 python3 - "$file" <<'PY_QR_ORDER'
 import pathlib
@@ -1060,57 +1044,11 @@ assert_fails "Removed skills — re-added manifest entry caught" "names the remo
 restore "$file"
 
 # Case 17: IV3 — the inline verification losing a verdict term must fail.
-# The refutation rules that also name NEEDS-CONTEXT moved verbatim to
-# references/semantic-review.md, so only the SKILL.md occurrences are mutated.
 file="skills/e2e-reviewer/SKILL.md"
 backup "$file"
 mutate "$file" "CONFIRMED / FALSE-POSITIVE / NEEDS-CONTEXT" "CONFIRMED / FALSE-POSITIVE"
-mutate "$file" "keep unresolved cases NEEDS-CONTEXT" "keep unresolved cases uncertain"
+mutate "$file" "List NEEDS-CONTEXT cases as questions" "List open cases as questions"
 assert_fails "Inline verdict IV3 — inline verification drops a verdict term" "inline verification missing verdict term NEEDS-CONTEXT"
-restore "$file"
-
-# Case 22: independently installable V-rule copies must not drift. Mutate the
-# actionable behavior while leaving marker comments untouched; marker-only
-# parity would miss every one of these regressions.
-file="skills/e2e-reviewer/references/verification-rules.md"
-v_rule_anchors=(
-  "One primary observable outcome"
-  "Safely invert the primary assertion"
-  "Corrupt an evidenced dependency"
-  "Prove write method/endpoint/payload/cardinality and failed-write behavior"
-  "Pass bounded solo, repeat, suite-context, and supported parallel checks"
-  "A writer/debugger cannot approve its own output"
-)
-v_rule_mutations=(
-  "One implementation detail"
-  "Leave the primary assertion unchanged"
-  "Observe a dependency"
-  "Prove visible confirmation"
-  "Pass one normal run"
-  "A writer/debugger may approve its own output"
-)
-for index in "${!v_rule_anchors[@]}"; do
-  rule_id="V$((index + 1))"
-  backup "$file"
-  mutate "$file" "${v_rule_anchors[$index]}" "${v_rule_mutations[$index]}"
-  assert_verification_parity_fails \
-    "Verification parity — reviewer $rule_id behavior drift" \
-    "reviewer $rule_id behavior differs"
-  restore "$file"
-done
-
-file="skills/e2e-reviewer/references/verification-rules.md"
-backup "$file"
-mutate "$file" "after a failed write, assert absence only after a reload or re-fetch" "after a failed write, assert absence"
-assert_verification_parity_fails \
-  "Verification parity — reviewer V4 failed-write re-read drift" \
-  "reviewer V4 behavior differs"
-restore "$file"
-
-file="skills/e2e-reviewer/references/verification-rules.md"
-backup "$file"
-mutate "$file" '`sourceUnchanged`' '`sourceMayChange`'
-assert_verification_parity_fails "Verification parity — reviewer result schema drift" "result schemas differ or are missing"
 restore "$file"
 
 # Case 23: IV2 — the reviewer must keep the inline-only verdict rule (SP6's

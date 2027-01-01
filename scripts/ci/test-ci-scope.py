@@ -27,7 +27,7 @@ class ScopeTests(unittest.TestCase):
         for path, expected in (
             ('docs/e2e-test-smells.md', set()),
             ('skills/playwright-test-generator/code-rules.md', {'generator', 'verification'}),
-            ('skills/e2e-reviewer/references/scanner-workflow.md', set(SCOPE.GROUPS)),
+            ('skills/e2e-reviewer/scripts/scan.sh', set(SCOPE.GROUPS)),
             ('scripts/ci/test-scanner-scope-graph.py', {'scanner', 'tooling'}),
             ('scripts/evals/fixtures/app.js', {'fixtures', 'selfscan'}),
             ('scripts/evals/run-reviewer-holdout.py', {'harness', 'holdout'}),

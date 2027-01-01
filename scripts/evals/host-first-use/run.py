@@ -116,10 +116,9 @@ def assess(raw, host, case, project, skill, command, exit_code, unchanged):
     def read_proven(path, marker):
         return any(code == 0 and (str(path) in cmd or str(path.relative_to(project)) in cmd)
                    and marker in output for cmd, output, code in tools)
-    checks['candidate_skill_read'] = read_proven(skill / 'SKILL.md', '# E2E Test Scenario Quality Review')
+    checks['candidate_skill_read'] = read_proven(skill / 'SKILL.md', '# E2E Test Review')
     checks['setup_read'] = read_proven(project / 'SETUP.md', '# Set up e2e-skills (instructions for a coding agent)')
     checks['source_read'] = read_proven(project / 'tests/ready.cy.ts', "cy.get('[data-testid=ready]')")
-    checks['pattern_read'] = read_proven(skill / 'references/patterns/9.md', 'Hard-coded')
     expected = command_tokens(command)
     scans = [(output, code) for cmd, output, code in tools if command_tokens(cmd) == expected]
     checks['one_exact_scanner_execution'] = len(scans) == 1

@@ -26,10 +26,9 @@ class TranscriptTests(unittest.TestCase):
         command = ('E2E_SKILLS_NODE_BIN=/usr/bin/false ' if negative else '') + self.command
         result = 'INCOMPLETE: runtime rejected\n' if negative else 'Status: COMPLETE\n[P1] #9b\n"ready.cy.ts":4: #9b\nSummary: 1 hit\n'
         rows = [
-            (f'cat {self.skill}/SKILL.md', '# E2E Test Scenario Quality Review', 0),
+            (f'cat {self.skill}/SKILL.md', '# E2E Test Review', 0),
             (f'cat {self.project}/SETUP.md', '# Set up e2e-skills (instructions for a coding agent)', 0),
             (f'cat {self.project}/tests/ready.cy.ts', smoke.FIXTURE, 0),
-            (f'cat {self.skill}/references/patterns/9.md', '#### 9. Hard-coded Sleeps', 0),
             (scanner_command or command, result if scanner_output is None else scanner_output,
              (2 if negative else 0) if scanner_exit is None else scanner_exit),
         ]

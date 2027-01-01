@@ -1,9 +1,9 @@
-<!-- Generated from applying-fixes.md §4.1 by scripts/dev/split-pattern-reference.py; edit the source, not this copy. -->
-### 4.1 Canonical Replacements
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+# Assertion replacements
 
 Use these idiomatic fixes. Don't invent alternatives. Preserve the original assertion contract first; where the contract permits a retrying Playwright matcher or `expect.poll`, use it to replace a one-shot read that can race against async state.
 
-#### Playwright
+## Playwright
 
 | Anti-pattern (#) | Idiomatic fix | Notes |
 |------------------|---------------|-------|
@@ -27,7 +27,7 @@ Use these idiomatic fixes. Don't invent alternatives. Preserve the original asse
 | `#8b` `await x.isVisible();` (boolean discarded) | `await expect(x).toBeVisible();` | P0 only after confirming the discarded boolean was the scenario's sole verification; otherwise delete the dead read or address a separate #2 outcome gap |
 | `#7` `test.describe.only(...)` / `it.only(...)` | `test.describe(...)` / `it(...)` | Every committed focus modifier is P0. Even a current singleton silently narrows future discovery and turns the next sibling test into skipped coverage; no `JUSTIFIED` exemption exists. |
 
-#### Cypress
+## Cypress
 
 | Anti-pattern (#) | Idiomatic fix | Notes |
 |------------------|---------------|-------|
@@ -36,13 +36,9 @@ Use these idiomatic fixes. Don't invent alternatives. Preserve the original asse
 | `scrollIntoView().click({ force: true })` | Verify the actual actionability blocker and intent before removing `force` | Scrolling does not by itself prove full actionability. Remove `force` only after the relevant test passes with the default actionability checks. |
 | `expect(cy.url()).toContain(x)` (raw Chai assertion on a Cypress chain) | `cy.url().should("include", x)` | Cypress `should` auto-retries. **AVOID** raw `expect(...)` against a Cypress chain — `expect.poll` is Playwright-only. |
 
-#### Conditional React Testing Library / Jest / Vitest fix
-
-Before proposing or applying any `#4f` fix for an RTL/Testing-Library helper inside an otherwise in-scope Playwright/Cypress spec, read [`rtl-jest-dom-fixes.md`](rtl-jest-dom-fixes.md). It contains the scope boundary, the exact §4.1 replacement row to quote for `**§4.1 row:**` attribution, and the mandatory Jest/Vitest setup and dependency checks. Do not load it for ordinary Playwright Locator or Cypress fixes.
-
 **Note:** `not.toBeAttached()` is the canonical assertion for "element is not in DOM." A positive `.toBeAttached()` is also meaningful when DOM attachment itself is the promised state. Report #4b only when attachment adds no evidence for the action's promised outcome.
 
-#### Flake-protective vs Flake-neutral
+## Flake-protective vs Flake-neutral
 
 Most replacements above are **flake-protective**: the new form auto-retries where the old read once. Examples:
 - `expect(await x.isVisible()).toBe(true)` reads ONCE → races against async render
@@ -53,5 +49,3 @@ A few replacements are **flake-neutral** (semantic improvement only, not flake-f
 - RTL / Jest / Vitest `#4f` toBeTruthy → toBeInTheDocument (`screen.getByText` already throws on miss; both pass on success)
 - `#7` `.only` removal (no flake change; just removes debug leak)
 - `#4b` weak positive `toBeAttached()` replacement/removal when attachment adds no outcome proof
-
-When the user says "test was already flaky and I added the band-aid for that reason" — see 4.2 below.

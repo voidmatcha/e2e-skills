@@ -41,7 +41,14 @@ class ReviewerRuntimeSurfaceTest(unittest.TestCase):
         for relative in prompt_paths:
             target = self.skill / relative
             target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(ROOT / "skills/e2e-reviewer" / relative, target)
+            if relative == "SKILL.md":
+                shutil.copyfile(ROOT / "skills/e2e-reviewer" / relative, target)
+            elif relative == "references/pattern-reference.md" or relative == "references/pattern-ids.md":
+                # The harness still scores skills that ship references, such as
+                # the releases before the cut, so keep that path covered.
+                shutil.copyfile(ROOT / "packages/scanner/contracts" / target.name, target)
+            else:
+                target.write_text(f"# fixture {relative}\n")
         self.write("scripts/scan.sh", b"#!/bin/bash\nexit 0\n")
         for relative in self.runner.SCANNER_RUNTIME_FILES:
             self.write(relative, ("runtime fixture: " + relative + "\n").encode())

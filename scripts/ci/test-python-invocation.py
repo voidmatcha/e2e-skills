@@ -34,7 +34,6 @@ INVOCATION_CONTRACT_FILES = (
     ROOT / "README.ja.md",
     ROOT / "README.zh-cn.md",
     ROOT / "skills/e2e-reviewer/SKILL.md",
-    ROOT / "skills/e2e-reviewer/references/scanner-workflow.md",
     ROOT / ".github/workflows/e2e-smell-scan.yml",
     ROOT / "scripts/ci/ci-local.sh",
     ROOT / "scripts/ci/review.sh",
@@ -44,7 +43,6 @@ INVOCATION_CONTRACT_FILES = (
 TRANSITIVE_SHELL_GATES = (
     ROOT / "scripts/ci/ci-local.sh",
     ROOT / "scripts/ci/review.sh",
-    ROOT / "scripts/ci/check-verification-parity.sh",
     ROOT / "scripts/ci/test-behavioral-evals.sh",
     ROOT / "scripts/ci/test-reviewer-holdout.sh",
     ROOT / "scripts/ci/test-parity.sh",
@@ -211,7 +209,6 @@ def main() -> None:
     assert "run_python scripts/ci/test-eval-schema.py" in source
     assert '/bin/bash -p "$SHELL_ENUMERATOR" "$REPO_ROOT"' in source
     assert "/bin/bash -p scripts/ci/review.sh" in source
-    assert "/bin/bash -p scripts/ci/check-verification-parity.sh" in source
     assert 'run_python scripts/ci/lib/self-scan-view.py "$REPO_ROOT"' in source
     self_scan_source = (ROOT / "scripts/ci/lib/self-scan-view.py").read_text(encoding="utf-8")
     assert '["/bin/bash", "-p", str(source / SCANNER), target]' in self_scan_source
@@ -270,14 +267,14 @@ def main() -> None:
                     'printf "%s\\n" function-shadow '
                     '>> "$E2E_PYTHON_SHADOW_MARKER"; return 0; }; '
                     "export -f python3; "
-                    "exec /bin/bash scripts/ci/check-verification-parity.sh"
+                    "exec /bin/bash scripts/ci/ci-local.sh --plan"
                 ),
             ],
             environment=environment,
         )
         assert shadowed.returncode == 0, shadowed.stdout
         assert (
-            "verification parity: reviewer V1-V6 contract aligned"
+            "explicit or default full CI"
             in shadowed.stdout
         )
         assert not marker.exists(), (

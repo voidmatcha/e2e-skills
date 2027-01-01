@@ -72,7 +72,7 @@ Ask in plain language, for example `This test is flaky, find out why.` or `This 
 - on three passes, reports UNCLEAR (not reproduced) and stops;
 - on three failures, classifies the cause as APP-REGRESSION (reported, product code untouched), ENV, UNCLEAR, or a test defect it repairs in test files only, without weakening any assertion; a repaired spec must not gain new P0 scanner findings and must pass three more reruns. If the scanner cannot start because Node.js is unavailable, that scan does not block the repair and the report says it was not run.
 
-To find flaky patterns across a suite before they fail in CI, ask [`e2e-reviewer`](../skills/e2e-reviewer/SKILL.md) to review the folder. It flags hard-coded sleeps (`#9`), flaky locators and order-dependent tests (`#10`), missing `await` on assertions and actions (`#15`, `#16`) and module-level mutable state (`#19`), which persists across tests in one Playwright worker while each parallel worker keeps its own copy ([catalog](e2e-test-smells.md)).
+To find flaky patterns across a suite before they fail in CI, [scan the folder](scanner-cli.md), then ask your agent to check each candidate. The patterns to look for are hard-coded sleeps (`#9`), flaky locators and order-dependent tests (`#10`), missing `await` on assertions and actions (`#15`, `#16`) and module-level mutable state (`#19`), which persists across tests in one Playwright worker while each parallel worker keeps its own copy ([catalog](e2e-test-smells.md)).
 
 ## Install
 
