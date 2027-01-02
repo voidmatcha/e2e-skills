@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [3.14.0] - 2027-01-02
 
 - `e2e-reviewer` is now a few sentences that ask whether each test would still pass if the server did nothing. We could not show that any version finds more gaps than the same agent without it, so its effect is unconfirmed and it stays optional ([record](docs/benchmarks/reviewer-minimal-20270102.md)).
 - The reviewer no longer adds P0/P1/P2 labels, marks pull request findings as introduced or pre-existing, or runs the scanner. Use `e2e-skills scan` for severity and CI, and ask for the rest in your prompt.

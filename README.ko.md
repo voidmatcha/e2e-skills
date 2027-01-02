@@ -23,7 +23,7 @@
 <a href="README.md">English</a> | <strong>한국어</strong> | <a href="README.ja.md">日本語</a> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=33f84ece0e6a702c478387b4dfcd582bea501ff035eb5d80d0b31df1f08b2097; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=99181d010d79dc396358123d4fbfea2d42eededa0a8ddc2fe901777c595dc18d; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **틀린 2FA 코드로도 로그인됐습니다. 로그아웃한 뒤에도 복사해 둔 세션 토큰이 살아 있었습니다. 그런데도 테스트는 모두 통과했습니다.** 오픈소스 프로젝트 두 곳의 로컬 사본에서 일부러 기능을 고장 내 확인한 결과이며, 강화한 테스트는 두 곳 모두 merge됐습니다. ([무엇을 고장 냈는지 보기](#기능이-고장-나도-통과하는-테스트-사례))
 
@@ -56,8 +56,8 @@
 [테스트 작성 메모](docs/test-authoring-memo.md#the-memo)는 `CLAUDE.md`나 `AGENTS.md`에 넣는 200단어 정도의 영어 글입니다. 서버가 요청을 거부하는 상황도 테스트하고, 앱을 바꾸거나 검사를 약하게 만들어 테스트를 통과시키지 말라고 알려 줍니다. 프로젝트 루트에서 사용하는 agent에 맞는 줄을 실행하거나 내용을 직접 복사하세요. `--dry-run`을 붙이면 바뀔 내용을 먼저 볼 수 있습니다.
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills guidance --host claude --project . --memo   # CLAUDE.md
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills guidance --host codex --project . --memo    # AGENTS.md
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.14.0 e2e-skills guidance --host claude --project . --memo   # CLAUDE.md
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.14.0 e2e-skills guidance --host codex --project . --memo    # AGENTS.md
 ```
 
 Playwright healer는 메모의 실패 처리 규칙이 없을 때 16번 중 16번 제품 코드를 바꿨습니다. 규칙을 넣은 뒤에는 Claude 0번, Codex 1번으로 줄었습니다. ([측정](docs/test-authoring-memo.md#failure-handling))
@@ -67,7 +67,7 @@ Playwright healer는 메모의 실패 처리 규칙이 없을 때 16번 중 16�
 Node.js 22 이상이면 별도 설치 없이 프로젝트 루트에서 다음 명령을 실행할 수 있습니다. scanner는 파일을 바꾸거나 테스트를 실행하지 않고 코드만 읽습니다. 검사 시간은 테스트 규모에 따라 달라집니다.
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills scan tests/ --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.14.0 e2e-skills scan tests/ --format text
 ```
 
 scanner는 확인된 문제를 먼저 표시하고 검토가 필요한 후보를 이어서 보여 줍니다. `tests/`를 프로젝트의 E2E 폴더 경로로 바꾸세요. ([scanner 가이드](docs/scanner-cli.md))
@@ -77,14 +77,14 @@ scanner는 확인된 문제를 먼저 표시하고 검토가 필요한 후보를
 skill은 선택 사항입니다. scanner와 메모는 skill 없이도 쓸 수 있습니다. 평소 말로 리뷰, 수정, 테스트 작성을 맡기고 싶을 때 설치하세요.
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 --skill '*' -g -a claude-code   # Claude Code
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 --skill '*' -g -a codex         # Codex
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.14.0 --skill '*' -g -a claude-code   # Claude Code
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.14.0 --skill '*' -g -a codex         # Codex
 ```
 
 또는 코딩 agent에게 다음과 같이 요청하세요.
 
 ```text
-Read https://github.com/voidmatcha/e2e-skills/blob/v3.13.0/SETUP.md, set up e2e-skills, then review my E2E tests.
+Read https://github.com/voidmatcha/e2e-skills/blob/v3.14.0/SETUP.md, set up e2e-skills, then review my E2E tests.
 ```
 
 설치하면 바로 테스트를 리뷰하고 실패한 테스트를 고칠 수 있습니다. (Node.js 22.20 이상) 다른 agent와 plugin 설치 방법은 [설치 가이드](docs/installation.md)를 참고해 주세요.

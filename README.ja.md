@@ -23,7 +23,7 @@
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <strong>日本語</strong> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=33f84ece0e6a702c478387b4dfcd582bea501ff035eb5d80d0b31df1f08b2097; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=99181d010d79dc396358123d4fbfea2d42eededa0a8ddc2fe901777c595dc18d; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **誤った 2FA コードでもログインできました。ログアウト後も、コピーしたセッショントークンは有効なままでした。それでもテストはどちらも成功しました。** 2 つのオープンソースプロジェクトのローカルコピーで、わざと機能を壊して確かめた結果です。強化したテストはどちらもマージされました（[何を壊したかを見る](#false-green-の例)）。
 
@@ -56,8 +56,8 @@
 [テスト作成メモ](docs/test-authoring-memo.md#the-memo)は、`CLAUDE.md` や `AGENTS.md` に入れる 200 語ほどの英文です。サーバーが要求を拒否した場合もテストすること、そしてアプリを変えたり検査を弱めたりしてテストを通さないことをエージェントに伝えます。プロジェクトのルートで、使っているエージェントの行を実行するか、本文をコピーしてください。`--dry-run` を付けると、変更内容を先に確認できます。
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills guidance --host claude --project . --memo   # CLAUDE.md
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills guidance --host codex --project . --memo    # AGENTS.md
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.14.0 e2e-skills guidance --host claude --project . --memo   # CLAUDE.md
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.14.0 e2e-skills guidance --host codex --project . --memo    # AGENTS.md
 ```
 
 Playwright の healer は、このメモの失敗時ルールがない場合、16 回中 16 回製品コードを変更しました。ルールを入れると、Claude で 0 回、Codex で 1 回に減りました（[測定](docs/test-authoring-memo.md#failure-handling)）。
@@ -67,7 +67,7 @@ Playwright の healer は、このメモの失敗時ルールがない場合、1
 Node.js 22 以上があれば、追加のインストールは不要です。プロジェクトのルートで次のコマンドを実行します。スキャナーはファイルを変更せず、テストも実行しません。所要時間はテストの規模によって異なります。
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills scan tests/ --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.14.0 e2e-skills scan tests/ --format text
 ```
 
 確認済みの問題を先に、続いてレビューすべき候補を表示します。`tests/` はプロジェクトの E2E フォルダーのパスに置き換えてください（[スキャナーガイド](docs/scanner-cli.md)）。
@@ -77,14 +77,14 @@ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills scan tests/
 skill は任意です。scanner とメモは skill なしでも使えます。レビュー、修正、テスト作成を普段の言葉で頼みたい場合にインストールしてください。
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 --skill '*' -g -a claude-code   # Claude Code
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 --skill '*' -g -a codex         # Codex
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.14.0 --skill '*' -g -a claude-code   # Claude Code
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.14.0 --skill '*' -g -a codex         # Codex
 ```
 
 または、コーディングエージェントに次のプロンプトを渡してください。
 
 ```text
-Read https://github.com/voidmatcha/e2e-skills/blob/v3.13.0/SETUP.md, set up e2e-skills, then review my E2E tests.
+Read https://github.com/voidmatcha/e2e-skills/blob/v3.14.0/SETUP.md, set up e2e-skills, then review my E2E tests.
 ```
 
 インストールすれば、すぐにテストをレビューし、失敗するテストを修正できます（Node.js 22.20 以降）。ほかのエージェントやプラグインでのインストールは[インストールガイド](docs/installation.md)を参照してください。

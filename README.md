@@ -54,8 +54,8 @@ A **false-green test** passes even when the behavior it claims to check is broke
 The [test-authoring memo](docs/test-authoring-memo.md#the-memo) is about 200 words for `CLAUDE.md` or `AGENTS.md`. It tells the agent to test what happens when the server refuses, and not to make a failing test pass by changing the app or weakening the check. Run the line for your agent from the project root, or copy the text yourself. Add `--dry-run` to see the change first.
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills guidance --host claude --project . --memo   # CLAUDE.md
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills guidance --host codex --project . --memo    # AGENTS.md
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.14.0 e2e-skills guidance --host claude --project . --memo   # CLAUDE.md
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.14.0 e2e-skills guidance --host codex --project . --memo    # AGENTS.md
 ```
 
 Playwright’s healer changed product code in 16 of 16 repairs without the failure rules in this memo, and in 0 (Claude) and 1 (Codex) of 16 with them ([measurement](docs/test-authoring-memo.md#failure-handling)).
@@ -65,7 +65,7 @@ Playwright’s healer changed product code in 16 of 16 repairs without the failu
 Run this command from your project root with Node.js 22 or later. No separate installation is needed. The scanner reads your tests without changing files or running the tests. Scan time depends on the size of your suite.
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills scan tests/ --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.14.0 e2e-skills scan tests/ --format text
 ```
 
 It prints confirmed problems first, then candidates for review. Replace `tests/` with your E2E folder ([scanner guide](docs/scanner-cli.md)).
@@ -75,14 +75,14 @@ It prints confirmed problems first, then candidates for review. Replace `tests/`
 The skills are optional: the scanner and the memo work without them. Install them if you want to ask for a review, a repair or new tests in plain language.
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 --skill '*' -g -a claude-code   # Claude Code
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 --skill '*' -g -a codex         # Codex
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.14.0 --skill '*' -g -a claude-code   # Claude Code
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.14.0 --skill '*' -g -a codex         # Codex
 ```
 
 Or give your coding agent this prompt:
 
 ```text
-Read https://github.com/voidmatcha/e2e-skills/blob/v3.13.0/SETUP.md, set up e2e-skills, then review my E2E tests.
+Read https://github.com/voidmatcha/e2e-skills/blob/v3.14.0/SETUP.md, set up e2e-skills, then review my E2E tests.
 ```
 
 Review tests and fix failing ones right after installing (Node.js 22.20+). For other agents and the plugin route, see the [installation guide](docs/installation.md).
