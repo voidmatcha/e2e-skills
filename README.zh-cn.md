@@ -1,9 +1,9 @@
 <h1 align="center">E2E Skills</h1>
 
-<p align="center"><strong>E2E Skills 帮你找出功能出错时仍会通过的 Playwright 和 Cypress 测试。</strong><br />扫描器不用 AI，也不运行测试，只检查代码。一份简短的备忘能帮助编程智能体编写和修复测试。另外还有三个可选的技能。</p>
+<p align="center"><strong>E2E Skills 帮你找出功能出错时仍会通过的 Playwright 和 Cypress 测试。</strong><br />一份简短的备忘帮助编程智能体写出能发现更多缺陷的测试。扫描器无需 AI，也不运行测试，直接检查测试代码。另有三个可选的技能。</p>
 
 <div align="center">
-  <a href="docs/assets/false-green-demo.mp4"><img src="docs/assets/false-green-demo.gif" alt="左右分屏。左侧是测试看到的：退出登录、双重验证、密码保护的分享、移除紧急联系人全部通过。右侧是功能被弄坏后实际发生的：旧会话仍能打开工资单，错误的验证码可以登录，错误的密码能打开分享，已移除的联系人仍能申请访问密码库。随后 e2e-reviewer 发现退出登录测试的漏洞，它建议的测试会一直失败，直到应用修好。 最后展示两个数字：在开源项目中发现的 350 多个疑似案例，以及 24 个已合并的 PR。" width="100%" /></a>
+  <a href="docs/assets/false-green-demo.mp4"><img src="docs/assets/false-green-demo.gif" alt="左右分屏。左侧是测试看到的：退出登录、双重验证、密码保护的分享、移除紧急联系人全部通过。右侧是功能被弄坏后实际发生的：旧会话仍能打开工资单，错误的验证码可以登录，错误的密码能打开分享，已移除的联系人仍能申请访问密码库。随后 e2e-reviewer 发现退出登录测试的漏洞，它建议的测试会一直失败，直到应用修好。 最后展示两个数字：在开源项目中发现的 350 多个疑似案例，以及视频制作时已合并的 24 个 PR。" width="100%" /></a>
 </div>
 
 <p align="center">
@@ -22,7 +22,7 @@
 <p align="center">
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <a href="README.ja.md">日本語</a> | <strong>简体中文</strong>
 </p>
-<!-- README-CANONICAL-REVISION: sha256=20ac9cbece162967e58f6553a9edcf9c8b67d585e088b9d4a19d7bb46816f56e; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=a914f157b80eae4a13bffc044d33a0f598291ef7455f7a875e7dfa9e71b7b1de; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **错误的 2FA 验证码也能登录。退出登录后，复制的会话令牌依然有效。而两个测试都通过了。** 这是我们在两个开源项目的本地副本中故意弄坏功能后得到的结果；加强后的测试都已被合并（[看看我们弄坏了什么](#false-green-是什么样子)）。
 
@@ -35,7 +35,7 @@
   <sub><a href="https://gitnation.com/contents/green-isnt-proof-verifying-ai-generated-react-e2e-tests">React Day Berlin 2026 演讲</a><br /><a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">Green Isn’t Proof: Verifying AI-Generated React E2E Tests</a></sub>
 </p>
 
-如果要验证的功能出了问题，测试却仍然通过，就会出现 **false green**。`e2e-skills` 是用于 Playwright 和 Cypress 端到端（E2E）测试的开源工具：一个无需 AI、可在本地或 CI 中运行的扫描器，一份放进编程智能体指令文件的[备忘](docs/test-authoring-memo.md)，以及三个可选的技能。这些技能已在 Claude Code 和 Codex 上验证过，也可以通过 skills CLI 安装到其他 50 多种编程智能体中。
+如果要验证的功能出了问题，测试却仍然通过，就会出现 **false green**。`e2e-skills` 是用于 Playwright 和 Cypress 端到端（E2E）测试的开源工具：一份放进编程智能体指令文件的[备忘](docs/test-authoring-memo.md)，一个无需 AI、可在本地或 CI 中运行的扫描器，以及三个可选的技能。这些技能已在 Claude Code 和 Codex 上验证过，也可以通过 skills CLI 安装到其他 50 多种编程智能体中。
 
 <p align="center"><a href="https://www.kimi.ai/resources/software-testing-skills"><img src="docs/assets/kimi-software-testing-skills.png" alt="Kimi 官方网站的《AI Software Testing Skills for Smarter QA Automation》中收录的 e2e-skills" width="100%" /></a></p>
 
@@ -43,22 +43,12 @@
   <sub>已收录于 Kimi 官方网站的《AI Software Testing Skills for Smarter QA Automation》页面。</sub>
 </p>
 
+- **加入备忘后，agent 编写的测试能发现更多缺陷。** 我们在 3 个小型开源应用的 6 个功能中注入 58 个缺陷进行测量，检出率从 61.5% 提高到 76.1%。其中一半是错误路径上的缺陷，几乎所有提升都来自这部分（[测量方法和局限](docs/benchmarks/memo-real-apps-20270102.md)）。
 - **scanner 不需要 AI。** 它在本地或 CI 中找出不可能失败的检查，相同的代码得到相同的结果。在我们的测量中，3.12.0 的速度是 3.11.0 的 2 到 3 倍（[变更记录](CHANGELOG.md)）。
-- **加入备忘后，agent 编写的测试能发现更多缺陷。** 我们在自己编写的小型应用中注入失败路径缺陷，并用较早版本的备忘测量：Claude 编写的测试从 93 个中发现 31 个提高到 86 个中发现 74 个，Codex 从 89 个中发现 12 个提高到 92 个中发现 80 个（[测量方法和局限](docs/test-authoring-memo.md#measured-effect-and-limits)）。
 - **我们从开源 E2E 测试中选取了 248 个疑似 false green 的案例，确认了其中 241 个。** 其中 5 个案例需要先修复测试才能运行。（[查看验证方法](docs/roadmap.md#suspected-cases)）
 - **它们很常见。** 在我们调查的 998 个公开仓库中，8.3% 存在检验登录、支付或数据删除等关键流程的 false green 测试（[测量方法](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)）。
 - **维护者合并了这些修复。** 这些发现促成了 26 个已合并的 pull request，涉及 Storybook、code-server、Apache Superset、Strapi 和 Vaultwarden 等项目（[详情](#merged-upstream-fixes)）。
 - **我们的 lint 规则已收录于 `eslint-plugin-playwright` 和 `eslint-plugin-cypress`。** Playwright 规则 `no-unnecessary-assertions` 能找出永远不会失败的检查，在推荐配置中默认启用（[#470](https://github.com/mskelton/eslint-plugin-playwright/pull/470)）。同名的 Cypress 规则可按需启用（[#400](https://github.com/cypress-io/eslint-plugin-cypress/pull/400)）。
-
-## 用一条命令检查 Playwright 和 Cypress 测试
-
-使用 Node.js 22 或更高版本即可在项目根目录运行以下命令，无需单独安装。扫描器不会修改文件，也不会运行测试。扫描时间取决于测试规模。
-
-```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills scan tests/ --format text
-```
-
-它会先输出已确认的问题，再输出待审查的候选。请把 `tests/` 换成你的 E2E 目录（[scanner 指南](docs/scanner-cli.md)）。
 
 ## 为编程 agent 添加备忘
 
@@ -70,6 +60,16 @@ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills guidance --
 ```
 
 没有备忘中的失败处理规则时，Playwright healer 在 16 次修复中有 16 次修改了产品代码；加入规则后，Claude 为 0 次，Codex 为 1 次（[测量](docs/test-authoring-memo.md#failure-handling)）。
+
+## 用一条命令检查 Playwright 和 Cypress 测试
+
+使用 Node.js 22 或更高版本即可在项目根目录运行以下命令，无需单独安装。扫描器不会修改文件，也不会运行测试。扫描时间取决于测试规模。
+
+```bash
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills scan tests/ --format text
+```
+
+它会先输出已确认的问题，再输出待审查的候选。请把 `tests/` 换成你的 E2E 目录（[scanner 指南](docs/scanner-cli.md)）。
 
 ## 安装 skill
 
@@ -114,7 +114,7 @@ Generate Playwright E2E coverage for apps/web/e2e.
 
 ### 你会得到什么
 
-每个确认的问题都附带严重程度、`file:line`、证据和修复建议；意图不明确时，reviewer 会提问而不是猜测。下面摘自用 `e2e-reviewer` 实际审查[退出登录演示应用](examples/logout-demo/README.md)的结果（Claude Sonnet，3.12.0）。
+每个问题都会给出 `file:line`、测试会漏掉的产品故障和修复建议。下面摘自用 `e2e-reviewer` 实际审查[退出登录演示应用](examples/logout-demo/README.md)的结果（Claude Sonnet，3.12.0；当时较长的版本还会标出严重程度）。
 
 ```text
 **1 finding (P0): your logout test passes even though logout doesn't end the session on the server.** I found this by reading the code; I didn't run any tests.
@@ -175,12 +175,12 @@ scanner 寻找第二组这样的代码形态。第一组需要阅读测试背后
 
 | 你想要 | Skill | 你得到 | 工作方式 |
 | --- | --- | --- | --- |
-| 审查 Playwright 或 Cypress 测试，或一个 PR | [`e2e-reviewer`](skills/e2e-reviewer/SKILL.md) | 按 P0/P1/P2 排列的问题，每条附证据和修复建议；对 PR 区分新增和已有问题 | 默认只读，仅在被要求时应用修复 |
+| 审查 Playwright 或 Cypress 测试，或一个 PR | [`e2e-reviewer`](skills/e2e-reviewer/SKILL.md) | 按危害从大到小排列的问题，每条附测试会漏掉的故障和修复建议 | 默认只读，仅在被要求时应用修复 |
 | 修复失败或不稳定的测试 | [`e2e-debugger`](skills/e2e-debugger/SKILL.md) | 原因（FLAKY、APP-REGRESSION、TEST-DEFECT-FIXED、ENV 或 UNCLEAR）；确认是测试缺陷时给出只改测试的安全修复，不稳定时给出供你审查的修复建议 | 关闭自动重试后将测试重跑 3 次；从不修改产品代码，也不削弱断言 |
 | 生成 Playwright 测试 | [`playwright-test-generator`](skills/playwright-test-generator/SKILL.md) | 根据实际页面编写的新 spec，并经过扫描和运行 | 在获批的本地 origin 上打开浏览器；写入测试文件 |
 | 不通过 agent 直接扫描 | `e2e-skills scan` | 无需安装目标项目 package 即可得到已确认的问题和待审查的候选 | 只读 |
 
-P0 表示测试在功能损坏时仍能通过；P1 涉及可靠性或诊断；P2 涉及维护。
+在 scanner 的结果中，P0 表示测试在功能损坏时仍能通过；P1 涉及可靠性或诊断；P2 涉及维护。
 
 <a id="merged-upstream-fixes"></a>
 
@@ -205,6 +205,16 @@ star 最多的 5 个项目：
 
 见[完整贡献记录](docs/roadmap.md#merged)。
 
+## 我们如何测量
+
+- **先准备已知答案。** 我们故意弄坏一个功能，再看测试或审查能否发现。
+- **能运行就运行。** 备忘的结果来自在弄坏的应用上运行测试，而不是模型的意见。
+- **隐藏条件后评分。** 需要模型判断时，由两个模型在不知道来自哪种条件的情况下逐条评分。
+- **先定规则，再看结果。** 我们在正式运行之前固定通过标准。
+- **没有效果的结果也公开。** 我们未能证明审查 skill 比不使用 skill 的同一 agent 发现更多漏洞，因此把它缩减为几句话。
+
+测量记录（英文）：[备忘](docs/benchmarks/memo-real-apps-20270102.md)、[审查 skill](docs/benchmarks/reviewer-minimal-20270102.md)、[开源项目中的 false green](docs/benchmarks/false-green-evidence-20261127.md)
+
 ## 常见问题
 
 ### 什么是 false green 测试？
@@ -219,7 +229,7 @@ false green 测试是指名称所写的功能已经坏掉，却仍然通过的�
 <summary>审查范围和执行安全条件详情</summary>
 
 <!-- README-I18N-CONTRACT:CORE-SAFETY:START -->
-`e2e-reviewer` Skill 会逐个阅读测试，判断功能什么都不做时测试是否仍会通过，并按危害从大到小报告 P0/P1/P2 发现。独立的 `e2e-skills scan` 扫描器会快速检查目录的 24 个模式中可由固定规则判定的部分，并区分报告机械确认的发现和未经确认的候选项；reviewer 只在你要求扫描时才运行它。扫描结果中的 `INCOMPLETE` 表示部分代码未被分析，请同时审查这部分。
+`e2e-reviewer` Skill 会逐个阅读测试，判断功能什么都不做时测试是否仍会通过，并按危害从大到小报告发现。独立的 `e2e-skills scan` 扫描器会快速检查目录的 24 个模式中可由固定规则判定的部分，并区分报告机械确认的 P0/P1/P2 发现和未经确认的候选项。reviewer 不会运行它，需要扫描时请单独提出。扫描结果中的 `INCOMPLETE` 表示部分代码未被分析，请同时审查这部分。
 
 npm 包中的实验性 assertion mutation 和应用 fault probe，只有在你信任该仓库并批准精确命令（包括其 environment 和 flags）之后，才会执行 target-controlled code。generator 先运行审查器扫描器，再用已获批准的项目测试命令，仅执行自己写的 spec。
 
@@ -233,9 +243,7 @@ npm 包中的实验性 assertion mutation 和应用 fault probe，只有在你�
 
 ### 它的准确率如何，一次审查要花多少钱？
 
-测量显示，审查 skill 3.13.0 发现的漏洞并不比不使用 skill 的同一 agent 多：对 20 个特意制造的漏洞，发现率分别为 71.7% 和 73.3%；每次审查八个 spec 的成本分别为 0.69 美元和 0.56 美元。这个样本无法显示小于约 15 个百分点的差异（[测量方法和局限](docs/benchmarks/reviewer-value-20270101.md)）。在[较早对 3.12.0 的测量](docs/benchmarks/reviewer-short-skill-20261224.md)中，两者都在 40 个已知漏洞中找到 34 个，而列入前三的次数为使用 skill 28 次、不使用 12 次。之后我们把 skill 缩减为短短一页。
-
-用同样的 20 个漏洞比较，缩减后没有出现大幅下降：短版 skill 的发现率为 80.0%，长版为 71.7%，两者的误报率都是 3.3%。这并不说明短版更好。测量只涵盖三个应用、一个模型以及提供扫描结果的条件，而且此前在同一批漏洞上的结果也曾用于决定缩减 skill。按独立审计者的判断标准，差异为 +3.3 个百分点（95% 区间 0 至 +6.7）（[详情](docs/benchmarks/reviewer-value-20270101.md#the-short-version)）。
+我们尚未确认审查 skill 有额外效果。在最近的测量中，只用一句普通的话请 agent 审查时，对 43 个特意制造的漏洞，使用 skill 的发现率为 68.2%，不使用为 62.0%，差异的 95% 区间从 0 开始（[测量方法和局限](docs/benchmarks/reviewer-minimal-20270102.md)）。使用 skill 时，Claude 的审查费用高出 17%。
 
 scanner 不使用模型，因此没有模型费用。token 用量、大型测试套件和早期配置的结果见 [FAQ](docs/faq.md#how-accurate-is-it-and-what-does-a-review-cost)（英文）。
 

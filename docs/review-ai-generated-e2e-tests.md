@@ -58,7 +58,7 @@ A generator writes tests from what it sees on the page, so it can turn a bug int
 Review the AI-generated Playwright tests in tests/e2e with e2e-reviewer.
 ```
 
-For a pull request, name it in the prompt; the review then marks each finding as introduced or pre-existing. It works the same way for Cypress specs.
+For a pull request, name it in the prompt and ask which findings the change introduced. It works the same way for Cypress specs.
 
 For shapes that can be found without AI, scan the folder. This is read-only and needs no install (Node.js 22+):
 

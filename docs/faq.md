@@ -16,9 +16,9 @@ We found no evidence of it: AI-marked commits introduced 30% of the false greens
 
 ## How accurate is it, and what does a review cost?
 
-**The review skill.** Version 3.13.0 found no more gaps than the same agent without it: 71.7% of 20 planted gaps against 73.3%, at $0.69 against $0.56 per review of eight specs with Claude Sonnet. The sample cannot show differences smaller than about 15 points ([method and limits](benchmarks/reviewer-value-20270101.md)). An earlier check of version 3.12.0 on 20 repositories with two Codex models also found equal detection, 34 of 40 each, but the skill put the known gap in its top three 28 times against 12 ([method and limits](benchmarks/reviewer-short-skill-20261224.md)). We have since cut the skill to one short page.
+**The review skill.** We could not show that it finds more gaps than the same agent without it. In the latest check, agents given one plain request found 68.2% of 43 planted gaps with the minimal skill that ships now and 62.0% without it. The 95% interval for the difference, 0.0 to +12.8 points, touches zero, so our fixed rule counted it as not shown. Claude gained 12.4 points and Codex none ([method and limits](benchmarks/reviewer-minimal-20270102.md)).
 
-**The short version.** On the same 20 gaps, we saw no large drop after the cut. The short skill found 80.0% and the longer one 71.7%; 3.3% of findings were false alarms for both; a review cost $0.65 against $0.66. This does not show that the short version is better. The check covers 20 gaps, three apps, one model and reviews with a supplied scanner report, and results on these same gaps had already informed the cut. By the independent auditor's reading of borderline findings the difference is +3.3 points, with a 95% interval of 0 to +6.7. We did not run the short version against an agent without a skill ([details](benchmarks/reviewer-value-20270101.md#the-short-version)).
+**Earlier versions.** The longer 3.13.0 skill also found no more than the plain agent, 71.7% of 20 gaps against 73.3%, at $0.69 against $0.56 per review of eight specs ([method and limits](benchmarks/reviewer-value-20270101.md)). A check of 3.12.0 found equal detection, 34 of 40 each, but the skill put the known gap in its top three 28 times against 12 ([method and limits](benchmarks/reviewer-short-skill-20261224.md)).
 
 **An older, fuller setup (3.10.0).** The scanner plus the [front-door ESLint configuration](eslint-front-door.md), with Claude Opus judging every candidate, caught 145 of 179 held-out false greens and also flagged 57 of 314 lines labelled correct ([holdout figures](benchmarks/false-green-evidence-20261127.md#4-holdout-catching-false-greens-the-tools-have-not-seen)). You add that ESLint configuration yourself, and these figures do not describe the scanner or the skill alone.
 
@@ -28,7 +28,7 @@ These results come from a limited set of projects and models. They are not a gen
 
 ## Does it work on large test suites?
 
-Review one directory at a time. The reviewer reads each spec in full and lists any it could not finish. The [3.12.0 study](benchmarks/reviewer-short-skill-20261224.md) covered folders of up to eight specs. See [costs and limits](#how-accurate-is-it-and-what-does-a-review-cost) for an older 100-spec run.
+Review one directory at a time, and ask the agent to list any spec it did not read in full. The [3.12.0 study](benchmarks/reviewer-short-skill-20261224.md) covered folders of up to eight specs. See [costs and limits](#how-accurate-is-it-and-what-does-a-review-cost) for an older 100-spec run.
 
 ## Does it run my tests or change my code?
 

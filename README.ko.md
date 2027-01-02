@@ -1,9 +1,9 @@
 <h1 align="center">E2E Skills</h1>
 
-<p align="center"><strong>E2E Skills는 기능이 고장 나도 통과하는 Playwright와 Cypress 테스트를 찾도록 돕습니다.</strong><br />scanner는 AI 없이, 테스트를 실행하지 않고 코드를 검사합니다. 짧은 메모는 코딩 agent가 테스트를 더 잘 쓰고 고치게 합니다. 선택해서 쓸 수 있는 skill 3개도 있습니다.</p>
+<p align="center"><strong>E2E Skills는 기능이 고장 나도 통과하는 Playwright와 Cypress 테스트를 찾도록 돕습니다.</strong><br />짧은 메모는 코딩 agent가 결함을 더 잘 잡는 테스트를 쓰도록 돕습니다. scanner는 AI 없이, 테스트를 실행하지 않고 코드를 검사합니다. 선택해서 쓸 수 있는 skill 3개도 있습니다.</p>
 
 <div align="center">
-  <a href="docs/assets/false-green-demo.mp4"><img src="docs/assets/false-green-demo.gif" alt="좌우로 나뉜 화면. 왼쪽은 테스트가 보는 것: 로그아웃, 2단계 인증, 비밀번호로 보호한 공유, 비상 연락처 삭제가 모두 통과합니다. 오른쪽은 기능을 고장 냈을 때 실제로 벌어지는 일: 예전 세션으로 급여 명세가 열리고, 틀린 코드로 로그인되고, 틀린 비밀번호로 공유가 열리고, 삭제한 연락처가 여전히 보관함 접근을 요청할 수 있습니다. 이어서 e2e-reviewer가 로그아웃 테스트의 허점을 찾아내고, 제안한 테스트는 앱을 고칠 때까지 실패합니다. 마지막에는 오픈소스에서 찾은 의심 사례 350건 이상과 merge된 PR 24건을 보여줍니다." width="100%" /></a>
+  <a href="docs/assets/false-green-demo.mp4"><img src="docs/assets/false-green-demo.gif" alt="좌우로 나뉜 화면. 왼쪽은 테스트가 보는 것: 로그아웃, 2단계 인증, 비밀번호로 보호한 공유, 비상 연락처 삭제가 모두 통과합니다. 오른쪽은 기능을 고장 냈을 때 실제로 벌어지는 일: 예전 세션으로 급여 명세가 열리고, 틀린 코드로 로그인되고, 틀린 비밀번호로 공유가 열리고, 삭제한 연락처가 여전히 보관함 접근을 요청할 수 있습니다. 이어서 e2e-reviewer가 로그아웃 테스트의 허점을 찾아내고, 제안한 테스트는 앱을 고칠 때까지 실패합니다. 마지막에는 오픈소스에서 찾은 의심 사례 350건 이상과 영상 제작 당시 merge된 PR 24건을 보여줍니다." width="100%" /></a>
 </div>
 
 <p align="center">
@@ -23,7 +23,7 @@
 <a href="README.md">English</a> | <strong>한국어</strong> | <a href="README.ja.md">日本語</a> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=20ac9cbece162967e58f6553a9edcf9c8b67d585e088b9d4a19d7bb46816f56e; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=a914f157b80eae4a13bffc044d33a0f598291ef7455f7a875e7dfa9e71b7b1de; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **틀린 2FA 코드로도 로그인됐습니다. 로그아웃한 뒤에도 복사해 둔 세션 토큰이 살아 있었습니다. 그런데도 테스트는 모두 통과했습니다.** 오픈소스 프로젝트 두 곳의 로컬 사본에서 일부러 기능을 고장 내 확인한 결과이며, 강화한 테스트는 두 곳 모두 merge됐습니다. ([무엇을 고장 냈는지 보기](#기능이-고장-나도-통과하는-테스트-사례))
 
@@ -36,7 +36,7 @@
   <sub><a href="https://gitnation.com/contents/green-isnt-proof-verifying-ai-generated-react-e2e-tests">React Day Berlin 2026 발표</a><br /><a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">Green Isn’t Proof: Verifying AI-Generated React E2E Tests</a></sub>
 </p>
 
-**false-green 테스트**는 확인하려는 기능이 제대로 동작하지 않아도 통과하는 테스트입니다. `e2e-skills`는 Playwright와 Cypress E2E 테스트를 위한 오픈소스 도구입니다. AI 없이 로컬과 CI에서 실행하는 scanner, 코딩 agent의 지침 파일에 넣는 [메모](docs/test-authoring-memo.md), 선택해서 쓰는 skill 3개로 이루어져 있습니다. skill은 Claude Code와 Codex에서 검증했으며, skills CLI로 다른 코딩 agent 50개 이상에도 설치할 수 있습니다.
+**false-green 테스트**는 확인하려는 기능이 제대로 동작하지 않아도 통과하는 테스트입니다. `e2e-skills`는 Playwright와 Cypress E2E 테스트를 위한 오픈소스 도구입니다. 코딩 agent의 지침 파일에 넣는 [메모](docs/test-authoring-memo.md), AI 없이 로컬과 CI에서 실행하는 scanner, 선택해서 쓰는 skill 3개로 이루어져 있습니다. skill은 Claude Code와 Codex에서 검증했으며, skills CLI로 다른 코딩 agent 50개 이상에도 설치할 수 있습니다.
 
 <p align="center"><a href="https://www.kimi.ai/resources/software-testing-skills"><img src="docs/assets/kimi-software-testing-skills.png" alt="Kimi 공식 사이트의 AI Software Testing Skills 목록에 실린 e2e-skills" width="100%" /></a></p>
 
@@ -44,22 +44,12 @@
   <sub>Kimi 공식 사이트의 “AI Software Testing Skills for Smarter QA Automation”에 소개되었습니다.</sub>
 </p>
 
+- **메모를 넣으면 agent가 쓴 테스트가 결함을 더 많이 잡습니다.** 작은 오픈소스 앱 3개의 기능 6개에 결함 58개를 넣어 측정했더니 검출률이 61.5%에서 76.1%로 올랐습니다. 결함의 절반은 오류 상황이었고, 늘어난 검출은 거의 모두 여기서 나왔습니다. ([측정 방법과 한계](docs/benchmarks/memo-real-apps-20270102.md))
 - **scanner에는 AI가 필요 없습니다.** 실패할 수 없는 검사를 로컬이나 CI에서 찾아 주고, 같은 코드에는 같은 결과를 냅니다. 측정에서 3.12.0은 3.11.0보다 2~3배 빨랐습니다. ([변경 기록](CHANGELOG.md))
-- **메모를 넣으면 agent가 쓴 테스트가 결함을 더 많이 잡습니다.** 직접 만든 작은 앱에 실패 상황 결함을 넣고 이전 버전 메모로 측정했습니다. Claude가 쓴 테스트는 93건 중 31건에서 86건 중 74건으로, Codex는 89건 중 12건에서 92건 중 80건으로 늘었습니다. ([측정 방법과 한계](docs/test-authoring-memo.md#measured-effect-and-limits))
 - **오픈소스 E2E 테스트에서 의심 사례 248건을 골라 조사한 결과, 241건이 false green으로 확인됐습니다.** 이 중 5건은 테스트가 실행되도록 먼저 고쳐야 했습니다. ([검증 방법 보기](docs/roadmap.md#suspected-cases))
 - **흔합니다.** 공개 저장소 998곳을 조사했더니 8.3%에 로그인, 결제, 데이터 삭제 같은 핵심 흐름의 false-green 테스트가 있었습니다. ([측정 방법](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep))
 - **오픈소스 프로젝트에서 수정안을 받아들였습니다.** Storybook, code-server, Apache Superset, Strapi, Vaultwarden 등에서 리뷰를 바탕으로 보낸 PR을 총 26건 merge했습니다. ([자세히](#merged-upstream-fixes))
 - **직접 만든 lint 규칙이 `eslint-plugin-playwright`와 `eslint-plugin-cypress`에 들어갔습니다.** Playwright용 `no-unnecessary-assertions`는 절대 실패할 수 없는 검사를 잡아내며, 권장 설정에서 기본으로 켜집니다. ([#470](https://github.com/mskelton/eslint-plugin-playwright/pull/470)) 같은 이름의 Cypress 규칙은 직접 켜서 쓸 수 있습니다. ([#400](https://github.com/cypress-io/eslint-plugin-cypress/pull/400))
-
-## 명령 하나로 Playwright와 Cypress 테스트 점검하기
-
-Node.js 22 이상이면 별도 설치 없이 프로젝트 루트에서 다음 명령을 실행할 수 있습니다. scanner는 파일을 바꾸거나 테스트를 실행하지 않고 코드만 읽습니다. 검사 시간은 테스트 규모에 따라 달라집니다.
-
-```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills scan tests/ --format text
-```
-
-scanner는 확인된 문제를 먼저 표시하고 검토가 필요한 후보를 이어서 보여 줍니다. `tests/`를 프로젝트의 E2E 폴더 경로로 바꾸세요. ([scanner 가이드](docs/scanner-cli.md))
 
 ## 코딩 agent에 메모 추가하기
 
@@ -71,6 +61,16 @@ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills guidance --
 ```
 
 Playwright healer는 메모의 실패 처리 규칙이 없을 때 16번 중 16번 제품 코드를 바꿨습니다. 규칙을 넣은 뒤에는 Claude 0번, Codex 1번으로 줄었습니다. ([측정](docs/test-authoring-memo.md#failure-handling))
+
+## 명령 하나로 Playwright와 Cypress 테스트 점검하기
+
+Node.js 22 이상이면 별도 설치 없이 프로젝트 루트에서 다음 명령을 실행할 수 있습니다. scanner는 파일을 바꾸거나 테스트를 실행하지 않고 코드만 읽습니다. 검사 시간은 테스트 규모에 따라 달라집니다.
+
+```bash
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills scan tests/ --format text
+```
+
+scanner는 확인된 문제를 먼저 표시하고 검토가 필요한 후보를 이어서 보여 줍니다. `tests/`를 프로젝트의 E2E 폴더 경로로 바꾸세요. ([scanner 가이드](docs/scanner-cli.md))
 
 ## Claude Code와 Codex에 skill 설치하기
 
@@ -115,7 +115,7 @@ Generate Playwright E2E coverage for apps/web/e2e.
 
 ### 결과는 이렇게 나옵니다
 
-확인된 문제는 문제 등급, `file:line`, 근거, 수정안과 함께 나옵니다. 의도가 분명하지 않으면 reviewer는 추측하지 않고 질문합니다. 아래는 [로그아웃 데모 앱](examples/logout-demo/README.md)을 `e2e-reviewer`로 실제 리뷰한 결과의 일부입니다. (Claude Sonnet, 3.12.0)
+문제마다 `file:line`, 테스트가 놓칠 제품 고장, 수정안이 나옵니다. 아래는 [로그아웃 데모 앱](examples/logout-demo/README.md)을 `e2e-reviewer`로 실제 리뷰한 결과의 일부입니다. (Claude Sonnet, 3.12.0. 당시의 긴 버전은 문제 등급도 표시했습니다.)
 
 ```text
 **1 finding (P0): your logout test passes even though logout doesn't end the session on the server.** I found this by reading the code; I didn't run any tests.
@@ -176,12 +176,12 @@ scanner는 두 번째 예시처럼 코드만으로 판단할 수 있는 패턴�
 
 | 하고 싶은 일 | skill | 결과 | 작동 방식 |
 | --- | --- | --- | --- |
-| Playwright, Cypress 테스트나 PR 리뷰 | [`e2e-reviewer`](skills/e2e-reviewer/SKILL.md) | 문제 등급(P0/P1/P2)별 문제와 근거, 수정안. PR이면 각 문제가 이번에 생겼는지, 원래 있었는지도 구분 | 기본은 읽기만 합니다. 요청할 때만 수정을 적용합니다 |
+| Playwright, Cypress 테스트나 PR 리뷰 | [`e2e-reviewer`](skills/e2e-reviewer/SKILL.md) | 피해가 큰 순서로 정리한 문제와 테스트가 놓칠 고장, 수정안 | 기본은 읽기만 합니다. 요청할 때만 수정을 적용합니다 |
 | 실패하거나 flaky한 테스트 수정 | [`e2e-debugger`](skills/e2e-debugger/SKILL.md) | 원인(FLAKY, APP-REGRESSION, TEST-DEFECT-FIXED, ENV, UNCLEAR). 테스트 자체의 결함이 확인되면 테스트만 안전하게 수정합니다. 결과가 불안정하면 검토할 수정안을 제시합니다 | 자동 재시도를 끄고 테스트를 3번 다시 실행합니다. 제품 코드를 고치거나 assertion을 약하게 만드는 일은 절대 하지 않습니다 |
 | Playwright 테스트 생성 | [`playwright-test-generator`](skills/playwright-test-generator/SKILL.md) | 실제 화면을 보고 만든 spec, scanner 검사와 실행 결과 포함 | 승인된 로컬 주소에서 브라우저를 열고 테스트 파일을 씁니다 |
 | agent 없이 검사 | `e2e-skills scan` | 대상 프로젝트의 패키지를 설치하지 않고 찾은 확정된 문제와 리뷰할 후보 | 읽기만 합니다 |
 
-P0은 기능이 제대로 동작하지 않아도 테스트가 통과할 수 있는 문제, P1은 안정성이나 원인 파악 문제, P2는 유지보수 문제입니다.
+scanner 결과에서 P0은 기능이 제대로 동작하지 않아도 테스트가 통과할 수 있는 문제, P1은 안정성이나 원인 파악 문제, P2는 유지보수 문제입니다.
 
 <a id="merged-upstream-fixes"></a>
 
@@ -206,6 +206,16 @@ star가 가장 많은 5곳은 다음과 같습니다.
 
 [전체 기여 기록](docs/roadmap.md#merged)을 참고해 주세요.
 
+## 측정 방법
+
+- **정답을 먼저 만듭니다.** 기능을 일부러 고장 낸 뒤, 테스트나 리뷰가 그것을 잡는지 봅니다.
+- **실행할 수 있으면 실행합니다.** 메모 결과는 모델의 의견이 아니라, 고장 낸 앱에서 테스트를 돌려 얻었습니다.
+- **조건을 가리고 채점합니다.** 모델의 판단이 필요할 때는 두 모델이 어느 조건의 결과인지 모른 채 문제를 하나씩 채점합니다.
+- **기준을 먼저 정합니다.** 본 실행 전에 통과 기준을 고정합니다.
+- **효과가 없던 결과도 공개합니다.** 리뷰 skill이 skill 없는 같은 agent보다 허점을 더 찾는다는 것을 보여 주지 못해, 몇 문장으로 줄였습니다.
+
+측정 기록(영어): [메모](docs/benchmarks/memo-real-apps-20270102.md), [리뷰 skill](docs/benchmarks/reviewer-minimal-20270102.md), [오픈소스의 false green](docs/benchmarks/false-green-evidence-20261127.md)
+
 ## 자주 묻는 질문
 
 ### false-green 테스트란 무엇인가요?
@@ -220,7 +230,7 @@ false-green 테스트는 확인하려던 기능이 고장 나도 통과합니다
 <summary>리뷰 범위와 실행 안전 조건 자세히 보기</summary>
 
 <!-- README-I18N-CONTRACT:CORE-SAFETY:START -->
-`e2e-reviewer`는 테스트를 하나씩 읽고 기능이 아무 일도 하지 않아도 통과하는지 따진 뒤, 피해가 큰 순서로 P0/P1/P2 문제를 보고합니다. 독립 실행 `e2e-skills scan` scanner는 목록에 있는 패턴 24개 중 정해진 규칙으로 판별할 수 있는 것을 빠르게 검사합니다. 코드 형태가 규칙과 일치한다고 확인한 항목과 아직 확인이 필요한 후보를 구분해 보고하며, reviewer는 scan을 요청받았을 때만 이 scanner를 실행합니다. scan 결과의 `INCOMPLETE`는 코드 일부를 분석하지 못했다는 뜻이므로, 그 부분도 리뷰하세요.
+`e2e-reviewer`는 테스트를 하나씩 읽고 기능이 아무 일도 하지 않아도 통과하는지 따진 뒤, 피해가 큰 순서로 문제를 보고합니다. 독립 실행 `e2e-skills scan` scanner는 목록에 있는 패턴 24개 중 정해진 규칙으로 판별할 수 있는 것을 빠르게 검사합니다. 코드 형태가 규칙과 일치한다고 확인한 P0/P1/P2 항목과 아직 확인이 필요한 후보를 구분해 보고합니다. reviewer는 이 scanner를 실행하지 않으므로 scan은 따로 요청하세요. scan 결과의 `INCOMPLETE`는 코드 일부를 분석하지 못했다는 뜻이므로, 그 부분도 리뷰하세요.
 
 npm 패키지에 든 실험적 기능인 assertion mutation과 앱 fault probe는 저장소를 신뢰하고 환경 변수와 플래그를 포함한 정확한 명령을 승인한 뒤에만 대상 프로젝트에서 불러오는 코드를 실행합니다. generator는 reviewer scanner로 검사한 뒤 승인된 프로젝트 테스트 명령으로 자신이 작성한 spec만 실행합니다.
 
@@ -234,9 +244,7 @@ npm 패키지에 든 실험적 기능인 assertion mutation과 앱 fault probe�
 
 ### 얼마나 정확하고, 리뷰 비용은 얼마인가요?
 
-리뷰 skill 3.13.0은 측정에서 skill이 없는 같은 agent보다 허점을 더 찾지 못했습니다. 일부러 만든 허점 20개의 발견율은 skill 71.7%, agent만 73.3%였고, spec 8개를 한 번 리뷰하는 비용은 각각 0.69달러와 0.56달러였습니다. 이 표본으로는 15%p보다 작은 차이를 알 수 없습니다. ([측정 방법과 한계](docs/benchmarks/reviewer-value-20270101.md)) [3.12.0의 이전 측정](docs/benchmarks/reviewer-short-skill-20261224.md)에서는 둘 다 알려진 허점 40개 중 34개를 찾았고, 상위 3개 안에 올린 횟수는 skill이 28번, agent만은 12번이었습니다. 그 뒤 skill을 짧은 한 페이지로 줄였습니다.
-
-같은 허점 20개로 비교했을 때 줄인 뒤에도 큰 저하는 없었습니다. 발견율은 줄인 skill 80.0%, 긴 skill 71.7%였고, 오탐률은 둘 다 3.3%였습니다. 줄인 skill이 더 낫다는 뜻은 아닙니다. 앱 3개와 모델 하나로, 스캐너 결과를 함께 준 조건만 쟀고, 같은 허점으로 잰 이전 결과가 skill을 줄이는 결정에도 쓰였습니다. 독립 감사자의 기준으로는 차이가 +3.3%p(95% 구간 0~+6.7)입니다. ([자세한 내용](docs/benchmarks/reviewer-value-20270101.md#the-short-version))
+리뷰 skill의 추가 효과는 확인하지 못했습니다. 최근 측정에서 평범한 한 문장으로 리뷰를 맡겼을 때 일부러 만든 허점 43개의 발견율은 skill이 있으면 68.2%, 없으면 62.0%였고, 차이의 95% 구간은 0에서 시작합니다. ([측정 방법과 한계](docs/benchmarks/reviewer-minimal-20270102.md)) Claude의 리뷰 비용은 skill이 있을 때 17% 더 들었습니다.
 
 scanner는 모델을 쓰지 않아 모델 비용이 없습니다. 토큰 사용량, 큰 테스트 묶음, 이전 구성의 결과는 [FAQ](docs/faq.md#how-accurate-is-it-and-what-does-a-review-cost)에 있습니다. (영어)
 

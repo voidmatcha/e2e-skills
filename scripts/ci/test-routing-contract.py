@@ -1,26 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Guards the reviewer verification wording: verdicts are inline only.
+"""Guards the reviewer's verdict wording: the skill never delegates.
 
-History. benchmarks/subagent-routing-v1/README.md first froze
-SELECTIVE_DELEGATE for finding verification; its confirmation run
-(confirmation-v1, revision 6) found no stable benefit from named delegation in
-any stratum and moved both tasks to INLINE_DEFAULT, with delegation as an
-optional second opinion. Real review runs on Claude and Codex never invoked
-the dedicated verifier, so the next release removes both dedicated subagents
-(`e2e-finding-verifier`, `e2e-failure-classifier`): the skills already reached
-the same verdicts inline from the same source of truth. The debugger skills,
-whose failure classification this file also guarded, were removed later.
+History. Two dedicated subagents (`e2e-finding-verifier`,
+`e2e-failure-classifier`) and every wording that routed a verdict to them were
+removed: the skills already reached the same verdicts inline. The reviewer is
+now the measured minimal text (docs/benchmarks/reviewer-minimal-20270102.md),
+which names no verdict terms, so this check only rejects delegation. It must
+still reject each earlier wording.
 
-This is the RED/GREEN contract for that wording change:
-  1. The real SKILL.md files must state the inline-only rule (GREEN).
-  2. The check must reject every earlier wording that still routes the verdict
-     to a subagent -- the INLINE_DEFAULT paragraph this release replaces, the
-     SELECTIVE_DELEGATE and "prefer the named" wordings before it, and
-     hand-built inverted paragraphs that keep the keyword "inline" while
-     delegating anyway (RED).
-
-Never touched: the verdict vocabulary, pattern IDs/severities.
+Never touched: pattern IDs/severities.
 """
 
 from __future__ import annotations
@@ -32,8 +21,6 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 REVIEWER = ROOT / "skills/e2e-reviewer/SKILL.md"
-
-REVIEWER_ANCHOR = "Verify every finding inline"
 
 
 def _read(path: pathlib.Path) -> str:
@@ -52,38 +39,22 @@ def _paragraph(text: str, anchor: str, path: pathlib.Path) -> str:
 DELEGATION = re.compile(
     r"prefer the named|delegate only when|delegat(?:e|ing|ion) to|"
     r"native `(?:verifier|debugger)` role|optional second opinion|"
-    r"e2e-finding-verifier|e2e-failure-classifier|\bIf delegating\b",
+    r"e2e-finding-verifier|e2e-failure-classifier|\bIf delegating\b|\bsubagent",
     re.IGNORECASE,
 )
 
 
-def _inline_only_error(para: str, label: str, noun: str) -> str | None:
-    lower = para.lower()
-    if "inline" not in lower:
-        return f"{label}: must decide each {noun} inline."
-    if DELEGATION.search(para):
-        return f"{label}: still routes the {noun} verdict to a subagent; there are no dedicated subagents."
-    if "refute" not in lower:
-        return f"{label}: must try to refute each {noun} before deciding."
-    return None
-
-
-def reviewer_paragraph_error(para: str) -> str | None:
-    error = _inline_only_error(para, str(REVIEWER), "finding")
-    if error:
-        return error
-    for verdict in ("CONFIRMED", "FALSE-POSITIVE", "NEEDS-CONTEXT"):
-        if verdict not in para:
-            return f"{REVIEWER}: inline verification must use verdict {verdict}."
+def reviewer_error(text: str) -> str | None:
+    if DELEGATION.search(text):
+        return f"{REVIEWER}: routes the verdict to a subagent; there are no dedicated subagents."
     return None
 
 
 # --- Real-file assertions ---
 
 
-def assert_reviewer_is_inline_only() -> None:
-    para = _paragraph(_read(REVIEWER), REVIEWER_ANCHOR, REVIEWER)
-    error = reviewer_paragraph_error(para)
+def assert_reviewer_never_delegates() -> None:
+    error = reviewer_error(_read(REVIEWER))
     if error:
         raise AssertionError(error)
 
@@ -123,27 +94,20 @@ INVERTED_REVIEWER_WORDING = (
 )
 
 def assert_checks_reject_known_bad_wording() -> None:
-    valid_reviewer = (
-        "Verify every finding inline: try to refute it against the code, then "
-        "decide CONFIRMED / FALSE-POSITIVE / NEEDS-CONTEXT."
-    )
-    assert reviewer_paragraph_error(valid_reviewer) is None
-    assert reviewer_paragraph_error(valid_reviewer.replace("refute", "restate")) is not None
     for label, para in (
         ("INLINE_DEFAULT reviewer wording", INLINE_DEFAULT_REVIEWER_WORDING),
         ("SELECTIVE_DELEGATE-era reviewer wording", OLD_SELECTIVE_DELEGATE_REVIEWER_WORDING),
         ("inverted reviewer wording", INVERTED_REVIEWER_WORDING),
     ):
-        if reviewer_paragraph_error(para) is None:
+        if reviewer_error(para) is None:
             raise AssertionError(
-                f"reviewer_paragraph_error() must reject the {label}, but accepted it "
+                f"reviewer_error() must reject the {label}, but accepted it "
                 "-- the check is vacuous against this known-bad shape."
             )
 
 
 def assert_skill_roots_are_runtime_resolved() -> None:
     core = _read(REVIEWER)
-    assert "<folder of this file>/scripts/scan.sh" in core, "Resolve the runtime skill root"
     assert "/skills/e2e-reviewer/" not in core, "SKILL.md must not pin an install path"
 
 
@@ -201,7 +165,7 @@ def assert_strict_boolean_confirmation() -> None:
 CHECKS = (
     assert_invariant_proof_boundaries,
     assert_strict_boolean_confirmation,
-    assert_reviewer_is_inline_only,
+    assert_reviewer_never_delegates,
     assert_checks_reject_known_bad_wording,
     assert_skill_roots_are_runtime_resolved,
 )

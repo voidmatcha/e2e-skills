@@ -1,9 +1,9 @@
 <h1 align="center">E2E Skills</h1>
 
-<p align="center"><strong>E2E Skills は、機能が壊れていても通ってしまう Playwright や Cypress のテストを見つけるのに役立ちます。</strong><br />スキャナーは AI を使わず、テストも実行せずにコードを調べます。短いメモは、コーディングエージェントがテストを書いたり直したりするのを助けます。必要に応じて使える 3 つのスキルもあります。</p>
+<p align="center"><strong>E2E Skills は、機能が壊れていても通ってしまう Playwright や Cypress のテストを見つけるのに役立ちます。</strong><br />短いメモは、コーディングエージェントが欠陥をより多く検出するテストを書けるようにします。スキャナーは AI を使わず、テストを実行せずにコードを検査します。必要に応じて使える 3 つのスキルもあります。</p>
 
 <div align="center">
-  <a href="docs/assets/false-green-demo.mp4"><img src="docs/assets/false-green-demo.gif" alt="左右に分かれた画面。左はテストに見えるもの：ログアウト、2 要素認証、パスワード付き共有、緊急連絡先の削除がすべて成功します。右は機能を壊したときに実際に起きること：古いセッションで給与明細が開き、間違ったコードでログインでき、間違ったパスワードで共有が開き、削除した連絡先がまだ保管庫へのアクセスを要求できます。続いて e2e-reviewer がログアウトのテストの見落としを見つけ、提案したテストはアプリを直すまで失敗します。 最後に、オープンソースで見つけた疑わしい事例350件以上と、マージされたPR 24件を示します。" width="100%" /></a>
+  <a href="docs/assets/false-green-demo.mp4"><img src="docs/assets/false-green-demo.gif" alt="左右に分かれた画面。左はテストに見えるもの：ログアウト、2 要素認証、パスワード付き共有、緊急連絡先の削除がすべて成功します。右は機能を壊したときに実際に起きること：古いセッションで給与明細が開き、間違ったコードでログインでき、間違ったパスワードで共有が開き、削除した連絡先がまだ保管庫へのアクセスを要求できます。続いて e2e-reviewer がログアウトのテストの見落としを見つけ、提案したテストはアプリを直すまで失敗します。 最後に、オープンソースで見つけた疑わしい事例350件以上と、動画制作時点でマージされていたPR 24件を示します。" width="100%" /></a>
 </div>
 
 <p align="center">
@@ -23,7 +23,7 @@
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <strong>日本語</strong> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=20ac9cbece162967e58f6553a9edcf9c8b67d585e088b9d4a19d7bb46816f56e; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=a914f157b80eae4a13bffc044d33a0f598291ef7455f7a875e7dfa9e71b7b1de; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **誤った 2FA コードでもログインできました。ログアウト後も、コピーしたセッショントークンは有効なままでした。それでもテストはどちらも成功しました。** 2 つのオープンソースプロジェクトのローカルコピーで、わざと機能を壊して確かめた結果です。強化したテストはどちらもマージされました（[何を壊したかを見る](#false-green-の例)）。
 
@@ -36,7 +36,7 @@
   <sub><a href="https://gitnation.com/contents/green-isnt-proof-verifying-ai-generated-react-e2e-tests">React Day Berlin 2026 で発表</a><br /><a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">Green Isn’t Proof: Verifying AI-Generated React E2E Tests</a></sub>
 </p>
 
-**false-green テスト**とは、確認したい機能が正しく動作しなくても通ってしまうテストです。`e2e-skills` は、Playwright と Cypress の E2E テスト向けのオープンソースツールです。AI を使わずにローカルや CI で動くスキャナー、コーディングエージェントの指示ファイルに入れる[メモ](docs/test-authoring-memo.md)、必要に応じて使う 3 つのスキルで構成されています。スキルは Claude Code と Codex で動作を確認済みです。skills CLI を使えば、ほかの 50 以上のコーディングエージェントにもインストールできます。
+**false-green テスト**とは、確認したい機能が正しく動作しなくても通ってしまうテストです。`e2e-skills` は、Playwright と Cypress の E2E テスト向けのオープンソースツールです。コーディングエージェントの指示ファイルに入れる[メモ](docs/test-authoring-memo.md)、AI を使わずにローカルや CI で動くスキャナー、必要に応じて使う 3 つのスキルで構成されています。スキルは Claude Code と Codex で動作を確認済みです。skills CLI を使えば、ほかの 50 以上のコーディングエージェントにもインストールできます。
 
 <p align="center"><a href="https://www.kimi.ai/resources/software-testing-skills"><img src="docs/assets/kimi-software-testing-skills.png" alt="Kimi 公式サイトの「AI Software Testing Skills for Smarter QA Automation」に掲載された e2e-skills" width="100%" /></a></p>
 
@@ -44,22 +44,12 @@
   <sub>Kimi 公式サイトの「AI Software Testing Skills for Smarter QA Automation」ページで紹介されています。</sub>
 </p>
 
+- **メモを入れると、エージェントの書いたテストがより多くの欠陥を検出します。** 小さなオープンソースアプリ 3 つの 6 機能に 58 件の欠陥を入れて測定したところ、検出率は 61.5% から 76.1% に上がりました。欠陥の半分はエラー時のもので、増えた検出のほぼすべてがそこから得られました（[測定方法と限界](docs/benchmarks/memo-real-apps-20270102.md)）。
 - **scanner に AI は不要です。** 失敗しえないチェックをローカルや CI で検出し、同じコードには同じ結果を返します。測定では、3.12.0 は 3.11.0 の 2～3 倍の速さでした（[変更履歴](CHANGELOG.md)）。
-- **メモを入れると、エージェントの書いたテストがより多くの欠陥を検出します。** 自作の小さなアプリに失敗時の欠陥を入れ、以前の版のメモで測定しました。検出数は、Claude では 93 件中 31 件から 86 件中 74 件に、Codex では 89 件中 12 件から 92 件中 80 件に増えました（[測定方法と限界](docs/test-authoring-memo.md#measured-effect-and-limits)）。
 - **オープンソースの E2E テストから false green が疑われる事例を 248 件選び、うち 241 件を確認しました。** うち 5 件は、実行できるようにテストを修正してから検証しました。（[検証方法](docs/roadmap.md#suspected-cases)）
 - **よくあります。** 公開リポジトリ 998 件を調査したところ、8.3% にログイン、決済、データ削除といった重要なフローの false-green テストがありました（[測定方法](docs/benchmarks/false-green-evidence-20261127.md#1-prevalence-sweep)）。
 - **maintainer が修正をマージしました。** 検出結果は、Storybook、code-server、Apache Superset、Strapi、Vaultwarden などのプロジェクトで 26 件の pull request のマージにつながりました（[詳細](#merged-upstream-fixes)）。
 - **私たちの lint ルールが `eslint-plugin-playwright` と `eslint-plugin-cypress` に入っています。** Playwright 用の `no-unnecessary-assertions` は決して失敗しないチェックを検出し、推奨設定で有効になります（[#470](https://github.com/mskelton/eslint-plugin-playwright/pull/470)）。同名の Cypress 用ルールは、必要に応じて有効にできます（[#400](https://github.com/cypress-io/eslint-plugin-cypress/pull/400)）。
-
-## コマンドひとつで Playwright と Cypress のテストをチェックする
-
-Node.js 22 以上があれば、追加のインストールは不要です。プロジェクトのルートで次のコマンドを実行します。スキャナーはファイルを変更せず、テストも実行しません。所要時間はテストの規模によって異なります。
-
-```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills scan tests/ --format text
-```
-
-確認済みの問題を先に、続いてレビューすべき候補を表示します。`tests/` はプロジェクトの E2E フォルダーのパスに置き換えてください（[スキャナーガイド](docs/scanner-cli.md)）。
 
 ## コーディングエージェントにメモを追加する
 
@@ -71,6 +61,16 @@ npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills guidance --
 ```
 
 Playwright の healer は、このメモの失敗時ルールがない場合、16 回中 16 回製品コードを変更しました。ルールを入れると、Claude で 0 回、Codex で 1 回に減りました（[測定](docs/test-authoring-memo.md#failure-handling)）。
+
+## コマンドひとつで Playwright と Cypress のテストをチェックする
+
+Node.js 22 以上があれば、追加のインストールは不要です。プロジェクトのルートで次のコマンドを実行します。スキャナーはファイルを変更せず、テストも実行しません。所要時間はテストの規模によって異なります。
+
+```bash
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills scan tests/ --format text
+```
+
+確認済みの問題を先に、続いてレビューすべき候補を表示します。`tests/` はプロジェクトの E2E フォルダーのパスに置き換えてください（[スキャナーガイド](docs/scanner-cli.md)）。
 
 ## skill をインストールする
 
@@ -115,7 +115,7 @@ Generate Playwright E2E coverage for apps/web/e2e.
 
 ### 返ってくる結果
 
-確認された問題は、重要度、`file:line`、根拠、修正案とともに示されます。意図がはっきりしないときは、reviewer は推測せずに質問します。以下は、[ログアウトのデモアプリ](examples/logout-demo/README.md)を `e2e-reviewer` で実際にレビューした結果の抜粋です（Claude Sonnet、3.12.0）。
+問題ごとに、`file:line`、テストが見逃す製品の不具合、修正案が示されます。以下は、[ログアウトのデモアプリ](examples/logout-demo/README.md)を `e2e-reviewer` で実際にレビューした結果の抜粋です（Claude Sonnet、3.12.0。当時の長い版は重要度も表示していました）。
 
 ```text
 **1 finding (P0): your logout test passes even though logout doesn't end the session on the server.** I found this by reading the code; I didn't run any tests.
@@ -176,12 +176,12 @@ scanner は 2 つ目のグループのようなコードの形を探します。
 
 | 必要なこと | skill | 結果 | 仕組み |
 | --- | --- | --- | --- |
-| Playwright/Cypress テストまたは PR をレビュー | [`e2e-reviewer`](skills/e2e-reviewer/SKILL.md) | 重要度 P0/P1/P2 別の問題と、それぞれの根拠と修正案。PR では新規・既存の区別 | 既定は読み取り専用。依頼された場合のみ修正を適用 |
+| Playwright/Cypress テストまたは PR をレビュー | [`e2e-reviewer`](skills/e2e-reviewer/SKILL.md) | 被害の大きい順に並べた問題と、それぞれでテストが見逃す不具合と修正案 | 既定は読み取り専用。依頼された場合のみ修正を適用 |
 | 失敗中またはフレーキーなテストを修正 | [`e2e-debugger`](skills/e2e-debugger/SKILL.md) | 原因（FLAKY、APP-REGRESSION、TEST-DEFECT-FIXED、ENV、UNCLEAR）。テストの欠陥が確認された場合はテストファイルだけの安全な修正、フレーキーな場合は確認用の修正案 | 自動リトライを無効にしてテストを 3 回再実行。製品コードの変更やアサーションの弱体化はしない |
 | Playwright テストを生成 | [`playwright-test-generator`](skills/playwright-test-generator/SKILL.md) | 観察したページに基づく新しい spec と、そのスキャンおよび実行結果 | 承認済みのローカル origin でブラウザを開き、テストファイルを書く |
 | agent なしでスキャン | `e2e-skills scan` | 対象プロジェクトの package をインストールせずに見つけた確認済みの問題とレビュー候補 | 読み取り専用 |
 
-P0 は機能が壊れても成功し得るテスト、P1 は信頼性や診断の問題、P2 は保守性の問題です。
+スキャナーの結果で、P0 は機能が壊れても成功し得るテスト、P1 は信頼性や診断の問題、P2 は保守性の問題です。
 
 <a id="merged-upstream-fixes"></a>
 
@@ -206,6 +206,16 @@ stars が最も多い 5 つ:
 
 [コントリビューションの全記録](docs/roadmap.md#merged)をご覧ください。
 
+## 測定方法
+
+- **先に正解を用意します。** 機能をわざと壊し、テストやレビューがそれを検出するかを確かめます。
+- **実行できるものは実行します。** メモの結果はモデルの意見ではなく、壊したアプリでテストを実行して得たものです。
+- **条件を隠して採点します。** モデルの判断が必要な場合は、2 つのモデルが、どの条件の結果かを知らずに指摘を 1 件ずつ採点します。
+- **結果の前に基準を決めます。** 本実行の前に合格基準を固定します。
+- **効果がなかった結果も公開します。** レビュー skill が、skill なしの同じエージェントより多くの見落としを見つけることを示せなかったため、数文に縮めました。
+
+測定記録（英語）：[メモ](docs/benchmarks/memo-real-apps-20270102.md)、[レビュー skill](docs/benchmarks/reviewer-minimal-20270102.md)、[オープンソースの false green](docs/benchmarks/false-green-evidence-20261127.md)
+
 ## よくある質問
 
 ### false-green テストとは?
@@ -220,7 +230,7 @@ false-green テストとは、名前に書かれた機能が壊れていても�
 <summary>レビュー範囲と実行安全条件の詳細</summary>
 
 <!-- README-I18N-CONTRACT:CORE-SAFETY:START -->
-`e2e-reviewer` skill はテストを 1 つずつ読み、機能が何もしなくても通ってしまうかを問い、被害の大きい順に P0/P1/P2 の findings を報告します。standalone の `e2e-skills scan` scanner は、24 個の catalog patterns のうち、決まった規則で判定できるものをすばやく検査します。機械的に確認された findings と未確認の候補を区別して報告し、reviewer は scan を依頼されたときだけこの scanner を実行します。スキャン結果の `INCOMPLETE` はコードの一部を解析できなかったことを示すため、その部分もレビューしてください。
+`e2e-reviewer` skill はテストを 1 つずつ読み、機能が何もしなくても通ってしまうかを問い、被害の大きい順に findings を報告します。standalone の `e2e-skills scan` scanner は、24 個の catalog patterns のうち、決まった規則で判定できるものをすばやく検査します。機械的に確認された P0/P1/P2 の findings と未確認の候補を区別して報告します。reviewer はこの scanner を実行しないため、scan は別に依頼してください。スキャン結果の `INCOMPLETE` はコードの一部を解析できなかったことを示すため、その部分もレビューしてください。
 
 npm パッケージに含まれる実験的な assertion mutation とアプリの fault probe は、repository を信頼し、environment と flags を含む exact command を承認した後にのみ target-controlled code を実行します。generator はレビュアーのスキャナーで確認した後、承認済みのプロジェクトのテストコマンドで、自身が書いた spec のみ実行します。
 
@@ -234,9 +244,7 @@ npm パッケージに含まれる実験的な assertion mutation とアプリ�
 
 ### 精度はどのくらいで、レビューにいくらかかりますか?
 
-測定では、レビュー skill 3.13.0 が見つけた見落としは、skill なしの同じエージェントより多くありませんでした。意図的に作った見落とし 20 件の発見率は skill ありで 71.7%、なしで 73.3%、spec 8 件のレビュー 1 回のコストはそれぞれ 0.69 ドルと 0.56 ドルでした。この標本では約 15 ポイントより小さい差は分かりません（[測定方法と限界](docs/benchmarks/reviewer-value-20270101.md)）。[3.12.0 の以前の測定](docs/benchmarks/reviewer-short-skill-20261224.md)では、どちらも既知の見落とし 40 件中 34 件を見つけ、上位 3 件に挙げた回数は skill ありが 28 回、なしが 12 回でした。その後、skill を短い 1 ページに縮めました。
-
-同じ見落とし 20 件で比べたところ、縮めた後も大きな低下はありませんでした。発見率は短い skill が 80.0%、長い skill が 71.7% で、誤検知率はどちらも 3.3% でした。短い skill の方が優れているという意味ではありません。アプリ 3 つとモデル 1 つで、スキャナーの結果を渡した条件だけを測定しており、同じ見落としでの以前の結果は skill を縮める判断にも使われました。独立した監査者の基準では、差は +3.3 ポイント（95% 区間 0～+6.7）です（[詳細](docs/benchmarks/reviewer-value-20270101.md#the-short-version)）。
+レビュー skill に追加の効果があるとは確認できていません。最近の測定で、普段どおりの 1 文でレビューを頼んだところ、意図的に作った見落とし 43 件の発見率は skill ありで 68.2%、なしで 62.0% でした。差の 95% 区間は 0 から始まります（[測定方法と限界](docs/benchmarks/reviewer-minimal-20270102.md)）。Claude のレビューのコストは skill ありで 17% 高くなりました。
 
 scanner はモデルを使わないため、モデルのコストはかかりません。トークン使用量、大きなテストスイート、以前の構成の結果は [FAQ](docs/faq.md#how-accurate-is-it-and-what-does-a-review-cost)（英語）にあります。
 

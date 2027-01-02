@@ -1245,21 +1245,10 @@ for rel in tracked:
         if agent in text:
             errors.append(f"{rel}: names the removed dedicated subagent {agent}")
 
-# IV2 — the reviewer decides inline and never delegates the verdict.
-for rel, text, anchor in (
-    ("skills/e2e-reviewer/SKILL.md", reviewer, "Verify every finding inline"),
-):
-    if anchor not in text:
-        errors.append(f"{rel}: must state the inline verdict rule ({anchor!r})")
-    if re.search(r"delegate only when uncertain|native `(?:verifier|debugger)` role|If delegating", text):
-        errors.append(f"{rel}: still routes the verdict to a subagent; verdicts are inline only")
-
-# IV3 — the inline reviewer verdict vocabulary.
-for verdict in ("CONFIRMED", "FALSE-POSITIVE", "NEEDS-CONTEXT"):
-    if verdict not in reviewer:
-        errors.append(
-            f"skills/e2e-reviewer/SKILL.md: inline verification missing verdict term {verdict}"
-        )
+# IV2 — the reviewer never delegates the verdict. Its text is the measured one
+# (docs/benchmarks/reviewer-minimal-20270102.md), which names no verdict terms.
+if re.search(r"delegat(?:e|ing|ion)|subagent|native `(?:verifier|debugger)` role", reviewer, re.I):
+    errors.append("skills/e2e-reviewer/SKILL.md: routes the verdict to a subagent; verdicts are inline only")
 
 # IV4 — e2e-debugger classifies inline, ships the memo's failure-handling lines
 # unchanged in references/failure-rules.md, keeps the deterministic flake check, and keeps
@@ -1284,8 +1273,8 @@ if len(safe_fix.encode("utf-8")) > 6049:
 # Longer reviewer text never found more gaps in our measurements. The skill is
 # one short file with no references; keep it that way.
 reviewer_skill = read("skills/e2e-reviewer/SKILL.md")
-if len(reviewer_skill.encode("utf-8")) > 3072:
-    errors.append("skills/e2e-reviewer/SKILL.md: exceeds the 3072-byte budget")
+if len(reviewer_skill.encode("utf-8")) > 1280:
+    errors.append("skills/e2e-reviewer/SKILL.md: exceeds the 1280-byte budget")
 if pathlib.Path("skills/e2e-reviewer/references").exists():
     errors.append("skills/e2e-reviewer/references: the reviewer ships one short file; put scanner contracts in packages/scanner/contracts/")
 for anchor in (
@@ -1559,7 +1548,7 @@ def check_manual_clone_contract(path, text, errors):
 
 
 def check_codex_install_and_delegation_contract(path, text, errors):
-    # Quick start is a read-only static scan, then the memo, then the optional
+    # Quick start is the memo, then a read-only static scan, then the optional
     # skills. The install block holds exactly the Claude Code and
     # Codex commands; `--all` creates a dot-directory per supported agent, so it
     # is only mentioned with a warning.
@@ -1580,9 +1569,9 @@ def check_codex_install_and_delegation_contract(path, text, errors):
     readme_memo = re.compile("\n".join(
         memo_command.pattern.replace("--host codex", f"--host {host}") + rf" +# {file}\.md"
         for host, file in (("claude", "CLAUDE"), ("codex", "AGENTS"))))
-    if (len(blocks) < 3 or not scan_command.fullmatch(blocks[0])
-            or not readme_memo.fullmatch(blocks[1]) or blocks[2] != shared_cli):
-        errors.append(f"README i18n parity: {path} quick start must follow scan, memo, install order")
+    if (len(blocks) < 3 or not readme_memo.fullmatch(blocks[0])
+            or not scan_command.fullmatch(blocks[1]) or blocks[2] != shared_cli):
+        errors.append(f"README i18n parity: {path} quick start must follow memo, scan, install order")
     # The skills come from a release tag, not the moving default branch, so a
     # fresh install matches the pinned scanner and `doctor` reports CURRENT.
     # Every skills ref and scanner pin in the file must name the manifest version.
@@ -1742,10 +1731,10 @@ contract_re = re.compile(
     re.S,
 )
 contract_hashes = {
-    "README.md": "15c6b53e614f41dfab93a4caa62be2b3bb7cf3ee4ad43470af4f39cbcffdc9bd",
-    "README.ko.md": "01addaae2d25190fac2252f8be10b18b49b847c17c608b8524034aa2a9f3ff42",
-    "README.ja.md": "063262b622fa5fac5445f35e1aed066be026011cf5a8eebfc0c45a67eeb377d5",
-    "README.zh-cn.md": "08095243fb429ab75cbae838cf4949e6624cc7fd186c9a9c950b02775d7a162e"
+    "README.md": "2586f9d1461579df2857737a309b10b99c823ffaa346bdffc9a02787d29fb2e4",
+    "README.ko.md": "291916d2879217ccdd7684c166dd8a95a5c04481686a1630f5ddc3eafddad217",
+    "README.ja.md": "4d06becac5c44b8747f4bca3511fe92ae074fe0b7b8c131f5ff3732ab3c1fc16",
+    "README.zh-cn.md": "b6260cfcd3852aa24ba572f50303834e9ae2d1647e4917bd1f9f13fbb26e05fd"
 }
 contract_tokens = (
     "24",

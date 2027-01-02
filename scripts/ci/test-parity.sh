@@ -1043,20 +1043,17 @@ mutate "$file" '"./skills/e2e-reviewer"' '"./skills/e2e-reviewer",
 assert_fails "Removed skills — re-added manifest entry caught" "names the removed skill cypress-debugger"
 restore "$file"
 
-# Case 17: IV3 — the inline verification losing a verdict term must fail.
+# Case 23: IV2 — the reviewer must not route the verdict to a subagent.
 file="skills/e2e-reviewer/SKILL.md"
 backup "$file"
-mutate "$file" "CONFIRMED / FALSE-POSITIVE / NEEDS-CONTEXT" "CONFIRMED / FALSE-POSITIVE"
-mutate "$file" "List NEEDS-CONTEXT cases as questions" "List open cases as questions"
-assert_fails "Inline verdict IV3 — inline verification drops a verdict term" "inline verification missing verdict term NEEDS-CONTEXT"
+mutate "$file" 'Put the most harmful first.' 'Delegate each verdict to a subagent.'
+assert_fails "Inline verdict IV2 — reviewer delegation re-added caught" "routes the verdict to a subagent"
 restore "$file"
 
-# Case 23: IV2 — the reviewer must keep the inline-only verdict rule (SP6's
-# native-role fallback was removed with the dedicated subagents).
-file="skills/e2e-reviewer/SKILL.md"
+# Case 23b: new reviewer text needs its own measurement.
 backup "$file"
-mutate "$file" 'Verify every finding inline' 'Verify inline by default'
-assert_fails "Inline verdict IV2 — reviewer delegation re-added caught" "must state the inline verdict rule"
+printf '%0200d\n' 0 >> "$file"
+assert_fails "Reviewer size — unmeasured extra text caught" "exceeds the 1280-byte budget"
 restore "$file"
 
 # Case 24: every framework rejected by the contributor scope contract must be
@@ -1178,8 +1175,8 @@ backup "$file"
 mutate "$file" \
   $'```bash\nnpx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills scan tests/ --format text\n```' \
   $'```bash\nnpx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills scan tests/ --format text --fail-on p0\n```'
-assert_fails "README quick start — read-only scan is required first" \
-  "README.md quick start must follow scan, memo, install order"
+assert_fails "README quick start — memo, scan, install order is kept" \
+  "README.md quick start must follow memo, scan, install order"
 restore "$file"
 
 # The optional memo command moved to the shared installation guide.
