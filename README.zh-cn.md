@@ -2,9 +2,9 @@
 
 <p align="center"><strong>找出应用已经出错却仍会通过的 Playwright 和 Cypress 测试，包括 AI 编写的测试。</strong><br />这样的测试叫做 <strong>false green</strong>。E2E Skills 提供一份放进 <code>CLAUDE.md</code> 或 <code>AGENTS.md</code> 的备忘，帮助编程智能体写出能发现更多缺陷的测试；还有一个无需 AI 的扫描器，以及三个可选的技能。</p>
 
-<div align="center">
+<p align="center">
   <a href="docs/assets/false-green-demo.mp4"><img src="docs/assets/false-green-demo.webp" alt="所有测试都通过了，应用却是坏的。接着是三个例子：在 Vaultwarden 中，错误的双重验证码可以登录；在 slink 中，退出登录后旧令牌仍然有效；在 Apache Superset 中，查询返回了错误的结果。每一次测试都通过了，而我们的测试修复已经合并。视频最后显示，26 个开源项目合并了 27 个测试修复，包括 Storybook、code-server、Vaultwarden、Strapi 和 Ghost。" width="100%" /></a>
-</div>
+</p>
 
 <p align="center">
   <a href="https://github.com/voidmatcha/e2e-skills"><img alt="Agent Skills" src="https://img.shields.io/badge/Agent_Skills-3-1FC07C?style=flat-square&labelColor=black"></a>
@@ -22,7 +22,7 @@
 <p align="center">
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <a href="README.ja.md">日本語</a> | <strong>简体中文</strong>
 </p>
-<!-- README-CANONICAL-REVISION: sha256=88fc75fceb93f05a80a9efefd145529c7b9a35efcc58be792632d98b377eff8e; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=7bab875628ec740af8c6c719566acb3012961162e919178b195add42ad29d708; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **错误的 2FA 验证码也能登录。退出登录后，复制的会话令牌依然有效。而两个测试都通过了。** 这是我们在两个开源项目的本地副本中故意弄坏功能后得到的结果；加强后的测试都已被合并（[看看我们弄坏了什么](#false-green-是什么样子)）。
 
@@ -76,7 +76,7 @@ Read https://github.com/voidmatcha/e2e-skills/blob/v3.14.0/SETUP.md, set up e2e-
 <!-- Talk slide cover; source: https://voidmatcha.art/decks/green-isnt-proof-v311/slide01.jpg -->
 <p align="center">
   <a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">
-    <img src="docs/assets/react-day-berlin-2026.jpg" alt="React Day Berlin 2026: Green Isn’t Proof: Verifying AI-Generated React E2E Tests, by Yongjae Lee" width="640" />
+    <img src="docs/assets/react-day-berlin-2026.webp" alt="React Day Berlin 2026: Green Isn’t Proof: Verifying AI-Generated React E2E Tests, by Yongjae Lee" width="640" />
   </a>
   <br />
   <sub><a href="https://gitnation.com/contents/green-isnt-proof-verifying-ai-generated-react-e2e-tests">React Day Berlin 2026 演讲</a><br /><a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">Green Isn’t Proof: Verifying AI-Generated React E2E Tests</a></sub>

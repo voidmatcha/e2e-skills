@@ -2,9 +2,9 @@
 
 <p align="center"><strong>앱이 제대로 동작하지 않아도 통과하는 Playwright와 Cypress 테스트를 찾아 줍니다. AI가 쓴 테스트도 검사할 수 있습니다.</strong><br />이런 테스트를 <strong>false green</strong>이라고 합니다. E2E Skills에는 코딩 agent가 defect을 더 잘 잡는 테스트를 쓰도록 돕는 <code>CLAUDE.md</code>, <code>AGENTS.md</code>용 메모와 AI가 필요 없는 scanner, 선택해서 쓰는 skill 3개가 있습니다.</p>
 
-<div align="center">
+<p align="center">
   <a href="docs/assets/false-green-demo.mp4"><img src="docs/assets/false-green-demo.webp" alt="테스트는 모두 통과하지만 앱은 제대로 동작하지 않습니다. 이어서 세 가지 사례가 나옵니다. Vaultwarden에서는 틀린 2단계 인증 코드로 로그인되고, slink에서는 로그아웃한 뒤에도 예전 토큰이 작동하며, Apache Superset에서는 쿼리가 틀린 결과를 돌려줍니다. 세 경우 모두 테스트는 통과했고, 우리가 보낸 테스트 수정이 merge됐습니다. 마지막에는 Storybook, code-server, Vaultwarden, Strapi, Ghost를 포함한 오픈소스 프로젝트 26곳에 테스트 수정 27건이 merge됐다고 나옵니다." width="100%" /></a>
-</div>
+</p>
 
 <p align="center">
   <a href="https://github.com/voidmatcha/e2e-skills"><img alt="Agent Skills" src="https://img.shields.io/badge/Agent_Skills-3-1FC07C?style=flat-square&labelColor=black"></a>
@@ -23,7 +23,7 @@
 <a href="README.md">English</a> | <strong>한국어</strong> | <a href="README.ja.md">日本語</a> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=88fc75fceb93f05a80a9efefd145529c7b9a35efcc58be792632d98b377eff8e; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=7bab875628ec740af8c6c719566acb3012961162e919178b195add42ad29d708; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **틀린 2FA 코드로도 로그인됐습니다. 로그아웃한 뒤에도 복사해 둔 세션 토큰이 살아 있었습니다. 그런데도 테스트는 모두 통과했습니다.** 오픈소스 프로젝트 두 곳의 로컬 복사본에서 기능이 잘못 동작하도록 일부러 바꿔 확인한 결과이며, 강화한 테스트는 두 곳 모두 merge됐습니다. ([어떤 기능을 바꿨는지 보기](#기능이-제대로-동작하지-않아도-통과하는-테스트-사례))
 
@@ -77,7 +77,7 @@ Read https://github.com/voidmatcha/e2e-skills/blob/v3.14.0/SETUP.md, set up e2e-
 <!-- Talk slide cover; source: https://voidmatcha.art/decks/green-isnt-proof-v311/slide01.jpg -->
 <p align="center">
   <a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">
-    <img src="docs/assets/react-day-berlin-2026.jpg" alt="React Day Berlin 2026: Green Isn’t Proof: Verifying AI-Generated React E2E Tests, by Yongjae Lee" width="640" />
+    <img src="docs/assets/react-day-berlin-2026.webp" alt="React Day Berlin 2026: Green Isn’t Proof: Verifying AI-Generated React E2E Tests, by Yongjae Lee" width="640" />
   </a>
   <br />
   <sub><a href="https://gitnation.com/contents/green-isnt-proof-verifying-ai-generated-react-e2e-tests">React Day Berlin 2026 발표</a><br /><a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">Green Isn’t Proof: Verifying AI-Generated React E2E Tests</a></sub>

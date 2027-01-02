@@ -2,9 +2,9 @@
 
 <p align="center"><strong>Find Playwright and Cypress tests that pass while your app is broken, including AI-generated ones.</strong><br />A test like that is called a <strong>false green</strong>. E2E Skills gives you a memo for <code>CLAUDE.md</code> or <code>AGENTS.md</code> that helps coding agents write tests that catch more, a scanner that needs no AI, and three optional skills.</p>
 
-<div align="center">
+<p align="center">
   <a href="docs/assets/false-green-demo.mp4"><img src="docs/assets/false-green-demo.webp" alt="Every test is green, but the app is broken. Three examples follow. In Vaultwarden, a wrong 2FA code gets you in. In slink, the old token still works after you log out. In Apache Superset, a query returns the wrong result. Each time the test passed, and our test fix is merged. The video ends with 27 test fixes merged in 26 open source projects, including Storybook, code-server, Vaultwarden, Strapi and Ghost." width="100%" /></a>
-</div>
+</p>
 
 <p align="center">
   <a href="https://github.com/voidmatcha/e2e-skills"><img alt="Agent Skills" src="https://img.shields.io/badge/Agent_Skills-3-1FC07C?style=flat-square&labelColor=black"></a>
@@ -75,7 +75,7 @@ After installing, you can review tests and fix failing ones right away (needs No
 <!-- Talk slide cover; source: https://voidmatcha.art/decks/green-isnt-proof-v311/slide01.jpg -->
 <p align="center">
   <a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">
-    <img src="docs/assets/react-day-berlin-2026.jpg" alt="React Day Berlin 2026: Green Isn’t Proof: Verifying AI-Generated React E2E Tests, by Yongjae Lee" width="640" />
+    <img src="docs/assets/react-day-berlin-2026.webp" alt="React Day Berlin 2026: Green Isn’t Proof: Verifying AI-Generated React E2E Tests, by Yongjae Lee" width="640" />
   </a>
   <br />
   <sub><a href="https://gitnation.com/contents/green-isnt-proof-verifying-ai-generated-react-e2e-tests">Presented at React Day Berlin 2026</a><br /><a href="https://voidmatcha.art/talks/react-day-berlin-2026-en">Green Isn’t Proof: Verifying AI-Generated React E2E Tests</a></sub>
