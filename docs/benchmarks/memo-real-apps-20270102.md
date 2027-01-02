@@ -28,6 +28,8 @@ All 72 tests passed on the normal app, and no agent changed product code.
 
 - Three apps and six features. The intervals cover only these features; resampling whole features gives +3.2 to +27.8.
 - Half of the faults were error paths by design, and the overall figure depends on that share.
+- Five faults carry about half of the gain.
+- The agents were not blocked from reading the fault list. We checked the transcripts and found that none did.
 - Tests written with the memo were about 1.7 times longer and took longer to write. We cannot separate what the memo says from the effect of writing more.
 - We did not measure whether the longer tests break more often on harmless changes.
 - The memo's `When a test fails:` lines were not measured here.

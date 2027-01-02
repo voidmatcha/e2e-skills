@@ -32,7 +32,7 @@ Review one directory at a time, and ask the agent to list any spec it did not re
 
 ## Does it run my tests or change my code?
 
-- **Review** is read-only by default. The review skill runs nothing but the scanner, and that only when you ask for a scan.
+- **Review** is read-only by default. The review skill runs nothing; ask for a scan separately.
 - **[Experimental runtime probes](runtime-probes.md)** are a separate command in the npm package. They need a disposable copy and your approval of the exact commands, and test one fault at a time. We have no comparison with static review.
 - **Debugging** runs one local test three times with retries off. The debugger shows the command and asks once unless you already approved or requested it. Mixed results stop the run as FLAKY. It reports suspected app bugs and edits only tests. A [repair](test-authoring-memo.md#failure-handling) must preserve the checks and pass three reruns.
 - **Generation** runs only the specs it wrote with your [approved command](../SECURITY.md).

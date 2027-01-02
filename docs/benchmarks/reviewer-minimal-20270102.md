@@ -22,7 +22,7 @@ The formal result is **undecided**: five of the 162 reviews stayed empty after a
 | Short | 53.1% | +1.6 (−1.9 to +5.8) | 2.1% |
 | Minimal | 53.9% | +2.3 (−1.9 to +7.0) | 2.9% |
 
-To keep a skill we asked for at least +5 points with an interval above zero, or 20% less cost or time. Neither version met that; both cost about 7% more.
+To keep a skill we asked for at least +5 points with an interval above zero, or 20% less cost or time. Neither version met that; both cost 7% to 8% more. As in the second check, the minimal version gained on the older gaps (+7.5) and not on the new ones (−2.2).
 
 ## Check 2: one plain request
 
@@ -39,9 +39,9 @@ The agents got only the Korean sentence for "review these tests" and a list of f
 The rule asked for at least +5 points, an interval above zero, no more than 5 points more wrong findings, and no fewer confirmed findings in the public repositories. Three of the four held. The interval touched zero, so the result is **no basis to keep it**.
 
 - The gain came from the older gaps, which had informed the skill's wording. New gaps showed none.
-- Four Claude runs ended without a review, three without the skill and one with it, and count as finding nothing. Leaving them out gives +8.3 (+2.1 to +14.7), which would have passed.
-- In the public repositories, findings that both judges called real went from 4.7 to 5.3 per review (+0.6, 0.0 to +1.2). We broke the product for 12 of these findings in the three repositories we could run, and every test still passed, so all 12 were right. Eight came from one repository.
-- Wrong findings did not increase. Claude reviews cost 17% more with the skill.
+- Four Claude runs ended without a review, three without the skill and one with it, and count as finding nothing. Leaving them out gives +8.3 (+2.1 to +14.7), which would have passed. In the gap sample that removes only the empty run with the skill, so it favors the skill. Using the retries of five first attempts that we had wrongly flagged as invalid gives +5.4 (−0.8 to +12.0), which would not.
+- In the public repositories, findings that both judges called real went from 4.7 to 5.3 per review (+0.6, −0.03 to +1.2). That gain depends on three empty runs without the skill; leaving them out gives +0.2 (−0.6 to +0.8), so we do not count it as a difference. We broke the product for 12 of these findings in the three repositories we could run, and every test still passed, so all 12 were right. Eight came from one repository.
+- Wrong findings did not increase. Claude reviews cost 17% more with the skill; Codex used 13% fewer weighted tokens.
 
 ## What we changed
 
@@ -51,5 +51,6 @@ The rule asked for at least +5 points, an interval above zero, no more than 5 po
 
 - 43 gaps and six public repositories, two reviewing models, and no human judges. One reviewing model was also a judge.
 - The second check used one Korean sentence. Other wording and languages were not measured.
+- The judges did not see which version wrote a finding, but the wording could give hints: skill findings more often ended with "Fix:" or said "does nothing".
 - Some of the public repositories had appeared in our earlier work, so they are not fresh samples.
 - An independent audit confirmed the figures and the decision after corrections. It found a numbering error in the grouping of similar findings; the figures here are the corrected ones.

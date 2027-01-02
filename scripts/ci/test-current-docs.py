@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """Current product documentation, safety and routing contracts."""
+from hashlib import sha256
 from pathlib import Path
 import re
 
@@ -39,6 +40,10 @@ reviewer = read("skills/e2e-reviewer/SKILL.md")
 assert reviewer_error(reviewer) is None, reviewer_error(reviewer)
 for rule in REVIEWER_RULES:
     assert reviewer_error(flat(reviewer).replace(rule, "removed")), f"reviewer mutation survived: {rule}"
+# The shipped text is the measured one; only the version may move.
+MEASURED_REVIEWER_SHA256 = "78bf7731073070c4000dd0e44339a2eb0f20c5695b2f6f00e391c28f34849a60"
+assert sha256(re.sub(r'version: "[^"]+"', 'version: "X"', reviewer).encode()).hexdigest() == MEASURED_REVIEWER_SHA256, \
+    "e2e-reviewer/SKILL.md is not the measured text; new wording needs its own measurement"
 assert reviewer_error(reviewer + "\nRead `references/extra.md`.\n"), "a new reference survived"
 
 # Setup is an entry point outside the installed skills: guard its routing too.

@@ -3,7 +3,7 @@
 <p align="center"><strong>E2E Skills は、機能が壊れていても通ってしまう Playwright や Cypress のテストを見つけるのに役立ちます。</strong><br />短いメモは、コーディングエージェントが欠陥をより多く検出するテストを書けるようにします。スキャナーは AI を使わず、テストを実行せずにコードを検査します。必要に応じて使える 3 つのスキルもあります。</p>
 
 <div align="center">
-  <a href="docs/assets/false-green-demo.mp4"><img src="docs/assets/false-green-demo.gif" alt="左右に分かれた画面。左はテストに見えるもの：ログアウト、2 要素認証、パスワード付き共有、緊急連絡先の削除がすべて成功します。右は機能を壊したときに実際に起きること：古いセッションで給与明細が開き、間違ったコードでログインでき、間違ったパスワードで共有が開き、削除した連絡先がまだ保管庫へのアクセスを要求できます。続いて e2e-reviewer がログアウトのテストの見落としを見つけ、提案したテストはアプリを直すまで失敗します。 最後に、オープンソースで見つけた疑わしい事例350件以上と、動画制作時点でマージされていたPR 24件を示します。" width="100%" /></a>
+  <a href="docs/assets/false-green-demo.mp4"><img src="docs/assets/false-green-demo.gif" alt="左右に分かれた画面。左はテストに見えるもの：ログアウト、2 要素認証、パスワード付き共有、緊急連絡先の削除がすべて成功します。右は機能を壊したときに実際に起きること：古いセッションで給与明細が開き、間違ったコードでログインでき、間違ったパスワードで共有が開き、削除した連絡先がまだ保管庫へのアクセスを要求できます。続いて e2e-reviewer がログアウトのテストの見落としを見つけ、提案したテストはアプリを直すまで失敗します。最後に、オープンソースで見つけた疑わしい事例350件以上と、動画制作時点でマージされていたPR 24件を示します。" width="100%" /></a>
 </div>
 
 <p align="center">
@@ -23,7 +23,7 @@
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <strong>日本語</strong> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=a914f157b80eae4a13bffc044d33a0f598291ef7455f7a875e7dfa9e71b7b1de; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=33f84ece0e6a702c478387b4dfcd582bea501ff035eb5d80d0b31df1f08b2097; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **誤った 2FA コードでもログインできました。ログアウト後も、コピーしたセッショントークンは有効なままでした。それでもテストはどちらも成功しました。** 2 つのオープンソースプロジェクトのローカルコピーで、わざと機能を壊して確かめた結果です。強化したテストはどちらもマージされました（[何を壊したかを見る](#false-green-の例)）。
 
@@ -115,7 +115,7 @@ Generate Playwright E2E coverage for apps/web/e2e.
 
 ### 返ってくる結果
 
-問題ごとに、`file:line`、テストが見逃す製品の不具合、修正案が示されます。以下は、[ログアウトのデモアプリ](examples/logout-demo/README.md)を `e2e-reviewer` で実際にレビューした結果の抜粋です（Claude Sonnet、3.12.0。当時の長い版は重要度も表示していました）。
+問題ごとに、`file:line`、テストが見逃す製品の不具合、修正案が示されます。以下は、[ログアウトのデモアプリ](examples/logout-demo/README.md)を `e2e-reviewer` で実際にレビューした結果の抜粋です（Claude Sonnet、3.12.0。当時の長い版は重要度と判定も表示していました）。
 
 ```text
 **1 finding (P0): your logout test passes even though logout doesn't end the session on the server.** I found this by reading the code; I didn't run any tests.
@@ -212,7 +212,7 @@ stars が最も多い 5 つ:
 - **実行できるものは実行します。** メモの結果はモデルの意見ではなく、壊したアプリでテストを実行して得たものです。
 - **条件を隠して採点します。** モデルの判断が必要な場合は、2 つのモデルが、どの条件の結果かを知らずに指摘を 1 件ずつ採点します。
 - **結果の前に基準を決めます。** 本実行の前に合格基準を固定します。
-- **効果がなかった結果も公開します。** レビュー skill が、skill なしの同じエージェントより多くの見落としを見つけることを示せなかったため、数文に縮めました。
+- **期待どおりでなかった結果も公開します。** レビュー skill が、skill なしの同じエージェントより多くの見落としを見つけることを示せなかったため、数文に縮めました。
 
 測定記録（英語）：[メモ](docs/benchmarks/memo-real-apps-20270102.md)、[レビュー skill](docs/benchmarks/reviewer-minimal-20270102.md)、[オープンソースの false green](docs/benchmarks/false-green-evidence-20261127.md)
 

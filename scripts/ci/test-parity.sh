@@ -597,7 +597,7 @@ restore "$file"
 # Case 10: Codex plugin interface prompt limit — Codex displays at most 3 prompts
 file=".codex-plugin/plugin.json"
 backup "$file"
-mutate "$file" "\"Review existing Playwright/Cypress specs or PR/diff-scoped test changes for 24 P0/P1/P2 anti-patterns.\"" "\"Review existing Playwright/Cypress specs or PR/diff-scoped test changes for 24 P0/P1/P2 anti-patterns.\", \"Extra prompt one\", \"Extra prompt that should fail\""
+mutate "$file" "\"Review existing Playwright/Cypress specs or PR/diff-scoped test changes for tests that pass while the feature is broken.\"" "\"Review existing Playwright/Cypress specs or PR/diff-scoped test changes for tests that pass while the feature is broken.\", \"Extra prompt one\", \"Extra prompt that should fail\""
 assert_fails "Codex plugin guard — too many default prompts" "interface.defaultPrompt must contain 1-3 prompts"
 restore "$file"
 

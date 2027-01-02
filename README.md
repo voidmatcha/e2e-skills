@@ -113,7 +113,7 @@ Generate Playwright E2E coverage for apps/web/e2e.
 
 ### What you get back
 
-Each finding gives its `file:line`, the product failure that would still pass, and a fix. This is an excerpt from a real `e2e-reviewer` run on our [logout demo app](examples/logout-demo/README.md) (Claude Sonnet, 3.12.0; that longer version also added severity labels):
+Each finding gives its `file:line`, the product failure that would still pass, and a fix. This is an excerpt from a real `e2e-reviewer` run on our [logout demo app](examples/logout-demo/README.md) (Claude Sonnet, 3.12.0; that longer version also added severity and verdict labels):
 
 ```text
 **1 finding (P0): your logout test passes even though logout doesn't end the session on the server.** I found this by reading the code; I didn't run any tests.

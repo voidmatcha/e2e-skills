@@ -23,7 +23,7 @@
 <a href="README.md">English</a> | <strong>한국어</strong> | <a href="README.ja.md">日本語</a> | <a href="README.zh-cn.md">简体中文</a>
 </p>
 
-<!-- README-CANONICAL-REVISION: sha256=a914f157b80eae4a13bffc044d33a0f598291ef7455f7a875e7dfa9e71b7b1de; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=33f84ece0e6a702c478387b4dfcd582bea501ff035eb5d80d0b31df1f08b2097; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **틀린 2FA 코드로도 로그인됐습니다. 로그아웃한 뒤에도 복사해 둔 세션 토큰이 살아 있었습니다. 그런데도 테스트는 모두 통과했습니다.** 오픈소스 프로젝트 두 곳의 로컬 사본에서 일부러 기능을 고장 내 확인한 결과이며, 강화한 테스트는 두 곳 모두 merge됐습니다. ([무엇을 고장 냈는지 보기](#기능이-고장-나도-통과하는-테스트-사례))
 
@@ -115,7 +115,7 @@ Generate Playwright E2E coverage for apps/web/e2e.
 
 ### 결과는 이렇게 나옵니다
 
-문제마다 `file:line`, 테스트가 놓칠 제품 고장, 수정안이 나옵니다. 아래는 [로그아웃 데모 앱](examples/logout-demo/README.md)을 `e2e-reviewer`로 실제 리뷰한 결과의 일부입니다. (Claude Sonnet, 3.12.0. 당시의 긴 버전은 문제 등급도 표시했습니다.)
+문제마다 `file:line`, 테스트가 놓칠 제품 고장, 수정안이 나옵니다. 아래는 [로그아웃 데모 앱](examples/logout-demo/README.md)을 `e2e-reviewer`로 실제 리뷰한 결과의 일부입니다. (Claude Sonnet, 3.12.0. 당시의 긴 버전은 문제 등급과 판정도 표시했습니다.)
 
 ```text
 **1 finding (P0): your logout test passes even though logout doesn't end the session on the server.** I found this by reading the code; I didn't run any tests.
@@ -212,7 +212,7 @@ star가 가장 많은 5곳은 다음과 같습니다.
 - **실행할 수 있으면 실행합니다.** 메모 결과는 모델의 의견이 아니라, 고장 낸 앱에서 테스트를 돌려 얻었습니다.
 - **조건을 가리고 채점합니다.** 모델의 판단이 필요할 때는 두 모델이 어느 조건의 결과인지 모른 채 문제를 하나씩 채점합니다.
 - **기준을 먼저 정합니다.** 본 실행 전에 통과 기준을 고정합니다.
-- **효과가 없던 결과도 공개합니다.** 리뷰 skill이 skill 없는 같은 agent보다 허점을 더 찾는다는 것을 보여 주지 못해, 몇 문장으로 줄였습니다.
+- **기대에 못 미친 결과도 공개합니다.** 리뷰 skill이 skill 없는 같은 agent보다 허점을 더 찾는다는 것을 보여 주지 못해, 몇 문장으로 줄였습니다.
 
 측정 기록(영어): [메모](docs/benchmarks/memo-real-apps-20270102.md), [리뷰 skill](docs/benchmarks/reviewer-minimal-20270102.md), [오픈소스의 false green](docs/benchmarks/false-green-evidence-20261127.md)
 

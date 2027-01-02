@@ -3,7 +3,7 @@
 <p align="center"><strong>E2E Skills 帮你找出功能出错时仍会通过的 Playwright 和 Cypress 测试。</strong><br />一份简短的备忘帮助编程智能体写出能发现更多缺陷的测试。扫描器无需 AI，也不运行测试，直接检查测试代码。另有三个可选的技能。</p>
 
 <div align="center">
-  <a href="docs/assets/false-green-demo.mp4"><img src="docs/assets/false-green-demo.gif" alt="左右分屏。左侧是测试看到的：退出登录、双重验证、密码保护的分享、移除紧急联系人全部通过。右侧是功能被弄坏后实际发生的：旧会话仍能打开工资单，错误的验证码可以登录，错误的密码能打开分享，已移除的联系人仍能申请访问密码库。随后 e2e-reviewer 发现退出登录测试的漏洞，它建议的测试会一直失败，直到应用修好。 最后展示两个数字：在开源项目中发现的 350 多个疑似案例，以及视频制作时已合并的 24 个 PR。" width="100%" /></a>
+  <a href="docs/assets/false-green-demo.mp4"><img src="docs/assets/false-green-demo.gif" alt="左右分屏。左侧是测试看到的：退出登录、双重验证、密码保护的分享、移除紧急联系人全部通过。右侧是功能被弄坏后实际发生的：旧会话仍能打开工资单，错误的验证码可以登录，错误的密码能打开分享，已移除的联系人仍能申请访问密码库。随后 e2e-reviewer 发现退出登录测试的漏洞，它建议的测试会一直失败，直到应用修好。最后展示两个数字：在开源项目中发现的 350 多个疑似案例，以及视频制作时已合并的 24 个 PR。" width="100%" /></a>
 </div>
 
 <p align="center">
@@ -22,7 +22,7 @@
 <p align="center">
 <a href="README.md">English</a> | <a href="README.ko.md">한국어</a> | <a href="README.ja.md">日本語</a> | <strong>简体中文</strong>
 </p>
-<!-- README-CANONICAL-REVISION: sha256=a914f157b80eae4a13bffc044d33a0f598291ef7455f7a875e7dfa9e71b7b1de; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
+<!-- README-CANONICAL-REVISION: sha256=33f84ece0e6a702c478387b4dfcd582bea501ff035eb5d80d0b31df1f08b2097; bytes=exact-README.md-UTF-8; translation-quality=not-attested -->
 
 **错误的 2FA 验证码也能登录。退出登录后，复制的会话令牌依然有效。而两个测试都通过了。** 这是我们在两个开源项目的本地副本中故意弄坏功能后得到的结果；加强后的测试都已被合并（[看看我们弄坏了什么](#false-green-是什么样子)）。
 
@@ -114,7 +114,7 @@ Generate Playwright E2E coverage for apps/web/e2e.
 
 ### 你会得到什么
 
-每个问题都会给出 `file:line`、测试会漏掉的产品故障和修复建议。下面摘自用 `e2e-reviewer` 实际审查[退出登录演示应用](examples/logout-demo/README.md)的结果（Claude Sonnet，3.12.0；当时较长的版本还会标出严重程度）。
+每个问题都会给出 `file:line`、测试会漏掉的产品故障和修复建议。下面摘自用 `e2e-reviewer` 实际审查[退出登录演示应用](examples/logout-demo/README.md)的结果（Claude Sonnet，3.12.0；当时较长的版本还会标出严重程度和判定）。
 
 ```text
 **1 finding (P0): your logout test passes even though logout doesn't end the session on the server.** I found this by reading the code; I didn't run any tests.
@@ -211,7 +211,7 @@ star 最多的 5 个项目：
 - **能运行就运行。** 备忘的结果来自在弄坏的应用上运行测试，而不是模型的意见。
 - **隐藏条件后评分。** 需要模型判断时，由两个模型在不知道来自哪种条件的情况下逐条评分。
 - **先定规则，再看结果。** 我们在正式运行之前固定通过标准。
-- **没有效果的结果也公开。** 我们未能证明审查 skill 比不使用 skill 的同一 agent 发现更多漏洞，因此把它缩减为几句话。
+- **不如预期的结果也公开。** 我们未能证明审查 skill 比不使用 skill 的同一 agent 发现更多漏洞，因此把它缩减为几句话。
 
 测量记录（英文）：[备忘](docs/benchmarks/memo-real-apps-20270102.md)、[审查 skill](docs/benchmarks/reviewer-minimal-20270102.md)、[开源项目中的 false green](docs/benchmarks/false-green-evidence-20261127.md)
 
