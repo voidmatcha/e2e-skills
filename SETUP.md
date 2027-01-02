@@ -30,8 +30,8 @@ Installing over an existing copy can replace it: the skills CLI may overwrite a 
 Then run the line for your host. It installs `e2e-reviewer`, `e2e-debugger` and `playwright-test-generator` into your user-level skill folder, from the pinned release tag.
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.14.0 --skill '*' -g -a claude-code   # Claude Code
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.14.0 --skill '*' -g -a codex         # Codex
+npx --yes skills@1.12.2 add voidmatcha/e2e-skills#v3.14.0 --skill '*' -g -a claude-code
+npx --yes skills@1.12.2 add voidmatcha/e2e-skills#v3.14.0 --skill '*' -g -a codex
 ```
 
 ## 4. Verify the install

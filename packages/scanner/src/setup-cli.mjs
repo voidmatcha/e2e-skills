@@ -457,7 +457,7 @@ export async function doctor(root, setup, opts, env, check = setup.checkSetup) {
   for (const target of legacyAgents) warnings.push({ kind: 'LEGACY_AGENT_COPY', path: target,
     message: `${target} is a dedicated agent from an older e2e-skills install; the skills no longer use it and reach the same verdicts inline. Delete it if you do not use it yourself. Doctor changed nothing.` });
   for (const entry of removedSkillCopies(opts.host, env)) warnings.push({ kind: 'REMOVED_SKILL_COPY', skill: entry.skill, path: entry.path,
-    message: `${entry.path} is a copy of ${entry.skill}, a skill removed from e2e-skills and replaced by e2e-debugger; it is no longer updated. Remove it yourself if you do not use it (for example: npx --yes skills@1.5.21 remove ${entry.skill} -g). Doctor changed nothing.` });
+    message: `${entry.path} is a copy of ${entry.skill}, a skill removed from e2e-skills and replaced by e2e-debugger; it is no longer updated. Remove it yourself if you do not use it (for example: npx --yes skills@1.12.2 remove ${entry.skill} -g). Doctor changed nothing.` });
   const report = { host: opts.host, skills: installed, ...hostConfiguration, readiness: 'UNKNOWN', project: { status: 'NOT_REQUESTED' }, server: 'NOT_CHECKED', session_tools: 'UNKNOWN', approval: 'UNKNOWN', browser: 'UNKNOWN', requirements: [], warnings, next_steps: [] };
   report.scanner_node = (opts.scannerNode ?? scannerNode)(opts.nodeOverride ?? '');
   if (report.scanner_node.status !== 'FOUND') {
@@ -528,7 +528,7 @@ export async function doctor(root, setup, opts, env, check = setup.checkSetup) {
   if (differingOwn.length) {
     // A copy from another release is an update; the same version with other bytes is a local edit.
     const older = differingOwn.some(entry => entry.installed_version && entry.bundled_version && entry.installed_version !== entry.bundled_version);
-    const update = older ? ` To update, rerun the skills command you installed them with (for example npx --yes skills@1.5.21 add voidmatcha/e2e-skills${differingOwn[0].bundled_version ? '#v' + differingOwn[0].bundled_version : ''} --skill '*' -g -a ${opts.host === 'claude' ? 'claude-code' : 'codex'}).` : '';
+    const update = older ? ` To update, rerun the skills command you installed them with (for example npx --yes skills@1.12.2 add voidmatcha/e2e-skills${differingOwn[0].bundled_version ? '#v' + differingOwn[0].bundled_version : ''} --skill '*' -g -a ${opts.host === 'claude' ? 'claude-code' : 'codex'}).` : '';
     report.next_steps.push(`${differingOwn.length} skill ${differingOwn.length === 1 ? 'copy differs' : 'copies differ'} from the ${differingOwn[0].bundled_version ?? 'bundled'} skills in this package (FOREIGN_OR_MODIFIED: ${older ? 'an older or other release' : 'another release or a local edit'}; installed: ${[...new Set(differingOwn.map(entry => unknown(entry.installed_version)))].join(', ')}). The host still loads them.${update} ${installCommand} never overwrites them: to replace one with the bundled copy, move its directory away first, then run that command.`);
   }
   if (differingPlugin.length) report.next_steps.push(`Claude Code loads ${[...new Set(differingPlugin.map(entry => entry.name))].join(', ')} from the plugin and also from the user-level copy at ${differingPlugin.map(entry => entry.path).join(', ')} (${[...new Set(differingPlugin.map(entry => unknown(entry.installed_version)))].join(', ')}). Remove the user-level copy yourself if you keep the plugin; do not run e2e-skills install, which would copy the skills again. Doctor changed nothing.`);

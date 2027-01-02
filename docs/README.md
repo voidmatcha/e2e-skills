@@ -4,7 +4,7 @@
 
 ## Use it
 
-- [Test-authoring memo](test-authoring-memo.md) for your agent's instruction file, and the longer [test-failure policy](test-failure-policy.md)
+- [Rules for `CLAUDE.md` and `AGENTS.md`](test-authoring-memo.md) (the test-authoring memo), and the longer [test-failure policy](test-failure-policy.md)
 - [Installation and setup](installation.md): every host, the plugin route, test generation setup, troubleshooting, [recommended lint](installation.md#optional-project-lint)
 - [Scanner options, exit codes and INCOMPLETE](scanner-cli.md), and the [GitHub Action](github-action.md)
 - [ESLint as the front door](eslint-front-door.md)
@@ -37,4 +37,4 @@
 - [Upstream contributions](roadmap.md)
 - [Frameworks in scope](framework-scope.md)
 - Talks: [Can You Trust E2E Tests That Pass?](https://voidmatcha.art/talks/awskrug-e2e-2026-en) (AWSKRUG Frontend Meetup) and [Green Isn't Proof](https://voidmatcha.art/talks/react-day-berlin-2026-en) (React Day Berlin 2026)
-- Demo videos: [four false greens](assets/false-green-demo.mp4) and [optimistic Like](assets/demo.mp4)
+- Demo videos: [three bugs that passing tests missed](assets/false-green-demo.mp4), [false greens in clay](assets/false-green-clay.mp4), [logout demo](assets/logout-demo.mp4) and [optimistic Like](assets/demo.mp4)

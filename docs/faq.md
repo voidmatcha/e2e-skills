@@ -49,6 +49,14 @@ Use a few deliberate, targeted breaks instead of a full mutation run: StrykerJS 
 
 Rerun only that test several times with retries off, name the cause before changing anything, and forbid longer timeouts, retries, skips and loosened assertions. `e2e-debugger` does this and reports FLAKY with a proposed fix instead of hiding the flake ([method and limits](debug-flaky-e2e-tests-with-ai-agent.md)).
 
+## What should I put in CLAUDE.md or AGENTS.md for Playwright tests?
+
+Tell the agent to test what happens when the server refuses, not to accept a success message as proof, and not to change the app to make a test pass. Our [test-authoring memo](test-authoring-memo.md#the-memo) says this in about 200 words you can copy. In 6 features of 3 small open source apps, adding it raised detection of 58 injected faults from 61.5% to 76.1%, with nearly all of the gain on error paths ([method and limits](benchmarks/memo-real-apps-20270102.md)).
+
+## How do I stop an AI agent from changing my app to make a failing test pass?
+
+Put the rule in the instruction file the agent always loads: decide first whether the app or the test is wrong, and never change product code to make a test pass unless the user asked for it. We asked Playwright's healer to fix failing tests on small apps where the app had a planted bug. It changed product code in 16 of 16 runs on both Claude and Codex. The edits did fix the bug, but nobody had asked for an app change. With an earlier wording of these rules it did so in 0 of 16 on Claude and 1 of 16 on Codex, and reported the bug instead ([the rules and how we measured them](test-authoring-memo.md#failure-handling)). Still review the diff of every repair.
+
 ## Is there a linter for tests that always pass?
 
 For Playwright, yes: `eslint-plugin-playwright` (`missing-playwright-await`, `no-unnecessary-assertions`, `no-conditional-expect`, `expect-expect`). For Cypress, `eslint-plugin-cypress` targets command-chain misuse, and alone it caught none of the 10 confirmed Cypress false greens in our baseline; `eslint-plugin-mocha` and `eslint-plugin-chai-expect` cover part of the gap. The `e2e-skills` scanner adds the shapes these plugins miss ([what each one catches](eslint-front-door.md#is-there-a-linter-for-playwright-or-cypress-tests-that-always-pass)).

@@ -288,7 +288,7 @@ test('doctor reports leftover copies of the removed debugger skills as warnings 
     ['cypress-debugger', path.join(f.home, '.claude/skills/cypress-debugger')]]);
   for (const entry of removed) {
     assert.match(entry.message, /removed from e2e-skills and replaced by e2e-debugger/);
-    assert.match(entry.message, new RegExp(`skills@1\\.5\\.21 remove ${entry.skill} -g`));
+    assert.match(entry.message, new RegExp(`skills@1\\.12\\.2 remove ${entry.skill} -g`));
     assert.match(entry.message, /Doctor changed nothing/);
   }
   // Warnings only: the removed skills are never requirements.

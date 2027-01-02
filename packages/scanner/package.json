@@ -53,7 +53,10 @@
     "flaky-tests",
     "false-green",
     "test-smells",
-    "agent-skills"
+    "agent-skills",
+    "ai-generated-tests",
+    "claude-code",
+    "codex"
   ],
   "repository": {
     "type": "git",

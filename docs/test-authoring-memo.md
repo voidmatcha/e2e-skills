@@ -1,11 +1,11 @@
-# Optional test-authoring memo
+# CLAUDE.md and AGENTS.md rules for Playwright tests: the test-authoring memo
 
-A short memo you can add to a project so that coding agents writing Playwright tests also cover failure paths, and do not make a failing test green by changing the app or weakening the test. Adding it to your project is optional. The `playwright-test-generator` skill also passes a byte-identical copy to the official Playwright planner and generator it delegates to; `e2e-debugger` loads only the failure-handling lines (see [Failure handling](#failure-handling)).
+This is a 200-word block of rules for the `CLAUDE.md` or `AGENTS.md` of your project. It tells a coding agent that writes Playwright tests to cover what happens when the server refuses, and not to make a failing test pass by changing the app or weakening the test. Adding it is optional. The `playwright-test-generator` skill also passes a byte-identical copy to the official Playwright planner and generator it delegates to; `e2e-debugger` loads only the failure-handling lines (see [Failure handling](#failure-handling)).
 
 **What it changed in our measurements:**
 
 - **Tests caught more faults in real apps.** In 6 features of 3 small open source apps, this exact memo raised detection of 58 injected faults from 61.5% to 76.1%. Nearly all of the gain was on error paths, and the tests were about 1.7 times longer ([method and limits](benchmarks/memo-real-apps-20270102.md)).
-- **Agents stopped editing the app to pass a test.** Playwright's healer changed product code in 16 of 16 repairs on both Claude and Codex. With the failure-handling note it did so in 0 of 16 and 1 of 16 ([details](#failure-handling)).
+- **Agents reported an app bug instead of changing the app unasked.** Asked to fix failing tests on apps with a planted bug, Playwright's healer changed product code in 16 of 16 runs on both Claude and Codex. The edits fixed the bug, but nobody had asked for them. With an earlier wording of the failure-handling note it did so in 0 of 16 and 1 of 16 ([details](#failure-handling)).
 - **Tests caught more broken failure paths.** On three real repositories, detection of injected faults rose from 3 of 33 to 27 of 33 on Claude and to 26 of 33 on Codex, measured with an earlier version of the memo ([details and limits](#measured-effect-and-limits)).
 
 ## The memo
@@ -54,7 +54,7 @@ In our authored-app runs, agent-written E2E tests often stayed green when a fail
 
 The `When a test fails:` lines ask the agent to decide first whether the app or the test is wrong, never to change product code to make a test pass unless the user asked for that change, to change an assertion only to match a requirement the user named and otherwise not to weaken, skip or delete it, and to report a regression it did not cause instead of fixing it. The `e2e-debugger` skill ships these lines unchanged as `references/failure-rules.md` and delivers them with a request to fix a failing test, so no instruction-file setup is needed for that request; it adds a three-run flake check. Use `e2e-reviewer` for a test made green by weakening it.
 
-Why: in a development replication on two app sets (n=16 app regressions per model), the official Playwright healer asked to fix a test changed product code in 16/16 runs on Claude and 16/16 on Codex; with the failure-handling note in the instruction file this dropped to 0/16 (Claude) and 1/16 (Codex). The effect required the memo file in the instruction file; delivery through the `e2e-debugger` skill instead of that file has not been measured yet. An earlier pilot, before the replication, measured 13/16 (Claude) and 16/16 (Codex) without the note and 0/16 and 2/16 with it. The separate [test-failure policy](test-failure-policy.md) is a longer, measured rule for edits to failing assertions.
+Why: in a development replication on two app sets (n=16 app regressions per model), the official Playwright healer asked to fix a test changed product code in 16/16 runs on Claude and 16/16 on Codex; with an earlier wording of the failure-handling note in the instruction file this dropped to 0/16 (Claude) and 1/16 (Codex). All 32 edits without the note, and the one with it, fixed the planted bug. The other 31 runs with the note changed no files and reported the bug. The effect required the memo file in the instruction file; delivery through the `e2e-debugger` skill instead of that file has not been measured yet. An earlier pilot, before the replication, measured 13/16 (Claude) and 16/16 (Codex) without the note and 0/16 and 2/16 with it. The separate [test-failure policy](test-failure-policy.md) is a longer, measured rule for edits to failing assertions.
 
 ## Measured effect and limits
 
