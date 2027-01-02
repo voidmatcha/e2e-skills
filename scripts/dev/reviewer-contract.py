@@ -3,9 +3,9 @@
 """Keep the Lean model of the reviewer severity contract in step with the skill.
 
 The pattern list and catalog severities in ReviewerContract.lean are generated
-from the same source the holdout runner scores against (SKILL.md Quick
-Reference, scan.sh checks, pattern-reference.md sub-IDs). The instance rules
-below the generated block are written by hand from the reviewer references.
+from the same source the holdout runner scores against: pattern-ids.md and
+pattern-reference.md in packages/scanner/contracts. The instance rules below
+the generated block are written by hand from those contracts.
 
   python3 scripts/dev/reviewer-contract.py          # check (dependency-free)
   python3 scripts/dev/reviewer-contract.py --write  # regenerate the block
@@ -24,7 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 LEAN_FILE = ROOT / "scripts" / "dev" / "reviewer-contract" / "ReviewerContract.lean"
-SKILL = ROOT / "skills" / "e2e-reviewer" / "SKILL.md"
+PATTERNS = ROOT / "packages" / "scanner" / "contracts" / "pattern-reference.md"
 BEGIN = "-- BEGIN GENERATED: scripts/dev/reviewer-contract.py --write"
 END = "-- END GENERATED"
 # Patterns whose Quick Reference row names a documented instance severity
@@ -82,8 +82,9 @@ EXCEPTION_WORDING = {
 
 def documented_exceptions() -> set[str]:
     found = set()
+    sections = re.split(r"^#### ", PATTERNS.read_text(encoding="utf-8"), flags=re.MULTILINE)
     for pattern_id, wording in EXCEPTION_WORDING.items():
-        text = (SKILL.parent / "references" / "patterns" / f"{pattern_id[1:]}.md").read_text(encoding="utf-8")
+        text = next(part for part in sections if part.startswith(f"{pattern_id[1:]}. "))
         if wording in " ".join(text.split()):
             found.add(pattern_id)
     return found

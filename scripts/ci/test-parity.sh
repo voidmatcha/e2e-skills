@@ -47,6 +47,25 @@ import pathlib
 print(json.loads(pathlib.Path('.claude-plugin/plugin.json').read_text(encoding='utf-8'))['version'])
 PY
 )
+# Read the public PR counts from the roadmap, so a newly merged PR changes only
+# the docs. Each drift case below mutates a count to one more than its real value.
+roadmap_count() {
+  python3 - "$1" <<'PY'
+import pathlib
+import re
+import sys
+
+text = pathlib.Path("docs/roadmap.md").read_text(encoding="utf-8")
+counts = re.findall(rf"^- \*\*{re.escape(sys.argv[1])}:\*\* (\d+) ", text, re.M)
+if len(counts) != 1:
+    sys.exit(f"test-parity.sh: expected one {sys.argv[1]} count in docs/roadmap.md, found {len(counts)}")
+print(counts[0])
+PY
+}
+MERGED_COUNT=$(roadmap_count "Merged")
+IN_REVIEW_COUNT=$(roadmap_count "In review")
+MERGED_DRIFT=$((MERGED_COUNT + 1))
+IN_REVIEW_DRIFT=$((IN_REVIEW_COUNT + 1))
 PASS=0
 FAIL=0
 BACKUPS=()
@@ -245,22 +264,6 @@ assert_security_fails() {
   fi
 }
 
-assert_verification_parity_fails() {
-  local name="$1"
-  local expected="$2"
-  local output
-  claim_case || return 0
-  output=$(bash scripts/ci/check-verification-parity.sh 2>&1 || true)
-  if grep -qF "$expected" <<<"$output"; then
-    echo "  [PASS] $name"
-    PASS=$((PASS + 1))
-  else
-    echo "  [FAIL] $name — expected substring not found: '$expected'" >&2
-    echo "$output" | sed 's/^/         /' >&2
-    FAIL=$((FAIL + 1))
-  fi
-}
-
 mutate() {
   python3 - "$1" "$2" "$3" <<'PY'
 import pathlib, sys
@@ -355,20 +358,20 @@ restore "$file"
 # table. Reviewer-informed maintenance is deliberately tracked separately.
 file="docs/roadmap.md"
 backup "$file"
-mutate "$file" "**Merged:** 24 upstream PRs" "**Merged:** 25 upstream PRs"
+mutate "$file" "**Merged:** ${MERGED_COUNT} upstream PRs" "**Merged:** ${MERGED_DRIFT} upstream PRs"
 assert_fails \
   "Check 1e — roadmap merged summary matches table rows" \
-  "Merged summary count 25 does not match 24 table rows"
+  "Merged summary count ${MERGED_DRIFT} does not match ${MERGED_COUNT} table rows"
 restore "$file"
 
 # Case 2g: an open maintenance cleanup must not inflate the false-green
 # campaign's In-review count.
 file="docs/roadmap.md"
 backup "$file"
-mutate "$file" "**In review:** 11 active/open upstream PRs" "**In review:** 12 active/open upstream PRs"
+mutate "$file" "**In review:** ${IN_REVIEW_COUNT} active/open upstream PRs" "**In review:** ${IN_REVIEW_DRIFT} active/open upstream PRs"
 assert_fails \
   "Check 1e — roadmap maintenance stays outside in-review count" \
-  "In review summary count 12 does not match 11 table rows"
+  "In review summary count ${IN_REVIEW_DRIFT} does not match ${IN_REVIEW_COUNT} table rows"
 restore "$file"
 
 # Case 2h: every PR in the README merged-fixes table must be a merged entry in
@@ -396,10 +399,10 @@ restore "$file"
 # Case 2i: the badge is a public count claim and must follow the roadmap table.
 file="README.md"
 backup "$file"
-mutate "$file" "merged_PRs-24-" "merged_PRs-25-"
+mutate "$file" "merged_PRs-${MERGED_COUNT}-" "merged_PRs-${MERGED_DRIFT}-"
 assert_fails \
   "Check 1e — README merged badge matches roadmap" \
-  "README.md merged badge 25 does not match roadmap 24"
+  "README.md merged badge ${MERGED_DRIFT} does not match roadmap ${MERGED_COUNT}"
 restore "$file"
 
 # Case 2j: the benchmark status repeats the merged-fix count and must not drift.
@@ -407,18 +410,18 @@ file="benchmarks/STATUS.md"
 backup "$file"
 mutate \
   "$file" \
-  "Findings have contributed to **24 merged upstream PRs**" \
-  "Findings have contributed to **25 merged upstream PRs**"
+  "Findings have contributed to **${MERGED_COUNT} merged upstream PRs**" \
+  "Findings have contributed to **${MERGED_DRIFT} merged upstream PRs**"
 assert_fails \
   "Check 1e — benchmark status merged count matches roadmap" \
-  "benchmarks/STATUS.md merged count 25 does not match roadmap 24"
+  "benchmarks/STATUS.md merged count ${MERGED_DRIFT} does not match roadmap ${MERGED_COUNT}"
 restore "$file"
 
-# Case 2k: even a coordinated 6 -> 7 count change cannot classify the ToolJet
+# Case 2k: even a coordinated count change cannot classify the ToolJet
 # maintenance cleanup as a false-green test fix.
 file="docs/roadmap.md"
 backup "$file"
-python3 - "$file" <<'PY_MOVE_TOOLJET'
+python3 - "$file" "$IN_REVIEW_COUNT" "$IN_REVIEW_DRIFT" <<'PY_MOVE_TOOLJET'
 import pathlib
 import sys
 
@@ -435,8 +438,8 @@ end = next(
 lines.insert(end - 1, row)
 text = "\n".join(lines) + "\n"
 text = text.replace(
-    "**In review:** 11 active/open upstream PRs",
-    "**In review:** 12 active/open upstream PRs",
+    f"**In review:** {sys.argv[2]} active/open upstream PRs",
+    f"**In review:** {sys.argv[3]} active/open upstream PRs",
     1,
 )
 path.write_text(text, encoding="utf-8")
@@ -477,17 +480,17 @@ restore "$file"
 # bound to the roadmap just like the canonical README badge.
 file="README.ko.md"
 backup "$file"
-mutate "$file" "merged_PRs-24-" "merged_PRs-25-"
+mutate "$file" "merged_PRs-${MERGED_COUNT}-" "merged_PRs-${MERGED_DRIFT}-"
 assert_fails \
   "Check 1e — localized merged badge matches roadmap" \
-  "README.ko.md merged badge 25 does not match roadmap 24"
+  "README.ko.md merged badge ${MERGED_DRIFT} does not match roadmap ${MERGED_COUNT}"
 restore "$file"
 
 # Case 2n: translated visible prose must not drift while its badge stays
 # correct. The localized merged-fix claim is part of the public count surface.
 file="README.ko.md"
 backup "$file"
-mutate "$file" "PR **24건이" "PR **25건이"
+mutate "$file" "PR **${MERGED_COUNT}건이" "PR **${MERGED_DRIFT}건이"
 assert_fails \
   "Check 1e — localized merged prose matches roadmap" \
   "README.ko.md merged prose counts"
@@ -499,8 +502,9 @@ file="docs/roadmap.md"
 backup "$file"
 mutate \
   "$file" \
-  "- **Merged:** 24 upstream PRs accepted in real projects." \
-  $'- **Merged:** 24 upstream PRs accepted in real projects.\n- **Merged:** 25 upstream PRs accepted in real projects.'
+  "- **Merged:** ${MERGED_COUNT} upstream PRs accepted in real projects." \
+  "- **Merged:** ${MERGED_COUNT} upstream PRs accepted in real projects.
+- **Merged:** ${MERGED_DRIFT} upstream PRs accepted in real projects."
 assert_fails \
   "Check 1e — roadmap summary must be unique" \
   "expected exactly one Merged summary count, found 2"
@@ -514,14 +518,14 @@ assert_fails "Check 3 — README links to the pattern catalog" "README.md: missi
 restore "$file"
 
 # Case 4: pattern-reference.md severity placement — relabel a P2 id under P0 section (Check 3b)
-file="skills/e2e-reviewer/references/pattern-reference.md"
+file="packages/scanner/contracts/pattern-reference.md"
 backup "$file"
 mutate "$file" "#### 1. Name-Assertion Alignment" "#### 11. Name-Assertion Alignment"
 assert_fails "Check 3b — pattern-reference.md P0 section with P2 id" "Quick Reference severity is P2"
 restore "$file"
 
 # Case 5: Quick Reference row count drift (Check 3c)
-file="skills/e2e-reviewer/references/pattern-ids.md"
+file="packages/scanner/contracts/pattern-ids.md"
 backup "$file"
 mutate "$file" "| 1 | Name-Assertion | P0 |
 " ""
@@ -540,7 +544,7 @@ restore "$file"
 
 # Case 6b: the Quick Reference is a stable numerical lookup surface, so row
 # movement must fail even when every ID, title, and severity remains present.
-file="skills/e2e-reviewer/references/pattern-ids.md"
+file="packages/scanner/contracts/pattern-ids.md"
 backup "$file"
 python3 - "$file" <<'PY_QR_ORDER'
 import pathlib
@@ -593,7 +597,7 @@ restore "$file"
 # Case 10: Codex plugin interface prompt limit — Codex displays at most 3 prompts
 file=".codex-plugin/plugin.json"
 backup "$file"
-mutate "$file" "\"Review existing Playwright/Cypress specs or PR/diff-scoped test changes for 24 P0/P1/P2 anti-patterns.\"" "\"Review existing Playwright/Cypress specs or PR/diff-scoped test changes for 24 P0/P1/P2 anti-patterns.\", \"Extra prompt one\", \"Extra prompt that should fail\""
+mutate "$file" "\"Review existing Playwright/Cypress specs or PR/diff-scoped test changes for tests that pass while the feature is broken.\"" "\"Review existing Playwright/Cypress specs or PR/diff-scoped test changes for tests that pass while the feature is broken.\", \"Extra prompt one\", \"Extra prompt that should fail\""
 assert_fails "Codex plugin guard — too many default prompts" "interface.defaultPrompt must contain 1-3 prompts"
 restore "$file"
 
@@ -879,8 +883,8 @@ backup "$file"
 bad_home="/""Users/machine-owner/e2e-skills"
 mutate \
   "$file" \
-  "open-source skills for Playwright" \
-  "open-source skills for Playwright from $bad_home"
+  "open-source toolkit for Playwright" \
+  "open-source toolkit for Playwright from $bad_home"
 assert_security_fails \
   "Pre-push hardcoded-home guard — public docs reject real user paths" \
   "machine-specific absolute user-home paths found in public artifacts"
@@ -892,7 +896,7 @@ file="README.md"
 backup "$file"
 mutate \
   "$file" \
-  "open-source skills for Playwright" \
+  "open-source toolkit for Playwright" \
   "four focused workflows for Playwright and Cypress E2E 한국어 work"
 assert_fails "Language guard — Hangul outside switcher line in README.md" "Korean text found in public docs: README.md"
 restore "$file"
@@ -1039,66 +1043,17 @@ mutate "$file" '"./skills/e2e-reviewer"' '"./skills/e2e-reviewer",
 assert_fails "Removed skills — re-added manifest entry caught" "names the removed skill cypress-debugger"
 restore "$file"
 
-# Case 17: IV3 — the inline verification losing a verdict term must fail.
-# The refutation rules that also name NEEDS-CONTEXT moved verbatim to
-# references/semantic-review.md, so only the SKILL.md occurrences are mutated.
+# Case 23: IV2 — the reviewer must not route the verdict to a subagent.
 file="skills/e2e-reviewer/SKILL.md"
 backup "$file"
-mutate "$file" "CONFIRMED / FALSE-POSITIVE / NEEDS-CONTEXT" "CONFIRMED / FALSE-POSITIVE"
-mutate "$file" "keep unresolved cases NEEDS-CONTEXT" "keep unresolved cases uncertain"
-assert_fails "Inline verdict IV3 — inline verification drops a verdict term" "inline verification missing verdict term NEEDS-CONTEXT"
+mutate "$file" 'Put the most harmful first.' 'Delegate each verdict to a subagent.'
+assert_fails "Inline verdict IV2 — reviewer delegation re-added caught" "routes the verdict to a subagent"
 restore "$file"
 
-# Case 22: independently installable V-rule copies must not drift. Mutate the
-# actionable behavior while leaving marker comments untouched; marker-only
-# parity would miss every one of these regressions.
-file="skills/e2e-reviewer/references/verification-rules.md"
-v_rule_anchors=(
-  "One primary observable outcome"
-  "Safely invert the primary assertion"
-  "Corrupt an evidenced dependency"
-  "Prove write method/endpoint/payload/cardinality and failed-write behavior"
-  "Pass bounded solo, repeat, suite-context, and supported parallel checks"
-  "A writer/debugger cannot approve its own output"
-)
-v_rule_mutations=(
-  "One implementation detail"
-  "Leave the primary assertion unchanged"
-  "Observe a dependency"
-  "Prove visible confirmation"
-  "Pass one normal run"
-  "A writer/debugger may approve its own output"
-)
-for index in "${!v_rule_anchors[@]}"; do
-  rule_id="V$((index + 1))"
-  backup "$file"
-  mutate "$file" "${v_rule_anchors[$index]}" "${v_rule_mutations[$index]}"
-  assert_verification_parity_fails \
-    "Verification parity — reviewer $rule_id behavior drift" \
-    "reviewer $rule_id behavior differs"
-  restore "$file"
-done
-
-file="skills/e2e-reviewer/references/verification-rules.md"
+# Case 23b: new reviewer text needs its own measurement.
 backup "$file"
-mutate "$file" "after a failed write, assert absence only after a reload or re-fetch" "after a failed write, assert absence"
-assert_verification_parity_fails \
-  "Verification parity — reviewer V4 failed-write re-read drift" \
-  "reviewer V4 behavior differs"
-restore "$file"
-
-file="skills/e2e-reviewer/references/verification-rules.md"
-backup "$file"
-mutate "$file" '`sourceUnchanged`' '`sourceMayChange`'
-assert_verification_parity_fails "Verification parity — reviewer result schema drift" "result schemas differ or are missing"
-restore "$file"
-
-# Case 23: IV2 — the reviewer must keep the inline-only verdict rule (SP6's
-# native-role fallback was removed with the dedicated subagents).
-file="skills/e2e-reviewer/SKILL.md"
-backup "$file"
-mutate "$file" 'Verify every finding inline' 'Verify inline by default'
-assert_fails "Inline verdict IV2 — reviewer delegation re-added caught" "must state the inline verdict rule"
+printf '%0200d\n' 0 >> "$file"
+assert_fails "Reviewer size — unmeasured extra text caught" "exceeds the 1280-byte budget"
 restore "$file"
 
 # Case 24: every framework rejected by the contributor scope contract must be
@@ -1136,8 +1091,8 @@ for file in README.ko.md README.ja.md README.zh-cn.md; do
   backup "$file"
   mutate \
     "$file" \
-    "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 --skill '*' -g -a codex " \
-    "npx --yes skills@1.5.21 add voidmatcha/e2e-skillz#v3.13.0 --skill '*' -g -a codex "
+    "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.14.0 --skill '*' -g -a codex " \
+    "npx --yes skills@1.5.21 add voidmatcha/e2e-skillz#v3.14.0 --skill '*' -g -a codex "
   assert_fails \
     "README i18n parity — $file install command drift" \
     "$file canonical install commands differ from README.md"
@@ -1218,10 +1173,10 @@ restore "$file"
 file="README.md"
 backup "$file"
 mutate "$file" \
-  $'```bash\nnpx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills scan tests/ --format text\n```' \
-  $'```bash\nnpx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills scan tests/ --format text --fail-on p0\n```'
-assert_fails "README quick start — read-only scan is required first" \
-  "README.md quick start must follow scan, install order"
+  $'```bash\nnpx --yes --package=@voidmatcha/e2e-skills-scanner@3.14.0 e2e-skills scan tests/ --format text\n```' \
+  $'```bash\nnpx --yes --package=@voidmatcha/e2e-skills-scanner@3.14.0 e2e-skills scan tests/ --format text --fail-on p0\n```'
+assert_fails "README quick start — memo, scan, install order is kept" \
+  "README.md quick start must follow memo, scan, install order"
 restore "$file"
 
 # The optional memo command moved to the shared installation guide.
@@ -1236,8 +1191,8 @@ file="README.md"
 backup "$file"
 mutate \
   "$file" \
-  "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 --skill '*' -g -a claude-code " \
-  "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 -g --all "
+  "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.14.0 --skill '*' -g -a claude-code " \
+  "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.14.0 -g --all "
 assert_fails \
   "README install — the Claude Code and Codex commands are required" \
   "README.md install must lead with exactly one Claude Code and Codex skills CLI block"
@@ -1247,7 +1202,7 @@ restore "$file"
 # fresh install is the same release `doctor` bundles.
 file="README.md"
 backup "$file"
-mutate_all "$file" "add voidmatcha/e2e-skills#v3.13.0 " "add voidmatcha/e2e-skills "
+mutate_all "$file" "add voidmatcha/e2e-skills#v3.14.0 " "add voidmatcha/e2e-skills "
 assert_fails \
   "README install — skills must be pinned to the release tag" \
   "README.md skills install ref and scanner pins must all name release"
@@ -1255,7 +1210,7 @@ restore "$file"
 
 file="README.md"
 backup "$file"
-mutate_all "$file" "e2e-skills-scanner@3.13.0 e2e-skills scan tests/" "e2e-skills-scanner@3.9.0 e2e-skills scan tests/"
+mutate_all "$file" "e2e-skills-scanner@3.14.0 e2e-skills scan tests/" "e2e-skills-scanner@3.9.0 e2e-skills scan tests/"
 assert_fails \
   "README install — scanner pin must match the skills release" \
   "README.md skills install ref and scanner pins must all name release"

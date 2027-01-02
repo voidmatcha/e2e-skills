@@ -82,7 +82,7 @@ try {
     assert.ok(!/^package\/setup-runtime\/skills\/[^/]+\/evals(?:\/|$)/.test(name), 'skill evaluation fixtures must stay development-only: ' + name);
     assert.ok(!/(?:^|\/)(?:grep-patterns\.md|v3-adapter\.md|check\.py)$/.test(name), 'retired lookup or fixed-project pilot packed: ' + name);
   }
-  assert.ok(entries.has('package/setup-runtime/skills/e2e-reviewer/scripts/run-probe.mjs'), 'portable mutation/fault executor remains installed');
+  assert.ok(entries.has('package/scripts/run-probe.mjs'), 'portable mutation/fault executor remains in the package');
   assert.deepEqual([...entries.keys()].sort(), result[0].files.map(file => 'package/' + file.path).sort(), 'npm file report matches actual tar');
   for (const [name, { bytes, mode }] of entries) {
     const target = path.join(extract, name); fs.mkdirSync(path.dirname(target), { recursive: true }); fs.writeFileSync(target, bytes, { flag: 'wx', mode }); fs.chmodSync(target, mode);

@@ -164,3 +164,25 @@ test('missing and forbidden imports do not recommend widening the scan', () => {
   assert.match(groups.find(group => group.code === 'import-missing').hint, /missing relative/);
   for (const group of groups) assert.doesNotMatch(group.hint, /smallest.*directory/);
 });
+
+test('missing imports distinguish sparse checkout recovery from expanding the scan', () => {
+  const { groups: [missing] } = incompleteSummary([
+    { detector: 'importSnapshot', code: 'import-missing', file: '/root/cart.spec.ts' },
+  ]);
+  assert.match(missing.hint, /sparse checkout/i);
+  assert.match(missing.hint, /same revision/);
+  assert.match(missing.hint, /not checked/);
+  assert.match(missing.hint, /remaining diagnostics/);
+});
+
+test('distinguish Playwright alias inputs from explicit trust for reviewed packages', () => {
+  const { groups } = incompleteSummary(['import-unpinned', 'import-missing'].map(code => ({
+    code, file: '/root/a.spec.ts', detector: 'domQueries',
+  })));
+  const hint = groups.find(group => group.code === 'import-unpinned').hint;
+  assert.match(hint, /workspace declaration and the runtime entry/);
+  assert.match(hint, /For a Playwright path alias/);
+  assert.match(hint, /Playwright config.*tsconfig or jsconfig.*mapped source.*same revision/);
+  assert.match(hint, /--trust-module only for a reviewed package entry/);
+  assert.doesNotMatch(groups.find(group => group.code === 'import-missing').hint, /--trust-module|path alias/);
+});

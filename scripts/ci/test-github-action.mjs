@@ -748,3 +748,42 @@ test('scanner-owned import causes retain their file path in the Action table', t
   assert.match(summary, /^importSnapshot \/ import-parse-invalid \| 1 \| helper\.ts \(1\) \|/m);
   assert.doesNotMatch(summary, /unrecognized-reason|file paths withheld/);
 });
+
+test('base comparison keeps spaces inside values and changes beyond a long common prefix', t => {
+  const { base, workspace } = fixture(t);
+  const oldRoot = path.join(base, 'old');
+  fs.mkdirSync(oldRoot);
+  const before = path.join(oldRoot, 'cart.spec.ts');
+  const after = path.join(workspace, 'cart.spec.ts');
+  const finding = (file, line, span = {}) => ({
+    severity: 'P1', disposition: 'candidate', patternId: '#10c', file, line, ...span,
+  });
+  const prefix = "page.getByRole('button', { name: '" + 'a'.repeat(1100);
+  const code = value => "page.getByRole('button', { name: '" + value + "' })";
+  const first = code('A B'), updated = code('AB');
+  fs.writeFileSync(before, [first, prefix + "old' })", code('Same')].join('\n'));
+  fs.writeFileSync(after, [updated, prefix + "new' })", '  ' + code('Same')].join('\r\n'));
+  const old = { findings: [finding(before, 1, { start: 0, end: first.length }),
+    finding(before, 2), finding(before, 3)] };
+  const head = { findings: [finding(after, 1, { start: 0, end: updated.length }),
+    finding(after, 2), finding(after, 3)] };
+  assert.deepEqual(newFindings(head, old, workspace, oldRoot), head.findings.slice(0, 2));
+});
+
+test('comparison reads each side once and never reuses a prior comparison', t => {
+  const { base, workspace } = fixture(t);
+  const oldRoot = path.join(base, 'old'); fs.mkdirSync(oldRoot);
+  const report = root => {
+    const file = path.join(root, 'same.spec.ts');
+    fs.writeFileSync(file, 'alpha\nbeta\n');
+    const hit = { file, severity: 'P0', disposition: 'confirmed', patternId: '#7' };
+    return { findings: [{ ...hit, line: 1, start: 0, end: 5 }, { ...hit, line: 2 }] };
+  };
+  const old = report(oldRoot), head = report(workspace);
+  const reads = t.mock.method(fs, 'readFileSync');
+  assert.deepEqual(newFindings(head, old, workspace, oldRoot), []);
+  assert.equal(reads.mock.callCount(), 2);
+  fs.writeFileSync(head.findings[0].file, 'alpha\nchanged\n');
+  assert.deepEqual(newFindings(head, old, workspace, oldRoot), [head.findings[1]]);
+  assert.equal(reads.mock.callCount(), 4);
+});

@@ -35,7 +35,11 @@ test('concurrent stop calls share one idempotent cleanup',async()=>{
 test('timeout kills owned descendants and records timeout separately',async t=>{
   if(process.platform==='win32')return t.skip('POSIX groups');const root=fs.mkdtempSync(path.join(os.tmpdir(),'lifecycle-draft-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));const pidFile=path.join(root,'pid');
   const script=`const {spawn}=require('node:child_process');const fs=require('node:fs');const child=spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore'});fs.writeFileSync(${JSON.stringify(pidFile)},String(child.pid));setInterval(()=>{},1000)`;
-  const receipt=await runOwnedCommand({...config(script),timeoutMs:300});assert.equal(receipt.timeout,true);assert.equal(receipt.terminal.code,null);assert.equal(receipt.terminal.signal,null);assert.equal(receipt.cleanup.complete,true);const pid=Number(fs.readFileSync(pidFile));await assertStopped(pid);
+  // Allow both Node processes to start and record the child before timeout.
+  const receipt=await runOwnedCommand(config(script));
+  assert.equal(receipt.timeout,true);assert.equal(receipt.terminal.code,null);assert.equal(receipt.terminal.signal,null);assert.equal(receipt.cleanup.complete,true);const pid=Number(fs.readFileSync(pidFile));
+  assert.ok(Number.isSafeInteger(pid) && pid > 0);
+  await assertStopped(pid);
 });
 test('spawn failure has a terminal and cleanup receipt',async()=>{
   const result=await runOwnedCommand({...config(''),argv:['/no/such/lifecycle-command']});assert.equal(result.terminal.error.code,'ENOENT');assert.equal(result.cleanup.complete,true);

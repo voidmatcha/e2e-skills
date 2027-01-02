@@ -32,12 +32,12 @@ Facts about other projects were read from their own repositories, READMEs or reg
 ## How they fit together
 
 - **Writing and reviewing are separate jobs.** The official agents and best-practice skills help an agent write tests. `e2e-reviewer` checks the tests you already have, including the ones those agents generate. In a small single-file comparison (38 files, `e2e-reviewer` 3.10.1, Claude Sonnet 5.5, one run), every setup, including no skill, found nearly all false greens; `e2e-reviewer` flagged 3 of 34 correct lines against 7 to 10 for the others ([method and caveats](benchmarks/false-green-evidence-20261127.md#comparison-with-playwright-best-practice-skills-2026-12-07)). It did not find more than a best-practice skill there.
-- **A static review and a runtime check answer different questions.** A review reads the code for shapes that can never fail. `playwright-mutation-gate` and `e2e-reviewer`'s opt-in runtime proof run the test to show that it turns red when an assertion is inverted, or, with a targeted application fault in a disposable copy (`e2e-reviewer` V3), when the behavior breaks ([how to check it yourself](do-my-e2e-tests-catch-bugs.md)).
+- **A static review and a runtime check answer different questions.** A review reads the code for shapes that can never fail. `playwright-mutation-gate` and the experimental [probe runner](runtime-probes.md) in the npm package run the test to show that it turns red when an assertion is inverted, or, with a targeted application fault in a disposable copy (V3), when the behavior breaks ([how to check it yourself](do-my-e2e-tests-catch-bugs.md)).
 - **A healer that edits a test until it passes needs a check afterwards.** `e2e-debugger` can hand the repair to Playwright's healer with its failure rules pasted in, and it rejects repairs that weaken the test ([debug a flaky test with an AI agent](debug-flaky-e2e-tests-with-ai-agent.md)).
 
 ## What e2e-skills does
 
-- **`e2e-reviewer`** reviews Playwright and Cypress specs, page objects and pull requests for tests that pass while the feature is broken. It reads the tests and the code around them and lists the most harmful gaps first. It runs its bundled scanner only when you ask for a scan, a CI check or a full audit.
+- **`e2e-reviewer`** reviews Playwright and Cypress specs, page objects and pull requests for tests that pass while the feature is broken. It reads the tests and the code around them and lists the most harmful gaps first. It does not run the scanner; ask for a [scan](scanner-cli.md) separately. We could not show that it finds more gaps than the same agent without it ([method and limits](benchmarks/reviewer-minimal-20270102.md)).
 - **`e2e-debugger`** debugs one failing or flaky test: three reruns with retries off, a cause of app, test, flaky, environment or unclear, and a report without code changes for a suspected app regression. Mixed rerun results are reported as FLAKY with no edit. It repairs only a proven test defect, in test files, and the repair must not weaken assertions.
 - **`playwright-test-generator`** routes test generation to Playwright's official planner and generator, then scans the new specs and runs only them.
 - **`e2e-skills scan`** is a read-only scanner you can run with `npx` or in the GitHub Action, without a model or a browser.
@@ -47,8 +47,8 @@ On two sets of real bugs set aside before testing, measured on 3.10.0 and not re
 ## Install
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 --skill '*' -g -a claude-code   # Claude Code
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.13.0 --skill '*' -g -a codex         # Codex
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.14.0 --skill '*' -g -a claude-code   # Claude Code
+npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.14.0 --skill '*' -g -a codex         # Codex
 ```
 
 See the [installation guide](installation.md) for other agents, the plugin route and the one-time generator setup.

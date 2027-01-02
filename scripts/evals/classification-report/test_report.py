@@ -45,10 +45,10 @@ class Measurements(unittest.TestCase):
         self.assertFalse({"#4c", "#4d", "#4e", "#4", "#5"} & canonical.keys())
         with tempfile.TemporaryDirectory() as directory:
             skill = Path(directory)
-            for name in ("SKILL.md", "references/pattern-ids.md", "references/pattern-reference.md"):
-                target = skill / name
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes((runner.DEFAULT_SKILL_DIR / name).read_bytes())
+            (skill / "references").mkdir()
+            (skill / "SKILL.md").write_bytes((runner.DEFAULT_SKILL_DIR / "SKILL.md").read_bytes())
+            for name in ("pattern-ids.md", "pattern-reference.md"):
+                (skill / "references" / name).write_bytes((runner.PATTERN_CONTRACTS / name).read_bytes())
             # No launcher or runtime is staged: taxonomy must not read either.
             self.assertEqual(canonical, runner.canonical_severities(skill))
             path = skill / "references/pattern-ids.md"

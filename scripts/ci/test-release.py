@@ -127,6 +127,22 @@ class ReleaseTest(unittest.TestCase):
         with self.assertRaisesRegex(release.ReleaseError, "merge main into next"):
             release.prepare(self.repo, NEW, DAY)
 
+    def test_tag_diagnoses_the_latest_run_without_accepting_a_queue(self):
+        self.prepared()
+        name = "installed-scanner (macos-latest)"
+        queued = {"id": 99, "name": name, "conclusion": None}
+        for runs, message in [
+            ([queued, *CHECKS], "pending"),
+            ([*CHECKS, dict(queued, conclusion="cancelled")], "cancelled"),
+            ([*CHECKS, dict(queued, conclusion="failure")], "failure"),
+            ([r for r in CHECKS if r["name"] != name], "missing"),
+        ]:
+            with self.subTest(message=message), self.assertRaises(release.ReleaseError) as caught:
+                release.verify_tag(self.repo, f"v{NEW}", runs)
+            self.assertIn(f"{name} [{message}]", str(caught.exception))
+        passed = dict(queued, id=100, conclusion="success")
+        self.quietly(release.verify_tag, self.repo, f"v{NEW}", [passed, *CHECKS, queued])
+
     def test_tag_needs_passing_ci_one_commit_and_the_right_version(self):
         self.prepared()
         for runs in ([], CHECKS[1:], [*CHECKS, {"id": 99, "name": "e2e-skills-ci", "conclusion": "failure"}]):

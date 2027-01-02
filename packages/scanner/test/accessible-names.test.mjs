@@ -78,3 +78,27 @@ test('Cypress role-name candidates depend on the regex AST rather than raw-line 
     "function helper(cy){cy . findByRole('link', {name: /Job(s)?/});}",
   ]) assert.deepEqual(run(call,'guard.cy.ts').findings,[],call);
 });
+
+test('unresolved page needs proof only for calls that could match #10c',()=>{
+  const helper=call=>run(body('page=custom;'+call));
+  for(const call of [
+    "page.getByRole('link');",
+    "page.getByLabel('Job');",
+    "page.getByRole('link',{name:'Job',exact:true});",
+  ]) assert.deepEqual(helper(call),{findings:[],diagnostics:[]},call);
+  for(const options of [
+    "{name:'Job'}", "{name:'Job',exact:false}", "{name:'Job',exact:flag}",
+    "{name:'Job',exact:true,...more}", "{name:'Job',exact:true,exact:false}",
+    "{get name(){return 'Job'},exact:true}", "{name:'Job',exact:true,[k]:false}",
+    "options",
+  ]) assert.ok(helper("page.getByRole('link',"+options+");").diagnostics.length,options);
+  assert.ok(helper("page.getByRole(...args);").diagnostics.length);
+});
+
+test('exact names still report an unresolved test framework', () => {
+  const result = run("const {test}=require('/external/runner');\n" +
+    "test('x',async({page})=>{page.getByRole('textbox',{name:'Title',exact:true});});");
+  assert.equal(result.findings.length, 0);
+  assert.equal(result.diagnostics.length, 1);
+  assert.equal(result.diagnostics[0].message, 'unsupported package/path alias: /external/runner');
+});

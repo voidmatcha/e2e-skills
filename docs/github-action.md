@@ -56,7 +56,7 @@ If you leave the inputs out, the defaults apply, and the job fails on every conf
 | Input | Default | Meaning |
 | --- | --- | --- |
 | `path` | `.` | File or directory inside the checkout |
-| `fail-on` | `p0` | `p0` fails on confirmed P0. `none` only reports. `p0-candidate` also fails on candidates and is not recommended as a gate: in one check, 8 of 64 candidates were real P0 problems |
+| `fail-on` | `p0` | `p0` fails on confirmed P0. `none` only reports. `p0-candidate` also fails on P0 candidates and is not recommended as a gate: in one check, 8 of 64 candidates were real P0 problems |
 | `fail-scope` | `all` | `changed` applies `fail-on` only to files the pull request changes |
 | `compare-base` | `false` | Also scans the merge base, so findings that already existed do not fail the job |
 | `allow-incomplete` | `true` | `false` fails the job when some code could not be analysed |
@@ -72,7 +72,7 @@ Confirmed P0 findings in changed files become error annotations and candidates b
 ## How changed files are compared
 
 - `fail-scope: changed` and `compare-base` need a `pull_request` event, `fetch-depth: 0`, and a checkout at the workspace root (no `path:` on `actions/checkout`). If a commit is missing, the job exits 2.
-- A finding is new when the merge base has no matching finding in the same file. Renames and moved lines are followed.
+- A finding is new when the merge base has no matching finding in the same file. Renames and moved lines are followed. Matching uses the pattern, severity, disposition and full source span (or the trimmed line if the span is unavailable). Line endings are normalized. Changes inside the span, including spaces in strings or formatting, can count as new.
 - **An old finding can still fail the job.** When a changed file could not be fully analysed, it cannot be compared, so all of its findings count. The summary marks them `[not comparable: incomplete analysis]`.
 - If changed test files exist but none can be compared, the job exits 2 unless `fail-on` is `none`.
 
@@ -80,6 +80,6 @@ A finding in a changed file, or a new one, is a static comparison. It does not p
 
 ## What runs
 
-The Action runs `npx --yes --ignore-scripts --package=@voidmatcha/e2e-skills-scanner@3.13.0` from an empty folder outside the checkout, with a clean environment and npm cache. It does not use the checkout's `.npmrc`, local binaries, ESLint configuration or test configuration, except to read configuration as text. A self-hosted runner needs direct HTTPS access to the npm registry, because proxy variables are not passed on. This is not a network sandbox.
+The Action runs `npx --yes --ignore-scripts --package=@voidmatcha/e2e-skills-scanner@3.14.0` from an empty folder outside the checkout, with a clean environment and npm cache. It does not use the checkout's `.npmrc`, local binaries, ESLint configuration or test configuration, except to read configuration as text. A self-hosted runner needs direct HTTPS access to the npm registry, because proxy variables are not passed on. This is not a network sandbox.
 
 A green job means the policy did not fail on the code the scanner could analyse. It does not mean that every test was checked or that your tests catch real bugs. Use [`e2e-reviewer`](../skills/e2e-reviewer/SKILL.md) for that.

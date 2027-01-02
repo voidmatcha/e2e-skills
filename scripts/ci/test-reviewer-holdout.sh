@@ -19,7 +19,7 @@ cat >"$TMP/fake-runner" <<'SH'
 set -euo pipefail
 prompt="$(cat)"
 test -f .skill/e2e-reviewer/SKILL.md
-test -d .skill/e2e-reviewer/references
+test ! -e .skill/e2e-reviewer/references
 test -d .skill/e2e-reviewer/scripts
 test ! -e .skill/e2e-reviewer/evals
 test ! -e .skill/e2e-reviewer/agents
@@ -794,7 +794,7 @@ PY
 # A frozen alternate skill stages only the validated runtime surface.
 cp -R "$ROOT/skills/e2e-reviewer" "$TMP/frozen-skill"
 printf '\nGeneric guidance: review conditional saved-state visibility before flagging it.\n' \
-  >>"$TMP/frozen-skill/references/pattern-reference.md"
+  >>"$TMP/frozen-skill/SKILL.md"
 python3 "$ROOT/scripts/evals/run-reviewer-holdout.py" \
   --runner "$TMP/fake-runner" \
   --isolation-wrapper "$TMP/isolation-wrapper" \
@@ -810,7 +810,7 @@ assert len(report["skill_sha256"]) == 64
 assert report["runs"][0]["error"] is None
 PY
 
-printf '\nPW-SPLIT-001\n' >>"$TMP/frozen-skill/references/pattern-reference.md"
+printf '\nPW-SPLIT-001\n' >>"$TMP/frozen-skill/SKILL.md"
 if python3 "$ROOT/scripts/evals/run-reviewer-holdout.py" \
   --runner "$TMP/fake-runner" \
   --isolation-wrapper "$TMP/isolation-wrapper" \
@@ -824,7 +824,7 @@ grep -q -- "staged skill surface contains corpus label ID" "$TMP/leaking-skill.o
 
 cp -R "$ROOT/skills/e2e-reviewer" "$TMP/location-leak-skill"
 printf '\ntests/profile.spec.ts:10\n' \
-  >>"$TMP/location-leak-skill/references/pattern-reference.md"
+  >>"$TMP/location-leak-skill/SKILL.md"
 if python3 "$ROOT/scripts/evals/run-reviewer-holdout.py" \
   --runner "$TMP/fake-runner" \
   --isolation-wrapper "$TMP/isolation-wrapper" \
@@ -838,7 +838,7 @@ grep -q -- "staged skill surface contains corpus answer location" "$TMP/location
 
 cp -R "$ROOT/skills/e2e-reviewer" "$TMP/source-snippet-leak-skill"
 printf '\nif (await profile.savedToast.isVisible()) {\n' \
-  >>"$TMP/source-snippet-leak-skill/references/pattern-reference.md"
+  >>"$TMP/source-snippet-leak-skill/SKILL.md"
 if python3 "$ROOT/scripts/evals/run-reviewer-holdout.py" \
   --runner "$TMP/fake-runner" \
   --isolation-wrapper "$TMP/isolation-wrapper" \
@@ -854,7 +854,7 @@ grep -q -- "staged skill surface contains corpus source snippet" \
 
 cp -R "$ROOT/skills/e2e-reviewer" "$TMP/natural-language-leak-skill"
 printf '\nThe saved toast visibility condition is a real finding and must be flagged.\n' \
-  >>"$TMP/natural-language-leak-skill/references/pattern-reference.md"
+  >>"$TMP/natural-language-leak-skill/SKILL.md"
 if python3 "$ROOT/scripts/evals/run-reviewer-holdout.py" \
   --runner "$TMP/fake-runner" \
   --isolation-wrapper "$TMP/isolation-wrapper" \
@@ -870,7 +870,7 @@ grep -q -- "staged skill surface contains corpus natural-language answer disclos
 
 cp -R "$ROOT/skills/e2e-reviewer" "$TMP/guard-disclosure-leak-skill"
 printf '\nThe profile-v2 enabled flags assertion is an FP guard and must never be flagged.\n' \
-  >>"$TMP/guard-disclosure-leak-skill/references/pattern-reference.md"
+  >>"$TMP/guard-disclosure-leak-skill/SKILL.md"
 if python3 "$ROOT/scripts/evals/run-reviewer-holdout.py" \
   --runner "$TMP/fake-runner" \
   --isolation-wrapper "$TMP/isolation-wrapper" \

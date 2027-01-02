@@ -285,10 +285,6 @@ if selected verification; then
 step "Debugger rerun scope contract"
 run_python scripts/ci/test-debugger-rerun-scope.py || fail "test-debugger-rerun-scope.py"
 
-step "Verification-rule parity"
-# Check the terminal proof boundary itself, not incidental mentions in the V6 packet instructions.
-/bin/bash -p scripts/ci/check-verification-parity.sh || fail "check-verification-parity.sh"
-
 fi
 
 if selected install; then
@@ -423,8 +419,6 @@ step "Local ESLint path"
 run_python scripts/ci/test-eslint-import-resolution.py --node "$NODE_BIN" ||
   fail "test-eslint-import-resolution.py"
 run_python scripts/ci/test-local-eslint-node.py || fail "test-local-eslint-node.py"
-run_python scripts/ci/test-reviewer-trust-contract.py ||
-  fail "test-reviewer-trust-contract.py"
 run_python scripts/ci/test-reviewer-probe.py --node "$NODE_BIN" ||
   fail "test-reviewer-probe.py"
 run_python scripts/evals/hybrid-check-pilot/check-docker-matrix/test_notepad_adapter_v1.py ||
@@ -433,8 +427,6 @@ run_python scripts/evals/hybrid-check-pilot/check-docker-matrix/test_passport_ad
   fail "test_passport_adapter_v1.py"
 run_python scripts/dev/reviewer-contract.py ||
   fail "reviewer-contract.py"
-run_python scripts/ci/test-reviewer-output-discipline-v2.py ||
-  fail "test-reviewer-output-discipline-v2.py"
 run_python scripts/ci/test-scanner-bounded-rule-v1.py NodeBoundedReportTests ||
   fail "test-scanner-bounded-rule-v1.py NodeBoundedReportTests"
 run_python scripts/ci/test-scanner-vendored-bundle-v1.py ||

@@ -48,7 +48,7 @@ export function explain(id, strict = true) {
 }
 
 const hints = {
-  'import-missing': 'A relative import was not captured. Check the target exists in the reviewed snapshot.',
+  'import-missing': 'Check the relative path. If a sparse checkout omitted the target, rescan the approved copy at the reviewed revision and check remaining diagnostics.',
   'binding-mutable': 'The value can change. Check assignments, aliases and the runtime fixture.',
   'provenance-unsupported': 'The receiver could not be traced. Inspect imports, fixtures and helper return values.',
   'analysis-unknown': 'Inspect the unresolved branch and whether a required check can be skipped.',

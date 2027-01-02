@@ -4,7 +4,7 @@
 
 Core Lean 4, no Mathlib. The pattern list and catalog severities are generated from the skill by
 `scripts/dev/reviewer-contract.py --write`; the instance rules and theorems are written by hand
-from `skills/e2e-reviewer/references/pattern-reference.md` and `references/reporting.md`.
+from `packages/scanner/contracts/pattern-reference.md`.
 
 The fields of `Judgment` are what a reviewer settles by reading the code under review. Every `def`
 fixes what follows from them. The theorems are checked facts about these definitions.

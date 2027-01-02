@@ -18,6 +18,7 @@ export function accessibleNames(bytes, filename, {scope} = {}) {
   // Every literal `name:` value in the file, normalized the way Playwright
   // matches an inexact name (case-insensitive, whitespace collapsed).
   const norm=text=>text.trim().replace(/\s+/g,' ').toLowerCase();
+  const framework=scope.framework(filename);
   const literalNames=new Set();
   walk(source,node=>{
     if(ts.isPropertyAssignment(node)&&node.name&&!ts.isComputedPropertyName(node.name)&&node.name.text==='name'){
@@ -33,6 +34,20 @@ export function accessibleNames(bytes, filename, {scope} = {}) {
     if(!ts.isIdentifier(receiver))return;
     const pw=receiver.text==='page'&&PW_METHODS.has(method),cy=receiver.text==='cy'&&method==='findByRole';
     if(!pw&&!cy)return;
+    // Missing options and plain exact:true cannot produce a Playwright
+    // inexact name. Keep uncertain shapes and Cypress on the proof path.
+    if(pw&&framework.complete&&framework.frameworks.includes('playwright')&&!node.arguments.some(ts.isSpreadElement)){
+      if(node.arguments.length<2)return;
+      if(node.arguments.length===2){
+        const options=unwrap(node.arguments[1]);
+        if(ts.isObjectLiteralExpression(options)&&options.properties.every(p=>
+          ts.isPropertyAssignment(p)&&!ts.isComputedPropertyName(p.name))){
+          const exact=options.properties.filter(p=>p.name.text==='exact');
+          if(exact.length===1&&unwrap(exact[0].initializer).kind===ts.SyntaxKind.TrueKeyword&&
+              options.properties.filter(p=>p.name.text==='name').length<=1)return;
+        }
+      }
+    }
     const proof=cy?scope.cypressGlobal(filename,receiver):receivers.expression(receiver);
     if(!proof.complete){diagnostic(receiver,proof.reasons.join('; '));return;}
     if(proof.kind!==(cy?'cypress-runtime':'page'))return;

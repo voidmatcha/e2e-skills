@@ -329,6 +329,21 @@ def assert_prompt_surface_is_minimal_and_digest_scoped(temp: Path) -> None:
     assert [
         path.relative_to(skill).as_posix()
         for path in HOLDOUT.prompt_skill_files(skill, "full")
+    ] == ["SKILL.md"]
+    assert HOLDOUT.prompt_skill_files(skill, "catalog-only") == [
+        HOLDOUT.PATTERN_CONTRACTS / "pattern-reference.md"
+    ]
+    assert HOLDOUT.prompt_skill_files(skill, "no-skill") == []
+
+    # Skills before the cut keep their own references, and must ship them all.
+    earlier = temp / "prompt-surface-earlier-skill"
+    shutil.copytree(skill, earlier)
+    (earlier / "references").mkdir()
+    for name in HOLDOUT.PROMPT_SKILL_PROFILES["full"][1:]:
+        (earlier / name).write_text(f"{name}\n", encoding="utf-8")
+    assert [
+        path.relative_to(earlier).as_posix()
+        for path in HOLDOUT.prompt_skill_files(earlier, "full")
     ] == [
         "SKILL.md",
         "references/review-scope.md",
@@ -340,10 +355,16 @@ def assert_prompt_surface_is_minimal_and_digest_scoped(temp: Path) -> None:
         "references/verification-rules.md",
     ]
     assert [
-        path.relative_to(skill).as_posix()
-        for path in HOLDOUT.prompt_skill_files(skill, "catalog-only")
+        path.relative_to(earlier).as_posix()
+        for path in HOLDOUT.prompt_skill_files(earlier, "catalog-only")
     ] == ["references/pattern-reference.md"]
-    assert HOLDOUT.prompt_skill_files(skill, "no-skill") == []
+    (earlier / "references/reporting.md").unlink()
+    try:
+        HOLDOUT.prompt_skill_files(earlier, "full")
+    except FileNotFoundError:
+        pass
+    else:
+        raise AssertionError("an incomplete earlier skill was accepted")
     catalog_prompt = HOLDOUT.render_prompt(
         cases[0],
         prompt_profile="catalog-only",
@@ -378,9 +399,9 @@ def assert_prompt_surface_is_minimal_and_digest_scoped(temp: Path) -> None:
     assert HOLDOUT.prompt_skill_digest(skill) == prompt_before
     assert HOLDOUT.prompt_set_digest(cases, corpus_sha256, skill) == set_before
 
-    pattern_reference = skill / "references/pattern-reference.md"
-    pattern_reference.write_text(
-        pattern_reference.read_text(encoding="utf-8")
+    entrypoint = skill / "SKILL.md"
+    entrypoint.write_text(
+        entrypoint.read_text(encoding="utf-8")
         + "\nPrompt-visible mutation.\n",
         encoding="utf-8",
     )
@@ -404,7 +425,7 @@ def assert_canonical_skill_surface_excludes_local_detritus(temp: Path) -> None:
     assert not (destination / "scripts/__pycache__").exists()
     assert HOLDOUT.skill_digest(destination) == before
 
-    unsupported = skill / "references/runtime.txt"
+    unsupported = skill / "scripts/runtime.txt"
     unsupported.write_text("undeclared source type\n", encoding="utf-8")
     try:
         HOLDOUT.skill_digest(skill)
@@ -1046,18 +1067,8 @@ def assert_development_status_state_end_to_end(temp: Path) -> None:
     # total became stale when those documents grew; this bounds prompt growth
     # without crediting additional files. Framing/legend overhead is at most 4,551
     # UTF-8 bytes for this corpus; reserve a fixed 6KiB, not renderer output.
-    semantic_files = (
-        "SKILL.md",
-        "references/review-scope.md",
-        "references/scanner-workflow.md",
-        "references/semantic-review.md",
-        "references/reporting.md",
-        "references/pattern-ids.md",
-        "references/pattern-reference.md",
-        "references/verification-rules.md",
-    )
     skill = ROOT / "skills/e2e-reviewer"
-    semantic_bytes = sum(len((skill / name).read_bytes()) for name in semantic_files)
+    semantic_bytes = len((skill / "SKILL.md").read_bytes())
     source_bytes = max(
         sum(
             len((HOLDOUT.DEFAULT_CASES.parent / source["source"]).read_bytes())
@@ -1224,11 +1235,21 @@ print('{"findings":[]}')
         "non_release_repetition_schedule",
     ]
 
+    # The catalog arm embeds the repository's pattern contracts instead of the
+    # short skill, so it gets its own budget; the other arms keep the strict one.
+    catalog_bytes = len((HOLDOUT.PATTERN_CONTRACTS / "pattern-reference.md").read_bytes())
+    catalog_runner = temp / "development-catalog-codex"
+    write_executable(
+        catalog_runner,
+        pass_runner.read_text(encoding="utf-8").replace(
+            f"> {prompt_budget}:", f"> {catalog_bytes + prompt_budget}:"
+        ),
+    )
     arm_digests = {diagnostic["prompt_set_sha256"]}
     for arm in ("catalog-only", "no-skill"):
         arm_path = temp / f"development-{arm}.json"
         completed = execute(
-            pass_runner,
+            catalog_runner if arm == "catalog-only" else pass_runner,
             arm_path,
             "--arm",
             arm,

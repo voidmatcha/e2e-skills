@@ -6,8 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium, expect } = require('./fixtures/node_modules/@playwright/test');
 const root = path.resolve(__dirname, '../..');
-const fixes = fs.readFileSync(path.join(root, 'skills/e2e-reviewer/references/applying-fixes.md'), 'utf8');
-const patterns = fs.readFileSync(path.join(root, 'skills/e2e-reviewer/references/pattern-reference.md'), 'utf8');
+const fixes = fs.readFileSync(path.join(root, 'packages/scanner/contracts/fix-replacements.md'), 'utf8');
+const patterns = fs.readFileSync(path.join(root, 'packages/scanner/contracts/pattern-reference.md'), 'utf8');
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
 
 function replacement(source) {

@@ -118,6 +118,9 @@ FAULT_CAUSAL_V3_PROTOCOL = (
     ROOT / "scripts/evals/reviewer-validation-protocol-fault-causal-v3.json"
 )
 DEFAULT_SKILL_DIR = ROOT / "skills/e2e-reviewer"
+# The installed skill ships no references. Its pattern contracts live beside
+# the scanner; skills before the cut carry their own copies, which win.
+PATTERN_CONTRACTS = ROOT / "packages/scanner/contracts"
 SEVERITIES = {"P0", "P1", "P2"}
 KINDS = {"finding", "fp_guard"}
 # Revised-label corpora (v8) may also carry optional labels: a matching report
@@ -1241,7 +1244,15 @@ def is_pinned_no_wrapper_live_run(
 def pattern_table_text(skill_dir: Path) -> str:
     """The pattern table. Skills before 3.12.0 keep it in SKILL.md."""
     table = skill_dir / "references/pattern-ids.md"
+    if not table.is_file() and not (skill_dir / "references/pattern-reference.md").is_file():
+        table = PATTERN_CONTRACTS / "pattern-ids.md"
     return (table if table.is_file() else skill_dir / "SKILL.md").read_text(encoding="utf-8")
+
+
+def pattern_contract_path(skill_dir: Path) -> Path:
+    """The evaluated skill's own pattern contracts, or the repository's."""
+    own = skill_dir / "references/pattern-reference.md"
+    return own if own.exists() or own.is_symlink() else PATTERN_CONTRACTS / own.name
 
 
 def canonical_severities(
@@ -1259,9 +1270,7 @@ def canonical_severities(
 
     # scan.sh is a launcher, not a taxonomy. Keep the evaluated skill's
     # ID lookup and severity contracts authoritative, including custom copies.
-    pattern_reference = (
-        skill_dir / "references/pattern-reference.md"
-    ).read_text(encoding="utf-8")
+    pattern_reference = pattern_contract_path(skill_dir).read_text(encoding="utf-8")
     mixed: dict[str, str] = {}
     # The two mixed-severity families document their split explicitly. Never
     # infer a severity from a scanner implementation or from a mention alone.
@@ -3527,6 +3536,10 @@ def prompt_skill_files(
     files = []
     for relative in PROMPT_SKILL_PROFILES[prompt_profile]:
         path = skill_dir / relative
+        if relative == "references/pattern-reference.md" and prompt_profile != "full":
+            path = pattern_contract_path(skill_dir)
+        elif relative.startswith("references/") and not (skill_dir / "references").exists():
+            continue  # A skill may ship no references; one that does must ship them all.
         metadata = path.lstat()
         if path.is_symlink() or not stat.S_ISREG(metadata.st_mode):
             raise ValueError(f"{path}: prompt skill input must be a regular file")
@@ -3535,13 +3548,20 @@ def prompt_skill_files(
     return files
 
 
+def prompt_label(skill_dir: Path, path: Path) -> str:
+    """Name a prompt input by its place in the skill, wherever its bytes live."""
+    if path.parent == PATTERN_CONTRACTS:
+        return f"references/{path.name}"
+    return path.relative_to(skill_dir).as_posix()
+
+
 def prompt_skill_digest(
     skill_dir: Path,
     prompt_profile: str = "full",
 ) -> str:
     digest = hashlib.sha256()
     for path in prompt_skill_files(skill_dir, prompt_profile):
-        relative = path.relative_to(skill_dir).as_posix()
+        relative = prompt_label(skill_dir, path)
         digest.update(relative.encode())
         digest.update(b"\0")
         digest.update(path.read_bytes())
@@ -3712,14 +3732,15 @@ def validate_skill_dir(skill_dir: Path, cases: list[dict]) -> Path:
         raise ValueError(f"{skill_dir}: skill directory not found")
     if not (resolved / "SKILL.md").is_file():
         raise ValueError(f"{resolved}: missing required SKILL.md")
-    for runtime_dir in ("references", "scripts"):
-        if not (resolved / runtime_dir).is_dir():
-            raise ValueError(f"{resolved}: missing required {runtime_dir}/ directory")
-    required_roots = [
-        resolved / "SKILL.md",
-        resolved / "references",
-        resolved / "scripts",
-    ]
+    if not (resolved / "scripts").is_dir():
+        raise ValueError(f"{resolved}: missing required scripts/ directory")
+    required_roots = [resolved / "SKILL.md", resolved / "scripts"]
+    # Skills since the cut ship no references; earlier ones must be whole.
+    references = resolved / "references"
+    if references.exists() or references.is_symlink():
+        if not references.is_dir():
+            raise ValueError(f"{resolved}: references must be a directory")
+        required_roots.append(references)
     for root in required_roots:
         if root.is_symlink():
             raise ValueError(f"{resolved}: staged skill surface must not contain symlinks")
@@ -4259,7 +4280,7 @@ def render_prompt(
         skill_dir = workspace / ".skill/e2e-reviewer"
         skill_sections = []
         for path in prompt_skill_files(skill_dir, prompt_profile):
-            relative = path.relative_to(skill_dir).as_posix()
+            relative = prompt_label(skill_dir, path)
             content = path.read_text(encoding="utf-8")
             skill_sections.append(
                 f"BEGIN_REVIEWER_SKILL {relative}\n{content}\n"

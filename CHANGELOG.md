@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.14.0] - 2027-01-02
+
+- `e2e-reviewer` is now a few sentences that ask whether each test would still pass if the server did nothing. We could not show that any version finds more gaps than the same agent without it, so its effect is unconfirmed and it stays optional ([record](docs/benchmarks/reviewer-minimal-20270102.md)).
+- The reviewer no longer adds P0/P1/P2 labels, marks pull request findings as introduced or pre-existing, or runs the scanner. Use `e2e-skills scan` for severity and CI, and ask for the rest in your prompt.
+- The README leads with the test-authoring memo. In three small open source apps it raised detection of injected faults from 61.5% to 76.1%, almost all on error paths ([record](docs/benchmarks/memo-real-apps-20270102.md)).
+- The runtime probe runner is no longer copied into the skill. It stays in the npm package as `e2e-skills-check probe`.
+- Scanner fixes: the `#5a` check no longer crashes when a call omits an argument whose default is not a literal, and fewer scans end as incomplete. Hints for unresolved imports now say which files to check, and the GitHub Action compares pull request findings more strictly.
+
 ## [3.13.0] - 2026-12-29
 
 - The scanner gives a nonblocking P2 hint when a test promises deletion but ends with a click (`#2`). Swallowing the test’s own `throw` in an empty or logging-only `catch` is a P0 candidate (`#3`). Only the `p0-candidate` policy can fail CI on it.

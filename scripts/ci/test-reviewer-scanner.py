@@ -23,7 +23,6 @@ SCANNER = ROOT / "skills/e2e-reviewer/scripts/scan.sh"
 EVAL_FILES = ROOT / "scripts/evals/skills/e2e-reviewer/files"
 WORKFLOW = ROOT / ".github/workflows/e2e-smell-scan.yml"
 CI_LOCAL = ROOT / "scripts/ci/ci-local.sh"
-SCANNER_WORKFLOW = ROOT / "skills/e2e-reviewer/references/scanner-workflow.md"
 PREFLIGHT_ABORT_PREFIX = "INCOMPLETE: scanner tree preflight found "
 # The preflight abort stays fail-closed with no override knob; these lines only
 # tell the operator how to get a complete scan. The reruns form one coverage
@@ -4947,17 +4946,7 @@ def assert_preflight_symlink_abort_remediation_is_actionable() -> None:
 
     assert_tree_preflight_has_no_override()
 
-    scanner_workflow = " ".join(SCANNER_WORKFLOW.read_text(encoding="utf-8").split())
-    for phrase in (
-        "never bypass a missing check or broaden authorization",
-        "narrow the root to regular files or safe subdirectories",
-        "list every uncovered part",
-        "already within authorized scope",
-        "do not replace links or modify the reviewed project",
-    ):
-        assert phrase in scanner_workflow.lower(), phrase
     for retired in ("choose one", "usually the E2E test directory itself"):
-        assert retired not in scanner_workflow, retired
         assert retired not in legacy_scanner().read_text(encoding="utf-8"), retired
 
 

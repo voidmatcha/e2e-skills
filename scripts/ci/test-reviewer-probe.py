@@ -15,8 +15,17 @@ import tempfile
 import time
 import unittest
 
-RUNNER = Path(__file__).resolve().parents[2] / 'skills/e2e-reviewer/scripts/run-probe.mjs'
+ROOT = Path(__file__).resolve().parents[2]
 PROBE_RUNTIME_FILES = ('run-probe.mjs', 'probe-lifecycle.mjs', 'probe-anchor.mjs', 'probe-cypress.mjs', 'probe-cypress-node.mjs')
+PARSER = 'scanner/vendor/typescript/typescript.cjs'
+# The package resolves TypeScript from its own install. Stage the runner beside
+# the repository's vendored copy so these checks need no npm install.
+STAGE = tempfile.TemporaryDirectory(prefix='probe-runner-')
+RUNNER = Path(STAGE.name).resolve() / 'run-probe.mjs'
+for name in PROBE_RUNTIME_FILES:
+    shutil.copyfile(ROOT / 'packages/scanner/scripts' / name, RUNNER.parent / name)
+(RUNNER.parent / PARSER).parent.mkdir(parents=True)
+shutil.copyfile(ROOT / 'skills/e2e-reviewer/scripts' / PARSER, RUNNER.parent / PARSER)
 parser = argparse.ArgumentParser(add_help=False)
 parser.add_argument('--node')
 options, remaining = parser.parse_known_args()
@@ -791,7 +800,7 @@ print(json.dumps({'project':str(p),'promised_effect':ready and after=='transferr
             (copied.parent / filename).write_bytes((RUNNER.parent / filename).read_bytes())
         parser = copied.parent / 'scanner/vendor/typescript/typescript.cjs'
         parser.parent.mkdir(parents=True)
-        parser.write_bytes((RUNNER.parent / 'scanner/vendor/typescript/typescript.cjs').read_bytes())
+        parser.write_bytes((RUNNER.parent / PARSER).read_bytes())
         return copied
     def installed_invoke(self, copied, output, flags=()):
         planpath = self.root / 'installed-plan.json'
@@ -911,7 +920,7 @@ class PreparationGuidance(unittest.TestCase):
 
     def setUp(self):
         self.guidance = ' '.join(
-            (RUNNER.parent.parent / 'references/runtime-probes.md').read_text().split()
+            (ROOT / 'docs/runtime-probes.md').read_text().split()
         )
 
     def test_reviewer_owns_missing_project_glue(self):
@@ -934,7 +943,7 @@ class PreparationGuidance(unittest.TestCase):
         self.assertIn('one evidence-backed setup correction', self.guidance)
 
     def test_runtime_followup_requires_explicit_opt_in(self):
-        skill = (RUNNER.parent.parent / 'references/runtime-probes.md').read_text()
+        skill = (ROOT / 'docs/runtime-probes.md').read_text()
         self.assertIn('Only when the user explicitly requests runtime proof in addition to a static review', skill)
         self.assertIn('offer source-backed mutation or app-fault probes for material uncertainties', skill)
         self.assertIn('With one candidate, offer one probe; with several, offer them as one bounded batch', skill)
@@ -964,7 +973,7 @@ class PreparationGuidance(unittest.TestCase):
         self.assertIn('one row per planned probe', self.guidance)
         self.assertIn('never summed into a test-suite adequacy score', self.guidance)
         self.assertIn('A V3 question whose promise source is missing stays out of the batch', self.guidance)
-        skill = (RUNNER.parent.parent / 'references/runtime-probes.md').read_text()
+        skill = (ROOT / 'docs/runtime-probes.md').read_text()
         self.assertIn('say the first probe gates the rest', skill)
         self.assertIn('A V3 candidate without a sourced promise stays out of the batch.', skill)
 

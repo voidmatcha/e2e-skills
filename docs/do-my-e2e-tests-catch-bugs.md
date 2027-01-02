@@ -46,7 +46,7 @@ The [false-green casebook](false-green-casebook.md) has ten more shapes from mer
 Scan the E2E folder. It is read-only, takes seconds and needs no install (Node.js 22+):
 
 ```bash
-npx --yes --package=@voidmatcha/e2e-skills-scanner@3.13.0 e2e-skills scan tests/e2e --format text
+npx --yes --package=@voidmatcha/e2e-skills-scanner@3.14.0 e2e-skills scan tests/e2e --format text
 ```
 
 A scan finds shapes, not intent. Ask [`e2e-reviewer`](../skills/e2e-reviewer/SKILL.md) whether each test checks what its title promises:
@@ -82,7 +82,7 @@ Do this in a disposable branch or worktree, never against a shared or production
    - **Red for another reason**, such as a build error or an unrelated timeout: not a catch.
 7. **Restore the product code**, strengthen the assertion if needed, and run the test again.
 
-`e2e-reviewer` can do this for you as an experimental runtime proof, in a disposable copy and only after you approve the exact commands ([procedure](../skills/e2e-reviewer/references/runtime-probes.md)):
+Your coding agent can do this with the experimental probe runner in the npm package, in a disposable copy and only after you approve the exact commands. Give it the [procedure](runtime-probes.md):
 
 ```text
 Prove that my "delete project" test catches a delete that never reaches the database.
