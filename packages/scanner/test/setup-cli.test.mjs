@@ -358,7 +358,7 @@ test('doctor after an upgrade from 3.9.0 reports the older Claude copies as outd
     ['.claude/skills/playwright-test-generator', 'FOREIGN_OR_MODIFIED']]);
   assert.equal(report.skills.filter(entry => entry.path.includes('/.agents/skills/')).every(entry => entry.satisfied_by?.includes('/.claude/skills/')), true);
   assert.equal(report.next_steps.some(step => /is MISSING|until it is installed with/.test(step)), false);
-  assert.match(report.next_steps[0], /3 skill copies differ .*installed: 3\.9\.0.*To update, rerun the skills command you installed them with \(for example npx --yes skills@1\.5\.21 add voidmatcha\/e2e-skills#v\d+\.\d+\.\d+ --skill '\*' -g -a claude-code\)/);
+  assert.match(report.next_steps[0], /3 skill copies differ .*installed: 3\.9\.0.*To update, rerun the skills command you installed them with \(for example npx --yes skills@1\.12\.2 add voidmatcha\/e2e-skills#v\d+\.\d+\.\d+ --skill '\*' -g -a claude-code\)/);
   assert.doesNotMatch(summary, /not installed: ~\/\.agents/);
   assert.match(summary, /e2e-reviewer: differs from this package \(installed 3\.9\.0, bundled \d+\.\d+\.\d+; still loads\): ~\/\.claude\/skills\/e2e-reviewer \(nothing in ~\/\.agents\/skills/);
 });

@@ -1553,8 +1553,8 @@ def check_codex_install_and_delegation_contract(path, text, errors):
     # Codex commands; `--all` creates a dot-directory per supported agent, so it
     # is only mentioned with a warning.
     shared_cli = (
-        "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.14.0 --skill '*' -g -a claude-code   # Claude Code\n"
-        "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.14.0 --skill '*' -g -a codex         # Codex"
+        "npx --yes skills@1.12.2 add voidmatcha/e2e-skills#v3.14.0 --skill '*' -g -a claude-code\n"
+        "npx --yes skills@1.12.2 add voidmatcha/e2e-skills#v3.14.0 --skill '*' -g -a codex"
     )
     if text.count(shared_cli) != 1:
         errors.append(
@@ -1567,8 +1567,8 @@ def check_codex_install_and_delegation_contract(path, text, errors):
     memo_command = re.compile(r"npx --yes --package=@voidmatcha/e2e-skills-scanner@[0-9]+\.[0-9]+\.[0-9]+ e2e-skills guidance --host codex --project \. --memo")
     scan_command = re.compile(r"npx --yes --package=@voidmatcha/e2e-skills-scanner@[0-9]+\.[0-9]+\.[0-9]+ e2e-skills scan tests/ --format text")
     readme_memo = re.compile("\n".join(
-        memo_command.pattern.replace("--host codex", f"--host {host}") + rf" +# {file}\.md"
-        for host, file in (("claude", "CLAUDE"), ("codex", "AGENTS"))))
+        memo_command.pattern.replace("--host codex", f"--host {host}")
+        for host in ("claude", "codex")))
     if (len(blocks) < 3 or not readme_memo.fullmatch(blocks[0])
             or not scan_command.fullmatch(blocks[1]) or blocks[2] != shared_cli):
         errors.append(f"README i18n parity: {path} quick start must follow memo, scan, install order")
@@ -1582,7 +1582,7 @@ def check_codex_install_and_delegation_contract(path, text, errors):
         errors.append(f"README i18n parity: cannot read the plugin version: {exc}")
         release = None
     if release:
-        refs = re.findall(r"skills@1\.5\.21 add voidmatcha/e2e-skills(#v[0-9][^ `]*)?", text)
+        refs = re.findall(r"skills@1\.12\.2 add voidmatcha/e2e-skills(#v[0-9][^ `]*)?", text)
         pins = re.findall(r"@voidmatcha/e2e-skills-scanner@([0-9]+\.[0-9]+\.[0-9]+)", text)
         if not refs or any(ref != f"#v{release}" for ref in refs) or any(pin != release for pin in pins):
             errors.append(
@@ -1606,6 +1606,15 @@ def check_codex_install_and_delegation_contract(path, text, errors):
     )
     # The README links to the guide; the setup details live there.
     missing = [token for token in required if token not in text and token not in guide]
+    # The agent setup is copy and paste in the guide, so the guide must carry it whole.
+    missing += [
+        token for token in (
+            "npx --no-install playwright init-agents --loop=claude",
+            "npx --no-install playwright init-agents --loop=codex",
+            '[mcp_servers.playwright-test]\ncommand = "npx"\n'
+            'args = ["--no-install", "playwright", "run-test-mcp-server"]',
+        ) if token not in missing and token not in guide
+    ]
     if scope_phrase not in guide:
         missing.append(scope_phrase)
     if missing:
@@ -1693,7 +1702,7 @@ intro_contracts = {
     canonical_path: ("Merged upstream fixes", "What a false green looks like"),
     pathlib.Path("README.ko.md"): (
         "upstream에 merge된 테스트 수정 사례",
-        "기능이 고장 나도 통과하는 테스트 사례",
+        "기능이 제대로 동작하지 않아도 통과하는 테스트 사례",
     ),
     pathlib.Path("README.ja.md"): (
         "マージされた upstream 修正",
@@ -1732,9 +1741,9 @@ contract_re = re.compile(
 )
 contract_hashes = {
     "README.md": "2586f9d1461579df2857737a309b10b99c823ffaa346bdffc9a02787d29fb2e4",
-    "README.ko.md": "291916d2879217ccdd7684c166dd8a95a5c04481686a1630f5ddc3eafddad217",
-    "README.ja.md": "4d06becac5c44b8747f4bca3511fe92ae074fe0b7b8c131f5ff3732ab3c1fc16",
-    "README.zh-cn.md": "b6260cfcd3852aa24ba572f50303834e9ae2d1647e4917bd1f9f13fbb26e05fd"
+    "README.ko.md": "0854948dd272145e64627926289b484c5ef1870b3c83cc5f8b1ec13ae1941f4c",
+    "README.ja.md": "c000e18271a5e4e6db6ba52717c35629255a1828fd8cf0494654eec44e2a6fc1",
+    "README.zh-cn.md": "f74992acb2339f51d11e3555986193dbccdbfe5544d516781ec89bb4051843ef"
 }
 contract_tokens = (
     "24",
@@ -1850,7 +1859,7 @@ for path in translations:
             f"README i18n parity: {path} has {fences} code fences, "
             f"README.md has {en_fences}"
         )
-    if "docs/assets/false-green-demo.gif" not in text:
+    if "docs/assets/false-green-demo.webp" not in text:
         errors.append(f"README i18n parity: {path} missing hero image")
     if 'README.md">English' not in text:
         errors.append(f"README i18n parity: {path} missing language switcher")

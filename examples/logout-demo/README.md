@@ -2,7 +2,7 @@
 
 A made-up payroll app with a deliberate bug: **Log out** clears the browser's cookie but never ends the session on the server. The test "logging out ends the session" passes, because it checks only the page and the message. A copy of the old cookie still opens the payslip.
 
-![Split screen: the logout test passes while a copied cookie still opens the payslip, then three Vaultwarden cases, then the finding and the suggested test](../../docs/assets/false-green-demo.gif)
+![Split screen: the logout test passes while a copied cookie still opens the payslip, then three Vaultwarden cases, then the finding and the suggested test](../../docs/assets/logout-demo.gif)
 
 This demo opens and closes the video; the three cases in between are from Vaultwarden.
 
@@ -13,9 +13,11 @@ From this directory (Node.js 22+):
 ```bash
 npm install
 npx playwright install chromium
-npm run test:e2e       # passes: a false green
-npm run test:reviewed  # fails: the old cookie still opens the payslip
+npm run test:e2e
+npm run test:reviewed
 ```
+
+The first test run passes: a false green. The second fails, because the old cookie still opens the payslip.
 
 Now fix the app. In `server.mjs`, add this line to the `/logout` branch, before the redirect:
 

@@ -50,6 +50,8 @@ The [24 E2E test smells](e2e-test-smells.md) and the [false-green casebook](fals
 
 A generator writes tests from what it sees on the page, so it can turn a bug into the expected result. A healer's job is to get a failing test green, so check that it fixed the test and not the evidence: compare the old and new assertions, and look for new skips. This applies to [Playwright Test Agents](https://playwright.dev/docs/test-agents), [Cypress AI Skills](https://docs.cypress.io/app/tooling/ai-skills) and general coding agents alike.
 
+To make the agent cover these cases while it writes, add [these rules to `CLAUDE.md` or `AGENTS.md`](test-authoring-memo.md#the-memo).
+
 ## Let an agent do the first pass
 
 [Install the skills](installation.md), then ask Claude Code or Codex:

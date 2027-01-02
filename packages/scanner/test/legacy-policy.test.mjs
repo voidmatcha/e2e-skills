@@ -20,8 +20,10 @@ const cases = {
   p1: prefix + "test('sleep', async ({ page }) => {\n  await page.waitForTimeout(100);\n});\n",
 };
 
+// Each test runs the frozen shell scanner four times. The limits only stop a hang:
+// on a busy machine one run can take over 25 seconds.
 for (const [name, source] of Object.entries(cases)) {
-  test(`legacy policy parity: ${name}`, { timeout: 120_000 }, () => {
+  test(`legacy policy parity: ${name}`, { timeout: 320_000 }, () => {
     const directory = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'e2e-policy-'));
     const filename = path.join(directory, 'case.spec.ts');
     fs.writeFileSync(filename, source);
@@ -33,7 +35,7 @@ for (const [name, source] of Object.entries(cases)) {
           E2E_SMELL_NO_AST_GREP_DOWNLOAD: '1', E2E_SMELL_FAIL_ON: failOn };
         delete env.BASH_ENV; delete env.ENV;
         const result = spawnSync('/bin/bash', ['-p', scanner, filename], {
-          cwd: root, env, encoding: 'utf8', timeout: 25_000, maxBuffer: 4_000_000,
+          cwd: root, env, encoding: 'utf8', timeout: 75_000, maxBuffer: 4_000_000,
         });
         assert.ifError(result.error);
         const output = result.stdout + result.stderr;

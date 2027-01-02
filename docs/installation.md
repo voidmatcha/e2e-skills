@@ -8,8 +8,8 @@ Install all three skills below or [compare them first](claude-code-codex-skills-
 Run one command for your agent (Node.js 22.20+), then start a new session:
 
 ```bash
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.14.0 --skill '*' -g -a claude-code
-npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.14.0 --skill '*' -g -a codex
+npx --yes skills@1.12.2 add voidmatcha/e2e-skills#v3.14.0 --skill '*' -g -a claude-code
+npx --yes skills@1.12.2 add voidmatcha/e2e-skills#v3.14.0 --skill '*' -g -a codex
 ```
 
 - **Only the reviewer:** replace `'*'` with `e2e-reviewer`.
@@ -56,7 +56,7 @@ Use `--host claude` for Claude Code, and leave out `--project` to install only t
 | It reports | What to do |
 | --- | --- |
 | `FOREIGN_OR_MODIFIED` | The copy differs from this release. Move its folder away, then install again |
-| `REMOVED_SKILL_COPY` | `playwright-debugger` or `cypress-debugger` is left from an old version. Remove it, for example `npx --yes skills@1.5.21 remove playwright-debugger -g` |
+| `REMOVED_SKILL_COPY` | `playwright-debugger` or `cypress-debugger` is left from an old version. Remove it, for example `npx --yes skills@1.12.2 remove playwright-debugger -g` |
 | `PRESENT_UNVERIFIED` | The agent files exist. Whether the session loaded and approved them is unknown |
 | `FILES_READY` | Files and runtime are fine. Restart the agent if it does not show the skill |
 
@@ -80,20 +80,32 @@ export E2E_SKILLS_NODE_BIN="$(node -p process.execPath)"
 
 ### Claude Code
 
-Run `npx --no-install playwright init-agents --loop=claude`. In Playwright 1.62 it writes three agent files under `.claude/agents/` and **replaces** `.mcp.json`, so back up other servers first. It may also write `specs/README.md` and a seed test. Then restart Claude Code in the project and approve the `playwright-test` MCP server.
+```bash
+npx --no-install playwright init-agents --loop=claude
+```
+
+This writes three agent files under `.claude/agents/`, and **replaces** `.mcp.json`, so back up other servers first. It may also write `specs/README.md` and a seed test. Then restart Claude Code in the project and approve the `playwright-test` MCP server.
 
 ### Codex
 
-`playwright-test-generator` works only with a session-wide `playwright-test` MCP server. Run `npx --no-install playwright init-agents --loop=codex`, which writes three agent files under `.codex/agents/` but no session-wide server. Add it to the project's `.codex/config.toml` or to `~/.codex/config.toml`:
+Run this once. Running it again adds the server a second time, which makes the file invalid.
 
-```toml
+```bash
+npx --no-install playwright init-agents --loop=codex &&
+cat >> .codex/config.toml <<'EOF'
+
 [mcp_servers.playwright-test]
 command = "npx"
 args = ["--no-install", "playwright", "run-test-mcp-server"]
 required = true
+EOF
 ```
 
+`playwright-test-generator` works only with a session-wide `playwright-test` MCP server. The first command writes three agent files under `.codex/agents/` but no session-wide server, so the second part adds it. If your config already has that server, run only the first command. Codex reads the project's `.codex/config.toml` only when you trust the project; you can put the same lines in `~/.codex/config.toml` instead.
+
 Restart Codex in the project and approve the server.
+
+We checked both setups with Playwright 1.66.1 in an empty project: each one offers the `generator_write_test` tool.
 
 ### Check that it is ready
 

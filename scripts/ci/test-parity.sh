@@ -468,9 +468,9 @@ file="docs/roadmap.md"
 backup "$file"
 mutate \
   "$file" \
-  "| module-federation/core | ★2.6k |" \
+  "| module-federation/core |" \
   "| TanStack Router | ★1k | [TanStack/router#7616](https://github.com/TanStack/router/pull/7616) | Double-counted | Double-counted. |
-| module-federation/core | ★2.6k |"
+| module-federation/core |"
 assert_fails \
   "Check 1e: an in-review PR cannot also be counted as merged" \
   "Merged and In review share PR URLs"
@@ -1005,7 +1005,7 @@ backup "$file"
 mutate "$file" "([자세히](#merged-upstream-fixes))" ""
 assert_fails \
   "README i18n parity — localized merged-fixes proof link stays above first example" \
-  "README i18n parity: README.ko.md upstream에 merge된 테스트 수정 사례 link must appear before 기능이 고장 나도 통과하는 테스트 사례"
+  "README i18n parity: README.ko.md upstream에 merge된 테스트 수정 사례 link must appear before 기능이 제대로 동작하지 않아도 통과하는 테스트 사례"
 restore "$file"
 
 # The anchor must stay on the merged-fixes heading itself.
@@ -1091,8 +1091,8 @@ for file in README.ko.md README.ja.md README.zh-cn.md; do
   backup "$file"
   mutate \
     "$file" \
-    "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.14.0 --skill '*' -g -a codex " \
-    "npx --yes skills@1.5.21 add voidmatcha/e2e-skillz#v3.14.0 --skill '*' -g -a codex "
+    "npx --yes skills@1.12.2 add voidmatcha/e2e-skills#v3.14.0 --skill '*' -g -a codex" \
+    "npx --yes skills@1.12.2 add voidmatcha/e2e-skillz#v3.14.0 --skill '*' -g -a codex"
   assert_fails \
     "README i18n parity — $file install command drift" \
     "$file canonical install commands differ from README.md"
@@ -1191,8 +1191,8 @@ file="README.md"
 backup "$file"
 mutate \
   "$file" \
-  "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.14.0 --skill '*' -g -a claude-code " \
-  "npx --yes skills@1.5.21 add voidmatcha/e2e-skills#v3.14.0 -g --all "
+  "npx --yes skills@1.12.2 add voidmatcha/e2e-skills#v3.14.0 --skill '*' -g -a claude-code" \
+  "npx --yes skills@1.12.2 add voidmatcha/e2e-skills#v3.14.0 -g --all"
 assert_fails \
   "README install — the Claude Code and Codex commands are required" \
   "README.md install must lead with exactly one Claude Code and Codex skills CLI block"
